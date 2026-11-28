@@ -254,6 +254,7 @@ REX_HOOK_RAW(sub_823F9B00) {
         const float drawn = (270.0f + std::atan2(gx, gy) * 57.29578f) / 360.0f;
         aim_off = drawn - dkctl::BodyYawTurns();
         aim_off -= std::floor(aim_off + 0.5f);
+        dkctl::NoteCamOff(aim_off);
       }
     }
     if (aim_off != 0.0f) {

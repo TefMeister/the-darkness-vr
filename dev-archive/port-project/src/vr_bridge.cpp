@@ -926,6 +926,8 @@ struct AimSlot { uint32_t rec = 0; float written = 0.0f; bool has = false; int64
 AimSlot g_slots[16];
 float g_hist[16] = {};       // the yaws written lately, newest at g_hist_at
 uint32_t g_hist_at = 0;
+int32_t g_aim_mode = [] { const char* e = std::getenv("DK_VR_AIM_MODE"); return e ? std::atoi(e) : 0; }();
+float g_cam_off_shown = 0.0f;
 float g_body = 0.0f;
 bool g_have_body = false;
 uint32_t g_desig = 0, g_desig_changes = 0;
@@ -948,6 +950,8 @@ void AimVars2() {
   static bool done = false;
   if (done) return;
   done = true;
+  bridge_var("aim.mode", BRIDGE_I32, &g_aim_mode, 1, "0 = only the step's output angles are replaced (fifth design); 1 = the fourth design (kept angles written, body kept by the mod)");
+  bridge_var("aim.cam_off", BRIDGE_F32, &g_cam_off_shown, 0, "turns the drawn view was last turned back by (drawn yaw minus body)");
   bridge_var("aim.body", BRIDGE_F32, &g_body, 0, "the body's own yaw as kept by the mod, turns");
   bridge_var("aim.rel", BRIDGE_F32, &g_rel_shown, 0, "gun yaw minus body yaw, turns (to the right positive)");
   bridge_var("aim.gun_yaw", BRIDGE_F32, &g_gun_yaw_shown, 0, "the yaw written for the gun, turns");
@@ -960,6 +964,7 @@ void AimVars2() {
 REX_HOOK_RAW(sub_82125EA8) {
   const uint32_t rec = ctx.r4.u32, who = ctx.r3.u32, third = ctx.r5.u32;
   const float step_f1 = float(ctx.f1.f64);
+  const float pre_yaw = rec ? LoadF(base, rec + 1048u) : 0.0f, pre_cur = rec ? LoadF(base, rec + 2100u) : 0.0f;
   __imp__sub_82125EA8(ctx, base);
   AimVars();
   AimVars2();
@@ -968,8 +973,8 @@ REX_HOOK_RAW(sub_82125EA8) {
   if (g_aim_who > 0) {
     --g_aim_who;
     REXGPU_INFO("[AIM] who r3={:08X} rec={:08X} r5={:08X} f1={:.4f} rec.vt={:08X} r3.vt={:08X} r3+420={:08X} yaw={:.4f} "
-                "stick1020={:.4f} flags388={:08X}", who, rec, third, step_f1, REX_LOAD_U32(rec), who ? REX_LOAD_U32(who) : 0u,
-                who ? REX_LOAD_U32(who + 420u) : 0u, LoadF(base, rec + 1048u), LoadF(base, rec + 1020u), REX_LOAD_U32(rec + 388u));
+                "stick1020={:.4f} flags388={:08X} pre1048={:.5f} pre2100={:.5f}", who, rec, third, step_f1, REX_LOAD_U32(rec), who ? REX_LOAD_U32(who) : 0u,
+                who ? REX_LOAD_U32(who + 420u) : 0u, LoadF(base, rec + 1048u), LoadF(base, rec + 1020u), REX_LOAD_U32(rec + 388u), pre_yaw, pre_cur);
   }
   if (REX_LOAD_U32(rec) != kPlayerKind) return;   // somebody else's record: never touched
   if (g_aim_only != 0u && rec != g_aim_only) return;
@@ -983,6 +988,39 @@ REX_HOOK_RAW(sub_82125EA8) {
     return;
   }
   const int64_t now = NowMs();
+  if (g_aim_mode == 0) {
+    // FIFTH DESIGN (2026-11-28, after port b041 was worn and spun): this step does not add the stick's turn at all
+    // (after minus before was 0.0000 over 400 calls of a stick turn: the turn is already in +1048 when the step is
+    // called), and the same record is stepped again and again from older states (the game re-plays its last inputs).
+    // So nothing that the game carries on is written any more. Only the step's OUTPUT, the pitch / yaw the view is
+    // made with (+1032 / +1036, which the step itself writes afresh at every call), is replaced by the gun's; the
+    // body's yaw is simply what the step left in +1048. No bookkeeping, nothing to run away.
+    const bool fresh0 = now - g_gun_ms.load(std::memory_order_relaxed) < 200;
+    float rel = 0.0f;
+    if (g_aim_gun == 1 && fresh0 && dkview::InLevelNow()) {
+      const float fx = g_gun_dir[0].load(std::memory_order_relaxed), fy = g_gun_dir[1].load(std::memory_order_relaxed);
+      float fz = g_gun_dir[2].load(std::memory_order_relaxed);
+      fz = fz > 1.0f ? 1.0f : (fz < -1.0f ? -1.0f : fz);
+      if (fx * fx + fy * fy > 0.01f) {
+        const float yaw_t = Wrap01((270.0f + std::atan2(fx, fy) * 57.29578f + g_aim_trim_yaw * g_aim_right_sign) / 360.0f);
+        float pitch_t = (std::asin(fz) * 57.29578f + g_aim_trim_pitch) / 360.0f;
+        pitch_t = pitch_t > 0.2f ? 0.2f : (pitch_t < -0.24f ? -0.24f : pitch_t);
+        StoreF(base, rec + 1036u, yaw_t);
+        StoreF(base, rec + 1032u, pitch_t);
+        rel = WrapHalf(yaw_t - seen);
+        g_gun_yaw_shown = yaw_t;
+        g_gun_pitch_shown = pitch_t;
+        g_active_ms.store(now, std::memory_order_relaxed);
+        g_aim_active_fwd.store(now, std::memory_order_relaxed);
+      }
+    }
+    g_body = seen;
+    g_body_pub.store(seen, std::memory_order_relaxed);
+    g_rel_pub.store(rel, std::memory_order_relaxed);
+    g_aim_off_yaw.store(rel, std::memory_order_relaxed);
+    g_rel_shown = rel;
+    return;
+  }
   AimSlot* sl = SlotFor(rec, now);
   sl->ms = now;
   if (g_desig != 0u && now - g_desig_ms > 1000) g_desig = 0u;   // gone (a new level): look again
@@ -1076,6 +1114,7 @@ float AimYawOffsetTurns() { return g_rel_pub.load(std::memory_order_relaxed); }
 
 bool AimActiveNow() { return NowMs() - g_active_ms.load(std::memory_order_relaxed) < 300; }
 float BodyYawTurns() { return g_body_pub.load(std::memory_order_relaxed); }
+void NoteCamOff(float turns) { g_cam_off_shown = turns; }
 
 void NoteGamePitch(float degrees) {
   g_game_pitch_deg.store(degrees, std::memory_order_relaxed);

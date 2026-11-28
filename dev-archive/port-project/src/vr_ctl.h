@@ -19,5 +19,6 @@ float AimYawOffsetTurns();
 // True while the gun sets the game's angles (and for a moment after); then the drawn view is turned to BodyYawTurns().
 bool AimActiveNow();
 float BodyYawTurns();
+void NoteCamOff(float turns);
 
 }  // namespace dkctl

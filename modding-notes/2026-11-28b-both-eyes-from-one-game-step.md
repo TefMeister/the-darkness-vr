@@ -307,3 +307,34 @@ NOT established:
 - The test commands (`peekf` / `pokef` / `holdf`) are in the exe but only answer with `DK_BRIDGE_POKE=1`, which no
   start script sets. Leftovers of the first three designs (unused variables and bridge readings in `vr_bridge.cpp`)
   are still in the file: tidy next sitting.
+
+## Port b041 worn: the picture spun; the fifth design, port b042 (2026-11-28 ~19:30-20:00)
+
+Tefa, verbatim (mod-ideas `inbox/2026-11-28-darkness-vr-test-port-b041.md`): "the picture spins like crazy when i move
+right, but the short window i could aim, i think the gun was better and a little to the right, but really not sure as
+the spinning is super buggy" `[reported 2026-11-28, headset, n=1]`. Aiming was switched off live in his game
+(`aim.gun=0`). In his run the probe had picked a client copy (caller vtable 0x82073750), not the simulator's record.
+
+Measured after it, simulator, a stick turn with every call of the step traced (`aim.who`, 411 calls of the player's
+five records) `[measured 2026-11-28, n=1]`:
+- **The step adds nothing to the yaw**: after minus before (+1048) summed to 0.0000-0.0005 turns per record over a
+  turn of 0.035 turns. The stick's turn is already in +1048 when the step is called; another function puts it there.
+- **The same record is stepped again and again from older states**: 0.5462 (f1 0) -> 0.5478 (f1 0.23) -> 0.5492
+  (f1 0.95) -> back to 0.5462 -> ... The game re-plays its last inputs on top of an older state every frame
+  (prediction). Anything written into the KEPT angles lands in some of those states and not in others, which is what
+  the fourth design's bookkeeping could never follow once the hands (always moving) and the stick moved together.
+
+**Fifth design (`aim.mode=0`, the default now):** nothing the game carries on is written. Only the step's OUTPUT, the
+pitch / yaw the view is made with (+1032 / +1036, which the step writes afresh at every call), is replaced by the
+gun's after each call of a record of the player's kind. The body's yaw is what the step left in +1048, read, never
+kept. No probe, no history, nothing that can run away. `aim.mode=1` is the fourth design, kept for comparison.
+Simulator `[measured 2026-11-28, n=1 run]`: the controller at 0 / 30 / -40 / 25 degrees: the drawn forward row did
+not change; the game DREW with the gun's angles exactly (`aim.cam_off` 0.0694445 turns = 25.0 degrees = `aim.rel`;
+pitch -15.0); the kept angles untouched (+1048 0.52697 throughout). A stick turn of 59.3 degrees with the gun 25
+degrees off, every camera build logged: 77 steps of 0.19-1.38 degrees, none backward, the second eye of every pair
+at the first eye's angle (0.0000-0.0005 degrees).
+
+**Port b042** (saved build b043) = port b041 + the new exe (see the builds list). The Desktop icon starts it.
+
+NOT established: a shot (does the shot take the output angles the camera takes? `[hypothesis]`); the trims (0);
+everything in the headset. Leftovers of designs one to four are still in `vr_bridge.cpp` (tidy next sitting).
