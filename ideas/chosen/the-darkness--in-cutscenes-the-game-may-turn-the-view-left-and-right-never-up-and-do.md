@@ -12,3 +12,5 @@ From: the ideas repo, `games/the-darkness.md` (<https://github.com/TefMeister/mo
 Verbatim record: [`inbox/2026-11-18-vr-test-results-of-2026-11-16.md`](../inbox/2026-11-18-vr-test-results-of-2026-11-16.md)
 
 ---
+
+Chosen by Tefa: 2026-11-29

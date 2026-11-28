@@ -19,3 +19,5 @@ layer places the picture as a quad in the room space, at a fixed spot in front, 
 Verbatim record: [`inbox/2026-10-29-the-darkness-menus-and-logos-on-a-screen-in-front.md`](../inbox/2026-10-29-the-darkness-menus-and-logos-on-a-screen-in-front.md)
 
 ---
+
+Chosen by Tefa: 2026-11-29

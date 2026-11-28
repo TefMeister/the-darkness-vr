@@ -1,2 +1,13 @@
 - 2026-10-16 settled `all-games--a-universal-poser-finds-a-game-s-hand-and-arm-joints-by-itself-then-be` - A universal poser: finds a game's hand and arm joints by itself, then bends them with sliders (Tefa: already being worked on in another session; cleared here)
 - 2026-10-16 settled `all-games--a-hand-and-body-poser-like-emv-engine-s-for-our-other-third-person-gam` - A hand and body poser like EMV Engine's, for our other third-person games (Tefa: already being worked on in another session; cleared here)
+- 2026-11-29 chosen `the-darkness--front-page-should-explain-step-by-step-how-to-get-your-own-disc-onto-t` - Front page should explain, step by step, how to get your own disc onto the PC
+- 2026-11-29 chosen `the-darkness--the-menus-and-the-opening-logos-on-a-screen-in-front-not-glued-to-the` - The menus and the opening logos on a screen in front, not glued to the head
+- 2026-11-29 chosen `the-darkness--in-cutscenes-the-game-may-turn-the-view-left-and-right-never-up-and-do` - In cutscenes the game may turn the view left and right, never up and down
+- 2026-11-29 chosen `the-darkness--the-steerable-snake-watched-from-outside-not-from-its-head` - The steerable snake watched from outside, not from its head
+- 2026-11-29 dropped `all-games--let-the-game-s-own-animations-take-over-the-hands-then-hand-control-ba` - Let the game's own animations take over the hands, then hand control back
+- 2026-11-29 chosen `all-games--two-hands-on-the-weapon-makes-the-bullet-spread-go-away` - Two hands on the weapon makes the bullet spread go away
+- 2026-11-29 chosen `all-games--software-that-cancels-controller-drift-when-one-controller-hides-behin` - Software that cancels controller drift when one controller hides behind the other
+- 2026-11-29 chosen `all-games--a-launcher-to-switch-gameplay-features-on-or-off-before-playing` - A launcher to switch gameplay features on or off before playing
+- 2026-11-29 dropped `all-games--bullet-casings-stay-on-the-floor-until-the-level-ends` - Bullet casings stay on the floor until the level ends
+- 2026-11-29 dropped `all-games--left-and-right-handed-profiles` - Left- and right-handed profiles
+- 2026-11-29 dropped `all-games--vr-comfort-options` - VR comfort options

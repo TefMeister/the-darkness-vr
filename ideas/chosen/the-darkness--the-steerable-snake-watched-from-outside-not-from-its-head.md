@@ -12,3 +12,5 @@ From: the ideas repo, `games/the-darkness.md` (<https://github.com/TefMeister/mo
 Verbatim record: [`inbox/2026-11-28-darkness-creeping-dark-watched-from-outside.md`](../inbox/2026-11-28-darkness-creeping-dark-watched-from-outside.md)
 
 ---
+
+Chosen by Tefa: 2026-11-29

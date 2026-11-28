@@ -48,3 +48,5 @@ session on this game should simply write down how that was actually done, which 
 already.
 
 ---
+
+Chosen by Tefa: 2026-11-29

@@ -8,6 +8,8 @@ import os, sys, time
 sys.path.insert(0, os.path.expanduser("~/github-backups/_lanes-next-wt/plugins/lanes/tools/vrbench"))
 import vb_input as I, vb_settings as S
 
+REWRITE_S = 0.1   # the input file is written again this often, so VR Bench never takes it as one stale file
+
 
 def put(l, r, lt, rt, y):
     inp = I.Input().mode(poses="pass", buttons="set")
@@ -31,9 +33,9 @@ def main(a):
     nums = [float(v) for v in a[2:]] + [0.0] * 4
     l, r = nums[0:2], nums[2:4]
     end = time.time() + secs
-    while time.time() < end:          # re-written every 0.1 s so it is not taken as one stale file
+    while time.time() < end:          # re-written so it is not taken as one stale file
         put(l, r, lt, rt, y)
-        time.sleep(0.1)
+        time.sleep(REWRITE_S)
     put([0.0, 0.0], [0.0, 0.0], 0.0, 0.0, False)
     print(time.strftime("%H:%M:%S"), "held", secs, "s left", l, "right", r, "lt", lt, "rt", rt, "y", y, flush=True)
 
