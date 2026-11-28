@@ -260,3 +260,50 @@ Also from this sitting:
   staying on the screen (Tefa: "do it in the background, with the game window still visible but not in focus", as
   with RE8; the watcher is visceral-re8-vr's `bgaway.py watch <exe> <s> --on-screen`). `DK_DRIVE_FRONT=1` = off.
 - The test runs load the newest save, which is Tefa's own progress now.
+
+## Aiming by the gun, fourth design: it holds on the simulator; port b041 (2026-11-28 night)
+
+What the tries above were missing, measured with two traces (`aim.who`, `aim.trace`):
+- The record that is called with r3's vtable 0x82062030 does not keep what is written into it by itself: the game
+  copies the angles INTO it from another of the player's records between steps. So right after the gun's yaw changes
+  it comes back once or twice with the value written BEFORE (measured: after a jump of 0.083 turns, twice the old
+  value, and the body's bookkeeping moved by -0.083 each time; that was the "body jumps when the gun moves").
+- All five records of the player's kind must be written, none of anybody else's (the vtable test on the record).
+
+The design that holds (`vr_bridge.cpp`, the hook on `sub_82125EA8`; `aim.gun`, `DK_VR_AIM_GUN`):
+1. The mod keeps the BODY's yaw itself (`aim.body`). It starts as the game's. From then on it moves only by what one
+   record's step adds on top of a value that was written lately (the nearest of the last 16 written yaws, which
+   covers the delayed copies): the stick's turn, a scripted turn.
+2. That record is found by a probe: body + 0.05 turns is written into all of them for a moment; the first whose next
+   step starts from it is the one (`aim.desig`; found once per run so far, and it IS the 0x82062030 one). Looked for
+   again when it has not been stepped for a second (a new level).
+3. While the gun aims (a direction from the hand hook not older than 0.2 s, in a level) every record of the player's
+   kind gets the gun's yaw and pitch after its step (+1036 +1048 +2096 +2100, +1032 +1044 +2108 +2112); when it
+   stops, each gets the body's yaw back once. The level push rests meanwhile.
+4. The camera hook turns the drawn view to the body's yaw whatever yaw the game drew with, so it does not matter
+   which record the camera took; the left stick is turned by gun minus body.
+5. The gun's direction is the right controller's forward in the world (`ControllerAxes`' third row in
+   `vr_hand_ik.cpp`, the player's right hand only), plus `aim.trim_yaw` / `aim.trim_pitch` degrees.
+
+Simulator `[measured 2026-11-28, n=1 run]`: the controller jumped 0, 30, 0, -40, 25, 0 degrees: the drawn forward
+row stayed -0.98571 0.16845 (0.0001 degrees of change); the body's yaw 0.52697 -> 0.526944 after all of it; with the
+controller 25 right and 15 down the game's own angles read back 0.0694 turns right of the body and -0.0417 turns
+(25.0 and -15.0 degrees). A stick turn turned the body (0.527 -> 0.2556 turns) and the view with it; DURING the turn
+the gun's offset read 17 degrees instead of 25 (the gun's direction is taken from the last drawn view, about 38 ms
+late at 212 degrees a second) and was 25 again when the turn stopped. Walking forward with the gun 25 right went
+within 10 degrees of the view's forward, back with the gun 30 left within 5 (a wall was near; not a clean number).
+
+**Port b041** (saved build b042) = port b040 + the new exe (8a1b7be924ed142c...) + `DK_VR_AIM_GUN = "1"` and the two
+trims (0) in the start scripts. The Desktop icon starts it. Off: `aim.gun=0`, or port b040's own script.
+
+NOT established:
+- **That shots follow these angles.** The view does; a shot was not fired. `[hypothesis]` until Tefa shoots.
+- The controller's forward against the gun's barrel in the hand: the trims are 0. Tefa's "aim a little right" may be
+  exactly this; the two numbers are live (`aim.trim_yaw`, `aim.trim_pitch`).
+- The game's own crosshair and aim assist with the angles off the view's centre; both hands' guns (the left gun
+  fires along the same angles); what the game does with the body's facing (does Jackie's body turn with the gun?).
+- Cutscenes, the car ride, the talk view: there the hands are not fed, so the gun does not aim and the records get
+  the body's yaw back; not seen.
+- The test commands (`peekf` / `pokef` / `holdf`) are in the exe but only answer with `DK_BRIDGE_POKE=1`, which no
+  start script sets. Leftovers of the first three designs (unused variables and bridge readings in `vr_bridge.cpp`)
+  are still in the file: tidy next sitting.

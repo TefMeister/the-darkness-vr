@@ -310,6 +310,7 @@ float g_level_sign = [] { const char* e = std::getenv("DK_VR_LEVEL_SIGN"); retur
 float g_level_full_deg = 20.0f;   // a pitch this far off level gives the strongest push
 float g_level_dead_deg = 1.0f;    // closer to level than this: no push
 float g_level_max = 0.8f, g_level_min = 0.3f;   // the push's size on the stick (the game's dead zone is below min)
+std::atomic<int64_t> g_aim_active_fwd{0};   // when the gun last set the game's angles (written by the stick step's hook)
 std::atomic<float> g_game_pitch_deg{0.0f};
 std::atomic<int64_t> g_game_pitch_ms{0};
 float g_game_pitch_shown = 0.0f, g_level_stick = 0.0f;
@@ -322,6 +323,10 @@ float LevelStick() {
   const float pitch = g_game_pitch_deg.load(std::memory_order_relaxed);
   g_game_pitch_shown = pitch;
   float v = 0.0f;
+  if (NowMs() - g_aim_active_fwd.load(std::memory_order_relaxed) < 300) {
+    g_level_stick = 0.0f;   // the gun sets the game's pitch now
+    return 0.0f;
+  }
   if (NowMs() - g_game_pitch_ms.load(std::memory_order_relaxed) < 250 && std::fabs(pitch) > g_level_dead_deg) {
     float size = std::fabs(pitch) / g_level_full_deg;
     size = size > 1.0f ? g_level_max : g_level_min + (g_level_max - g_level_min) * size;
@@ -903,71 +908,161 @@ float LoadF(uint8_t* base, uint32_t a) { const uint32_t w = REX_LOAD_U32(a); flo
 void StoreF(uint8_t* base, uint32_t a, float f) { uint32_t w; std::memcpy(&w, &f, 4); REX_STORE_U32(a, w); }
 }  // namespace
 
+namespace {
+// FOURTH DESIGN (2026-11-28 night). What the three tries taught: the step runs for every character; of the player's
+// kind (record vtable 0x82061FE0) there are about five records at once; writing ALL of them turns the view; some of
+// them carry what was written into the next step and some are made afresh from another. So:
+//  - the BODY's yaw is kept here (g_body): it starts as what the game has, and from then on moves by exactly what
+//    ONE record's step adds on top of what was written into it (the stick's turn, a scripted turn). That record is
+//    found by a probe: body + 0.05 turns is written into all of them for a moment, and the first one whose next step
+//    starts from that value is the one (aim.desig). It is looked for again when it has not been stepped for a second.
+//  - while the gun aims (aim.gun, a fresh direction from the hand hook, in a level) every record of the player's
+//    kind gets the gun's yaw and pitch after its step; when aiming stops each gets the body's yaw back once.
+//  - the camera hook does not trust any of this: it turns the drawn view to the body's yaw whatever yaw the game
+//    drew with (dkctl::BodyYawTurns), and the left stick is turned by gun minus body.
+constexpr uint32_t kPlayerKind = 0x82061FE0u;
+constexpr float kProbe = 0.05f;
+struct AimSlot { uint32_t rec = 0; float written = 0.0f; bool has = false; int64_t ms = 0; };
+AimSlot g_slots[16];
+float g_hist[16] = {};       // the yaws written lately, newest at g_hist_at
+uint32_t g_hist_at = 0;
+float g_body = 0.0f;
+bool g_have_body = false;
+uint32_t g_desig = 0, g_desig_changes = 0;
+int64_t g_desig_ms = 0;
+std::atomic<float> g_body_pub{0.0f}, g_rel_pub{0.0f};
+std::atomic<int64_t> g_active_ms{0};
+float g_rel_shown = 0.0f, g_gun_yaw_shown = 0.0f, g_gun_pitch_shown = 0.0f;
+AimSlot* SlotFor(uint32_t rec, int64_t now) {
+  AimSlot* oldest = &g_slots[0];
+  for (AimSlot& sl : g_slots) {
+    if (sl.rec == rec) return &sl;
+    if (sl.ms < oldest->ms) oldest = &sl;
+  }
+  *oldest = AimSlot{};
+  oldest->rec = rec;
+  oldest->ms = now;
+  return oldest;
+}
+void AimVars2() {
+  static bool done = false;
+  if (done) return;
+  done = true;
+  bridge_var("aim.body", BRIDGE_F32, &g_body, 0, "the body's own yaw as kept by the mod, turns");
+  bridge_var("aim.rel", BRIDGE_F32, &g_rel_shown, 0, "gun yaw minus body yaw, turns (to the right positive)");
+  bridge_var("aim.gun_yaw", BRIDGE_F32, &g_gun_yaw_shown, 0, "the yaw written for the gun, turns");
+  bridge_var("aim.gun_pitch", BRIDGE_F32, &g_gun_pitch_shown, 0, "the pitch written for the gun, turns");
+  bridge_var("aim.desig", BRIDGE_U32, &g_desig, 0, "the record whose step carries what was written (0 = being looked for)");
+  bridge_var("aim.desig_changes", BRIDGE_U32, &g_desig_changes, 0, "how often that record was found anew");
+}
+}  // namespace
+
 REX_HOOK_RAW(sub_82125EA8) {
   const uint32_t rec = ctx.r4.u32, who = ctx.r3.u32, third = ctx.r5.u32;
   const float step_f1 = float(ctx.f1.f64);
   __imp__sub_82125EA8(ctx, base);
   AimVars();
+  AimVars2();
   ++g_aim_calls;
   if (rec == 0u) return;
-  // The step runs for EVERY character's record, not only the player's (third try, 2026-11-28: the gun's direction was
-  // being written into everybody). aim.who: one trace line per call with who called it for which record.
   if (g_aim_who > 0) {
     --g_aim_who;
     REXGPU_INFO("[AIM] who r3={:08X} rec={:08X} r5={:08X} f1={:.4f} rec.vt={:08X} r3.vt={:08X} r3+420={:08X} yaw={:.4f} "
                 "stick1020={:.4f} flags388={:08X}", who, rec, third, step_f1, REX_LOAD_U32(rec), who ? REX_LOAD_U32(who) : 0u,
                 who ? REX_LOAD_U32(who + 420u) : 0u, LoadF(base, rec + 1048u), LoadF(base, rec + 1020u), REX_LOAD_U32(rec + 388u));
   }
+  if (REX_LOAD_U32(rec) != kPlayerKind) return;   // somebody else's record: never touched
   if (g_aim_only != 0u && rec != g_aim_only) return;
-  if (rec != g_aim_rec) { g_aim_rec = rec; ++g_aim_recs; }
-  g_aim_seen_yaw = LoadF(base, rec + 1048u);
+  g_aim_rec = rec;
+  const float seen = LoadF(base, rec + 1048u);
+  g_aim_seen_yaw = seen;
   g_aim_seen_pitch = LoadF(base, rec + 1044u);
-  if (g_aim_on == 1) {
+  if (g_aim_on == 1) {   // the plain test override
     for (uint32_t off : {1036u, 1048u, 2096u, 2100u}) StoreF(base, rec + off, g_aim_yaw);
     for (uint32_t off : {1032u, 1044u, 2108u, 2112u}) StoreF(base, rec + off, g_aim_pitch);
     return;
   }
-  AimRec* a = AimRecFor(rec);
-  // Second try, 2026-11-28: what the step leaves does NOT carry what was written into the record the step before
-  // (seen stayed 0.52697 while 0.053 was being added every step: the record is made afresh from somewhere else each
-  // time), so the step's own result IS the body. aim.inherit=1 brings the subtraction back for a test.
-  const float body_yaw = g_aim_inherit == 1 ? Wrap01(g_aim_seen_yaw - a->off_yaw) : g_aim_seen_yaw;
-  const float body_pitch = g_aim_inherit == 1 ? g_aim_seen_pitch - a->off_pitch : g_aim_seen_pitch;
-  float off_yaw = 0.0f, off_pitch = 0.0f;
-  const bool fresh = NowMs() - g_gun_ms.load(std::memory_order_relaxed) < 200;
+  const int64_t now = NowMs();
+  AimSlot* sl = SlotFor(rec, now);
+  sl->ms = now;
+  if (g_desig != 0u && now - g_desig_ms > 1000) g_desig = 0u;   // gone (a new level): look again
+
+  // 1. the body's yaw
+  if (!g_have_body) { g_body = seen; g_have_body = true; }
+  if (rec == g_desig) {
+    g_desig_ms = now;
+    if (!sl->has) {
+      g_body = seen;
+    } else {
+      // What its step started from is NOT always what was written into IT last: the game copies the angles in from
+      // another of the records, which may still hold an earlier value (measured: after the gun's yaw jumped by 0.083
+      // the record came back twice with the old value, and the body was moved by -0.083 each time). So the step's
+      // own addition is taken against the NEAREST of the values written lately.
+      float best = WrapHalf(seen - sl->written);
+      for (float h : g_hist) {
+        const float d = WrapHalf(seen - h);
+        if (std::fabs(d) < std::fabs(best)) best = d;
+      }
+      g_body = Wrap01(g_body + best);
+    }
+  } else if (g_desig == 0u) {
+    if (!sl->has) {
+      g_body = seen;   // nothing of ours in it: the game's own yaw is the body
+    } else if (std::fabs(WrapHalf(seen - sl->written)) < 0.004f && std::fabs(WrapHalf(sl->written - g_body)) > 0.03f) {
+      g_desig = rec;   // its step started from what was written, and that was not the body's yaw: this one carries
+      g_desig_ms = now;
+      ++g_desig_changes;
+      g_body = Wrap01(g_body + WrapHalf(seen - sl->written));
+      REXGPU_INFO("[AIM] the record that carries what is written: {:08X} (called by {:08X}, its vtable {:08X})", rec, who,
+                  who ? REX_LOAD_U32(who) : 0u);
+    }
+  }
+
+  // 2. what to write
+  const bool fresh = now - g_gun_ms.load(std::memory_order_relaxed) < 200;
+  bool active = false;
+  float yaw_t = g_body, pitch_t = 0.0f;
   if (g_aim_gun == 1 && fresh && dkview::InLevelNow()) {
     const float fx = g_gun_dir[0].load(std::memory_order_relaxed), fy = g_gun_dir[1].load(std::memory_order_relaxed);
     float fz = g_gun_dir[2].load(std::memory_order_relaxed);
     fz = fz > 1.0f ? 1.0f : (fz < -1.0f ? -1.0f : fz);
     if (fx * fx + fy * fy > 0.01f) {
-      const float yaw_t = (270.0f + std::atan2(fx, fy) * 57.29578f + g_aim_trim_yaw * g_aim_right_sign) / 360.0f;
-      float pitch_t = (std::asin(fz) * 57.29578f + g_aim_trim_pitch) / 360.0f;
+      active = true;
+      yaw_t = Wrap01((270.0f + std::atan2(fx, fy) * 57.29578f + g_aim_trim_yaw * g_aim_right_sign) / 360.0f);
+      pitch_t = (std::asin(fz) * 57.29578f + g_aim_trim_pitch) / 360.0f;
       pitch_t = pitch_t > 0.2f ? 0.2f : (pitch_t < -0.24f ? -0.24f : pitch_t);   // the game's own limits
-      off_yaw = WrapHalf(yaw_t - body_yaw);
-      off_pitch = pitch_t - body_pitch;
     }
   }
-  if (g_aim_gun == 1 || a->off_yaw != 0.0f || a->off_pitch != 0.0f) {
-    const float yaw = Wrap01(body_yaw + off_yaw), pitch = body_pitch + off_pitch;
+  if (active) {
+    const float yaw = g_desig != 0u ? yaw_t : Wrap01(g_body + kProbe);   // the probe until the carrying record is known
     for (uint32_t off : {1036u, 1048u, 2096u, 2100u}) StoreF(base, rec + off, yaw);
-    for (uint32_t off : {1032u, 1044u, 2108u, 2112u}) StoreF(base, rec + off, pitch);
-    // the level push works on the BODY's pitch, not on where the gun points
-    g_game_pitch_deg.store(body_pitch * 360.0f, std::memory_order_relaxed);
-    g_game_pitch_ms.store(NowMs(), std::memory_order_relaxed);
+    for (uint32_t off : {1032u, 1044u, 2108u, 2112u}) StoreF(base, rec + off, pitch_t);
+    sl->written = yaw;
+    sl->has = true;
+    if (std::fabs(WrapHalf(yaw - g_hist[g_hist_at & 15u])) > 0.00001f) g_hist[++g_hist_at & 15u] = yaw;
+    g_active_ms.store(now, std::memory_order_relaxed);
+    g_aim_active_fwd.store(now, std::memory_order_relaxed);
+    g_aim_off_yaw.store(WrapHalf(yaw - g_body), std::memory_order_relaxed);
+    g_rel_pub.store(WrapHalf(yaw - g_body), std::memory_order_relaxed);
+    g_rel_shown = WrapHalf(yaw - g_body);
+    g_gun_yaw_shown = yaw;
+    g_gun_pitch_shown = pitch_t;
+  } else if (sl->has) {
+    // aiming stopped: this record gets the body's yaw back, once
+    for (uint32_t off : {1036u, 1048u, 2096u, 2100u}) StoreF(base, rec + off, g_body);
+    for (uint32_t off : {1032u, 1044u, 2108u, 2112u}) StoreF(base, rec + off, 0.0f);
+    sl->has = false;
+    g_rel_pub.store(0.0f, std::memory_order_relaxed);
+    g_aim_off_yaw.store(0.0f, std::memory_order_relaxed);
+    g_rel_shown = 0.0f;
+    g_active_ms.store(now, std::memory_order_relaxed);   // the view is held on the body until the copies have followed
   }
-  if (g_aim_gun == 1 && (g_aim_calls % 7u) == 0u && g_aim_trace > 0) {
+  g_body_pub.store(g_body, std::memory_order_relaxed);
+  if (g_aim_gun == 1 && g_aim_trace > 0 && (g_aim_calls % 5u) == 0u) {
     --g_aim_trace;
-    REXGPU_INFO("[AIM] rec={:08X} seen=({:.4f} {:.4f}) prev_off=({:.4f} {:.4f}) body=({:.4f} {:.4f}) off=({:.4f} {:.4f}) "
-                "gun=({:.3f} {:.3f} {:.3f}) fresh={}", rec, g_aim_seen_yaw, g_aim_seen_pitch, a->off_yaw, a->off_pitch,
-                body_yaw, body_pitch, off_yaw, off_pitch, g_gun_dir[0].load(), g_gun_dir[1].load(), g_gun_dir[2].load(),
-                fresh ? 1 : 0);
+    REXGPU_INFO("[AIM] rec={:08X} seen={:.4f} body={:.4f} gun=({:.4f} {:.4f}) active={} desig={:08X} wrote={:.4f}", rec, seen,
+                g_body, yaw_t, pitch_t, active ? 1 : 0, g_desig, sl->has ? sl->written : -1.0f);
   }
-  a->off_yaw = off_yaw;
-  a->off_pitch = off_pitch;
-  g_aim_off_yaw.store(off_yaw, std::memory_order_relaxed);
-  g_aim_off_yaw_shown = off_yaw;
-  g_aim_off_pitch_shown = off_pitch;
-  g_aim_body_yaw = body_yaw;
 }
 
 namespace dkctl {
@@ -977,10 +1072,12 @@ void NoteGunDir(const float fwd[3]) {
   g_gun_ms.store(NowMs(), std::memory_order_relaxed);
 }
 
-float AimYawOffsetTurns() { return g_aim_off_yaw.load(std::memory_order_relaxed); }
+float AimYawOffsetTurns() { return g_rel_pub.load(std::memory_order_relaxed); }
+
+bool AimActiveNow() { return NowMs() - g_active_ms.load(std::memory_order_relaxed) < 300; }
+float BodyYawTurns() { return g_body_pub.load(std::memory_order_relaxed); }
 
 void NoteGamePitch(float degrees) {
-  if (g_aim_gun == 1) return;   // with the gun aiming, the stick step itself reports the body's pitch
   g_game_pitch_deg.store(degrees, std::memory_order_relaxed);
   g_game_pitch_ms.store(NowMs(), std::memory_order_relaxed);
 }

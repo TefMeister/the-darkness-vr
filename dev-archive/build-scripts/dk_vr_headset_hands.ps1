@@ -18,6 +18,12 @@ $env:DK_EYES_ONE_STEP = "1"
 # and the drawn view never takes the game's pitch or roll: only the head tilts the view. 0 = off. Live: ctl.level / ctl.flat_view
 $env:DK_VR_LEVEL = "1"
 $env:DK_VR_FLAT_VIEW = "1"
+# 2026-11-28 (port b041): AIMING BY THE GUN. In a level, while the hands follow the controllers, shots go where the RIGHT controller points
+# (the game's own view angles follow it; the picture stays body + head, walking stays where the head looks). 0 = off (port b040).
+# The two trims turn the gun's line against the controller's, in degrees (to the right / upward). Live: aim.gun / aim.trim_yaw / aim.trim_pitch
+$env:DK_VR_AIM_GUN = "1"
+$env:DK_VR_AIM_TRIM_YAW = "0"
+$env:DK_VR_AIM_TRIM_PITCH = "0"
 # 2026-10-29: the screen effects off (Tefa: "motion blur is so blurry")
 $env:DK_VR_SCREEN_FX_OFF = "1"
 $env:DK_EYE_BY_PACKET = "1"

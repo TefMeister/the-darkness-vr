@@ -245,7 +245,17 @@ REX_HOOK_RAW(sub_823F9B00) {
   {
     // Aiming by the gun (2026-11-28): the game's yaw was turned away from the body's so shots follow the gun; the
     // drawn view is turned back by the same angle about the world's up, so the picture stays body + head.
-    const float aim_off = dkctl::AimYawOffsetTurns();
+    // Fourth design: the view is turned to the BODY's yaw whatever yaw the game drew with (yaw in turns =
+    // (270 degrees + atan2(forward x, forward y)) / 360), so it does not matter which record the camera took.
+    float aim_off = 0.0f;
+    if (dkctl::AimActiveNow()) {
+      const float gx = LoadGuestFloat(base, out + kRowFwd), gy = LoadGuestFloat(base, out + kRowFwd + 4u);
+      if (gx * gx + gy * gy > 0.04f) {
+        const float drawn = (270.0f + std::atan2(gx, gy) * 57.29578f) / 360.0f;
+        aim_off = drawn - dkctl::BodyYawTurns();
+        aim_off -= std::floor(aim_off + 0.5f);
+      }
+    }
     if (aim_off != 0.0f) {
       const float co = std::cos(aim_off * 6.2831853f), so = std::sin(aim_off * 6.2831853f);
       for (uint32_t row : {kRowRight, kRowUp, kRowFwd}) {
