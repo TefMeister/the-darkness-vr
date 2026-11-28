@@ -32,6 +32,7 @@
 #include "vr_xr_head.h"
 #include "vr_hand_pose.h"
 #include "vr_quest_controls.h"
+#include "vr_snake_view.h"
 
 #include <windows.h>
 
@@ -325,6 +326,10 @@ float LevelStick() {
   float v = 0.0f;
   if (NowMs() - g_aim_active_fwd.load(std::memory_order_relaxed) < 300) {
     g_level_stick = 0.0f;   // the gun sets the game's pitch now
+    return 0.0f;
+  }
+  if (dksnake::LevelOn() && dksnake::ViewNow()) {
+    g_level_stick = 0.0f;   // riding the Creeping Dark: the view's "pitch" is the wall's, not Jackie's
     return 0.0f;
   }
   if (NowMs() - g_game_pitch_ms.load(std::memory_order_relaxed) < 250 && std::fabs(pitch) > g_level_dead_deg) {

@@ -2015,3 +2015,29 @@ The whole muzzle matrix (direction too) is used when ALL of these hold:
 - The readable names of the hashed keys; the name of the item flags key.
 - Whether object number 0 in r6 of `sub_8231DF38` always means the world.
 - What the special class with hash 0x70EF3870 is (it is also treated specially by the target test).
+
+## 6l. The Creeping Dark's view: where it is made, and the level switch (2026-11-28, `/pd`, static; the game was not launched)
+
+Full note: `modding-notes/2026-11-28e-the-snake-ride-reaches-our-camera-hook.md`. All `[inferred-static 2026-11-28]`
+unless said.
+
+- **Classes:** `CWObject_CreepingDark` (create `sub_8269F9F0`, 800 bytes, vtable 0x82092628, parent `CWObject`) and
+  `CWObject_CreepingDarkEntity` (create `sub_8269FA88`, 640 bytes, vtable 0x820926C8, parent `CWObject_Model`: the
+  snake's visible model).
+- **The chain:** our hook `sub_823F9B00` -> message 32 to the player -> `sub_821570E8` (jump table 0x82157158, index 30
+  `[measured: table read]`) -> `sub_821DC6F8`, the character's camera (its only caller). There: CD + 8300 set = a
+  scripted camera object (message 569); else, when CD + 7664 bit 0x200 is set and the object in CD + 7676 exists,
+  **`sub_82699568`, the snake's camera**, rotation from a quaternion pair in the owner's CD (+8336, +8352) blended by
+  the tick fraction: it rolls with walls and ceilings. For 5 ticks in and out it is blended with Jackie's camera
+  `sub_821DC078` (quaternion blend, t = ticks * 0.2); after that the snake's matrix is used as it is. **`sub_821DC078`
+  does not build the ride.**
+- **Our level view already applies to it** (`ctl.flat_view`, port b038+), with two holes: forward near vertical (level
+  part under 0.2, a wall) is left unlevelled, and a ceiling stays upside down. `ctl.level`'s stick push would read the
+  wall's slope as pitch.
+- **`ctl.snake_level` (DK_VR_SNAKE_LEVEL, default 0), port b045, `vr_snake_view.cpp`:** a watch-only hook on
+  `sub_82699568`; with the switch on, during a ride the view is rebuilt level at every pitch and right side up, and the
+  level push is held off. `[compile-verified 2026-11-28]`, the levelling `[verified-numerically 2026-11-28]` on the
+  shipped file (`port-project/tests/snake_level/`, 24 poses + a pitch sweep). Not run in the game.
+- **Not established:** whether the snake's head and body are drawn in front of the ride camera; who writes the
+  quaternions; whether the right stick steers the snake. Side find: messages 4257 / 4258 set and clear the object a
+  character's camera follows (CD + 10302), sent on message 4111 by the mounted turret, not the snake.

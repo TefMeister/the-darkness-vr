@@ -30,6 +30,7 @@ set(DARKNESSRECOMP_SOURCES
     src/vr_menu_quit.cpp
     src/vr_begone.cpp
     src/vr_shot_aim.cpp
+    src/vr_snake_view.cpp
 )
 
 if(WIN32)

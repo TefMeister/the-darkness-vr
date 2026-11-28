@@ -275,7 +275,21 @@ REX_HOOK_RAW(sub_823F9B00) {
     dkctl::NoteGamePitch(std::asin(fz) * 57.29578f);
     dkctl::GuestTick(base);
     const float flat = std::sqrt(f[0] * f[0] + f[1] * f[1]);
-    if (flat > 0.2f && dkctl::LevelViewNow()) {
+    // The Creeping Dark's ride (vr_snake_view.cpp, ctl.snake_level, off by default): level on walls and ceilings too.
+    const bool snake = dksnake::ViewNow();
+    if (!snake) {
+      dksnake::NoteOrdinary(d);
+      dksnake::NoteNotSnake();
+    }
+    if (snake && dksnake::LevelOn() && dkctl::LevelViewNow()) {
+      if (dksnake::Level(r, d, f)) {
+        for (uint32_t i = 0; i < 3u; ++i) {
+          StoreGuestFloat(base, out + kRowRight + 4u * i, r[i]);
+          StoreGuestFloat(base, out + kRowUp + 4u * i, d[i]);
+          StoreGuestFloat(base, out + kRowFwd + 4u * i, f[i]);
+        }
+      }
+    } else if (flat > 0.2f && dkctl::LevelViewNow()) {
       const float cx = d[1] * f[2] - d[2] * f[1], cy = d[2] * f[0] - d[0] * f[2], cz = d[0] * f[1] - d[1] * f[0];
       const float hand = (cx * r[0] + cy * r[1] + cz * r[2]) >= 0.0f ? 1.0f : -1.0f;   // right = hand * (down x fwd)
       const float nf[3] = {f[0] / flat, f[1] / flat, 0.0f};
