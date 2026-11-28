@@ -164,3 +164,25 @@ The BeG0nE rider did file the recordings (it needed a few minutes): Camera Jitte
 three simulator runs. The first Ghost Hand lines: "the game's left hand trails the controller by 7 frames (77.9 ms)",
 both hands, and "a controller jumped 230 / 652 times" (the pretend controllers; and the `game` point's meaning is
 still `[hypothesis]`). The 78 ms is worth a look: the hand IK's blend time is 0.25 (`ik.time`).
+
+## Port b039 worn (2026-11-28 ~18:05): the eye lag is gone; the hands rule was too tight standing up
+
+Tefa, verbatim (mod-ideas `inbox/2026-11-28-darkness-vr-test-port-b039.md`): "so far - eye lag gone! ... during a
+cutscene and car ride i had no control over my hands ... when standing up, motion controls stop working, when
+crouched they work, weird bug. about the hud - i can just about see it in the furthest corner on the view. and
+framerate feels pretty good ... framerate still not great in more demanding areas though. Frankie part not done"
+`[reported 2026-11-28, headset, n=1]`.
+
+- **Both eyes from one game step cures the eye lag with movement intact** `[verified-live 2026-11-28, headset, n=1 wear]`.
+- **The hands stopped standing up: my limit.** His run's log (`build-home-xr-b039/logs`, 81 refusal lines, 559,395
+  refusals): standing in his level the player's shoulders are 45.2 units from the camera = **35.0 on the ground plan,
+  28.6 below** (the simulator's street measured 10.2 and 41.5: another level, guns out, another posture); crouched
+  they pass. The limit of 25 on the ground plan refused him. Set live through the bridge while he played:
+  `ik.own_flat=45` (the player was picked again at once). The source default must become 45 with the next build.
+- **The car ride / cutscene** `[measured, the same log, n=37 lines]`: 24.5 units = 23.5 on the ground plan, 6.7 below:
+  refused by the "at least 20 below" half, as feared. Tefa: fine with the right stick if it counts as a cutscene,
+  "would be nice to have it" for the shotgun. Not changed: an outside camera at head height looks the same until
+  the talk view's numbers are known.
+- The HUD sits in the furthest corner of the view (the wide view pushes it out): the HUD / room screen row.
+- Frame rate "pretty good", still not in the demanding areas. The talk with Frankie: not reached.
+- Next by Tefa's word: "need to fix others stuff first, mainly aiming".

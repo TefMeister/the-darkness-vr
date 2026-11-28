@@ -115,7 +115,7 @@ float g_seen_dist[kSeenMax];
 float g_seen_right[kSeenMax], g_seen_down[kSeenMax], g_seen_fwd[kSeenMax];
 int32_t g_own_view = [] { const char* e = std::getenv("DK_HANDS_OWN_VIEW"); return e ? std::atoi(e) : 1; }();
 float g_seen_flat[kSeenMax], g_seen_drop[kSeenMax];
-float g_own_flat = [] { const char* e = std::getenv("DK_HANDS_OWN_FLAT"); return e ? float(std::atof(e)) : 25.0f; }();
+float g_own_flat = [] { const char* e = std::getenv("DK_HANDS_OWN_FLAT"); return e ? float(std::atof(e)) : 45.0f; }();   // 25 until port b039 was worn: standing in the headset measured 35.0 (2026-11-28)
 float g_own_drop = [] { const char* e = std::getenv("DK_HANDS_OWN_DROP"); return e ? float(std::atof(e)) : 20.0f; }();
 uint32_t g_own_refused = 0;       // ik.own_refused: picks or feeds refused because the shoulders were in front
 bool OwnView(int i) {
