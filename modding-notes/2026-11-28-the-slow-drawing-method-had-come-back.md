@@ -97,3 +97,42 @@ the freeze "cost nothing" (at a tenth of today's frame rate).
 
 The simulator's own stereo check said "excessive parallax, -60 px against 2-30 expected" in Pier 19
 `[measured, n=1]`: with the hands and guns close in the middle of the view that reading says nothing by itself.
+
+## Port b036: the freeze on again, with the queue's second wait on the real clock (the same afternoon)
+
+Tefa, asked whether moving makes the eyes' disagreement worse: "yes moving makes it worse, frame drops even worse. it
+comes on a lot when turning with the stick." `[reported 2026-11-28, headset, n=1]`. That is what two eyes drawn at two
+game moments does, so the hypothesis above stands `[hypothesis, supported by his report]`. He also said Virtual Desktop
+is always at 72 and a solid 72 is what he wants ("i'll take a solid 72fps any day"): the goal is 72 pairs that never
+drop, not 90.
+
+- **Who polled the pinned clock** `[measured 2026-11-28, simulator, n=1]`: new counters (`[VP] PINWRAP1` / `PINWRAP2`:
+  the caller of the clock wrapper `sub_820CB6C0`, and that caller's caller; hook on the wrapper in
+  `vr_probe_frame.inc`). 324 million of 328 million pinned reads came from 0x825A434C, inside `sub_825A4278`, called
+  from 0x820DE1D4: a timed wait in the packet queue (one read at 0x825A4334, then a poll loop against a deadline in
+  f31 while it tries the queue's lock).
+- **Fix**: `sub_825A4278` is hooked like the acquire (`vr_probe_queue.inc`): its polls stay real. After it: 4.7 million
+  pinned reads a run, 3,400 at most in one pin (was 711,034), `exempt_wait_calls` 400 million.
+- **The speed did not change with that fix**, so that wait was not what the freeze costs:
+
+| Alley, 2 x 3, `rtv`, simulator | Game frames a second | Eye pairs | Eyes' frame starts apart | Card |
+| --- | --- | --- | --- | --- |
+| freeze off (port b035) | 180.0 (the cap) | 90.0 | mean 3.0 ms, max 12 ms | 90 % |
+| freeze on, port b033's exe | 94.3 | 47.2 | 0.00 | 96 % |
+| freeze on, b035's source + counters | 150.0 | 75.0 | 0.00 | 95 % |
+| freeze on, + the wait on the real clock (port b036) | 151.5, 151.6 | 75.8, 75.7 | 0.00 | 95 % |
+
+  `[measured 2026-11-28, n=1 each, n=2 the last]`. The 94.3 of the first try is not explained (another exe, one run).
+  With the freeze the card is the limit at about 76 pairs where it had room for more than 90 without: why a held
+  second frame costs the card more is NOT known (next: a labelled card trace of a pair with the freeze on and off).
+- **Port b036** = `C:/NonSteam/the-darkness/build-home-xr-b036`: port b035 + the new exe (31a8a7a386...) +
+  `DK_FREEZE = "1"` in the three start scripts. The picture in the alley looks as before (one still, simulator);
+  6 log errors, the usual number. Not worn. Back to b035: start its own folder's script, or `DK_FREEZE = "0"`.
+
+### NOT established
+
+- That the freeze removes what Tefa sees: only his eyes can say. The hands are still read from the controllers once
+  per game frame, so they can still differ a little between the eyes.
+- Game speed with the freeze on in the headset (2026-10-29: "Jackie still moves at super speeds", the reason it was
+  switched off; whether the freeze caused that was never written down). To ask after the wear.
+- The busy places with the freeze on: expect them lower than port b035's 39-55.

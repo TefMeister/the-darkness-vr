@@ -453,8 +453,14 @@ struct CallerCount {
 };
 constexpr int kCallerSlots = 16;
 CallerCount g_pin_callers[kCallerSlots];
-void CountPinCaller(uint32_t lr) {
-  for (CallerCount& c : g_pin_callers) {
+// 2026-11-28: nearly every pinned read comes through the clock wrapper sub_820CB6C0 (return address 0x820CB6F0),
+// which says nothing about who polls. These two tables count the wrapper's caller and that caller's caller.
+CallerCount g_pin_wrap1[kCallerSlots];
+CallerCount g_pin_wrap2[kCallerSlots];
+thread_local uint32_t t_wrap_lr1 = 0, t_wrap_lr2 = 0;
+void CountPinCaller(uint32_t lr, CallerCount* table = g_pin_callers) {
+  for (int i = 0; i < kCallerSlots; ++i) {
+    CallerCount& c = table[i];
     uint32_t cur = c.lr.load(std::memory_order_relaxed);
     if (cur == 0u && c.lr.compare_exchange_strong(cur, lr)) {
       cur = lr;

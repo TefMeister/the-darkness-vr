@@ -10,6 +10,18 @@ int EyeIndexForCount(uint32_t serial) {
 }
 }  // namespace
 
+// 2026-11-28: the game thread's OTHER timed wait in the packet queue. It reads the clock once (0x825A4334), then
+// polls it (0x825A434C) against a deadline while it tries the queue's lock. Under the freeze the deadline never came:
+// 324 million pinned reads in one alley run, about 30,000 a pair, and the game thread stood there until the other
+// side was done instead of giving up at its deadline. Its polls stay real, like the acquire's below.
+DECLARE_REX_FUNC(sub_825A4278);
+
+REX_HOOK_RAW(sub_825A4278) {
+  ++t_in_queue_wait;
+  __imp__sub_825A4278(ctx, base);
+  --t_in_queue_wait;
+}
+
 // Acquire a free packet and stamp the next serial into it. The caller's return address says who
 // asked: the game thread (two sites) or the main loop's filler.
 DECLARE_REX_FUNC(sub_825A3FD8);

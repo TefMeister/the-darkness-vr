@@ -9,8 +9,8 @@ $env:DK_SBS = "1"
 $env:DK_SBS_HOLD = "1"
 $env:DK_STEREO_PERIOD = "1"
 $env:DK_CAM_EYE = "1.25"
-# 2026-10-29: the freeze off for the speed test (Tefa: "Jackie still moves at super speeds"); dk_vr_headset_hands_freeze.ps1 keeps it on
-$env:DK_FREEZE = "0"
+# 2026-11-28 (port b036): the freeze ON again: both eyes of a pair show the same game moment (Tefa: "like the eyes disagree on the picture"). "0" = off, as it was from 2026-10-29 to port b035
+$env:DK_FREEZE = "1"
 # 2026-10-29: the screen effects off (Tefa: "motion blur is so blurry")
 $env:DK_VR_SCREEN_FX_OFF = "1"
 $env:DK_EYE_BY_PACKET = "1"
@@ -29,6 +29,7 @@ $env:DK_XR_HEAD = "1"
 $env:DK_XR_HEAD_MIRROR = "0"
 $env:DK_HANDS = "1"
 $env:DK_HANDS_ROT = "1"
+$env:DK_POSER = "1"   # 2026-11-15 (b033): the Hand Poser window's link (vr_hand_poser_link.cpp); writes reframework/data/hand_poser/ beside the exe
 # 2026-11-12 (b028): the main menu's MULTIPLAYER line is QUIT (the game's own quit question; vr_menu_quit.cpp). 0 = off.
 $env:DK_MENU_QUIT = "1"
 # 2026-11-12 (Tefa: "we do need to build a quit button into the main menu"): on the MAIN MENU the game's X (the Quest's B)

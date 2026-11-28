@@ -102,6 +102,16 @@ REX_HOOK_RAW(sub_82867620) {
         }
       }
       REXGPU_INFO("[VP] PINCALLERS{}", callers.empty() ? std::string(" none") : callers);
+      for (int which = 0; which < 2; ++which) {
+        std::string w;
+        for (const CallerCount& c : (which == 0 ? g_pin_wrap1 : g_pin_wrap2)) {
+          const uint32_t lr = c.lr.load(std::memory_order_relaxed);
+          if (lr != 0u) {
+            w += fmt::format(" 0x{:08X}:{}", lr, c.n.load(std::memory_order_relaxed));
+          }
+        }
+        REXGPU_INFO("[VP] PINWRAP{}{}", which + 1, w.empty() ? std::string(" none") : w);
+      }
     }
   }
 
@@ -272,6 +282,16 @@ REX_HOOK_RAW(sub_823F9B00) {
   }
 }
 
+// The clock wrapper (seconds as a double): remembered callers, for the PINWRAP lines.
+DECLARE_REX_FUNC(sub_820CB6C0);
+
+REX_HOOK_RAW(sub_820CB6C0) {
+  t_wrap_lr1 = static_cast<uint32_t>(ctx.lr);
+  const uint32_t up = REX_LOAD_U32(ctx.r1.u32);          // the caller's caller's stack frame
+  t_wrap_lr2 = (up != 0u) ? REX_LOAD_U32(up - 8u) : 0u;  // where the caller saved its own return address
+  __imp__sub_820CB6C0(ctx, base);
+}
+
 // The engine's one wall clock. Pinned while the second eye of a pair is being drawn, so
 // both eyes see the same instant. See the StereoSettings comment for why it advances by
 // a single tick rather than freezing dead.
@@ -311,6 +331,10 @@ REX_HOOK_RAW(sub_828A7DB8) {
         ++t_gc.pin_calls;
         g_fx2_pinned_calls.fetch_add(1, std::memory_order_relaxed);
         CountPinCaller(caller_lr);
+        if (caller_lr == 0x820CB6F0u) {
+          CountPinCaller(t_wrap_lr1, g_pin_wrap1);
+          CountPinCaller(t_wrap_lr2, g_pin_wrap2);
+        }
         const double hold_ms = (real > v) ? (real - v) / 50000.0 : 0.0;
         if (hold_ms > g_max_hold_ms) {
           g_max_hold_ms = hold_ms;
