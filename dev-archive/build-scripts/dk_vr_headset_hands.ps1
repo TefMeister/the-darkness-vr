@@ -14,6 +14,10 @@ $env:DK_FREEZE = "0"
 # 2026-11-28 (port b037): BOTH EYES FROM ONE GAME STEP. The game's draw step runs twice per game step, once per eye, so both eyes
 # show the same game moment (the cure for "eye lag") while movement, input and the game's clock are left alone. 0 = off (port b035).
 $env:DK_EYES_ONE_STEP = "1"
+# 2026-11-28 (port b038): in a level the game's own up / down is steered back to level (the opening's looking-down pose ends by itself)
+# and the drawn view never takes the game's pitch or roll: only the head tilts the view. 0 = off. Live: ctl.level / ctl.flat_view
+$env:DK_VR_LEVEL = "1"
+$env:DK_VR_FLAT_VIEW = "1"
 # 2026-10-29: the screen effects off (Tefa: "motion blur is so blurry")
 $env:DK_VR_SCREEN_FX_OFF = "1"
 $env:DK_EYE_BY_PACKET = "1"

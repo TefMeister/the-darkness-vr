@@ -124,6 +124,7 @@
 #include "vr_xr_head.h"
 #include "vr_wide_view.h"
 #include "vr_begone.h"
+#include "vr_ctl.h"
 
 extern "C" {
 #include "bridge/bridge.h"   // bridge_frame_mark(), once per shown frame (vr_probe_frame.inc)

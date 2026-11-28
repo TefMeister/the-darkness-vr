@@ -97,3 +97,37 @@ Port b036 (the freeze) stays in `build-held-xr-b036`. Not worn.
   older compiler: the next change that recompiles generated code will need it cleared (`home_stale_pch.bat`).
 - `dk_try.py --shot` gave pure black pictures (every pixel 0) in three runs, the freeze-off one too: the window grab,
   not the game. The simulator's own picture (`capture_screenshot`) worked. Not looked into.
+
+## Port b038: the game's own up / down kept level (the same evening, Tefa: "lift")
+
+Two of Tefa's points of the morning in one change: "the beginning still needs the right stick up" (DRK-001: the
+opening, Jackie looking down, must end by itself) and "camera must only take control of left and right, never up or
+down camera movement, as up and down cause the worst nausea" (DRK-010). Both only in a level with `ctl.no_pitch` on.
+
+- **`ctl.level` (`DK_VR_LEVEL`, default 1), `vr_bridge.cpp`**: the camera hook tells the pad code the GAME camera's
+  pitch (the forward row's third number, before the head turns it; the world's up is its third axis). The right
+  stick's up / down, which the player's stick does not reach in a level, gets a push of ours toward level: nothing
+  within 1 degree, 0.3 to 0.8 of the stick up to 20 degrees off, 0.8 beyond. Stick up = pitch up (`ctl.level_sign`
+  flips it live).
+- **`ctl.flat_view` (`DK_VR_FLAT_VIEW`, default 1), the camera hook**: the drawn rows are rebuilt level (forward
+  flattened, down straight down, right from their cross product with the game's own handedness kept for the
+  stencil's winding test) before the head turns them. A camera the stick cannot move can no longer tilt the view.
+  Skipped when the game looks nearly straight up or down (flat part under 0.2).
+- New bridge readings: `ctl.game_pitch`, `ctl.level_stick`. New file `vr_ctl.h`.
+
+Tested on the simulator through the bridge `[measured 2026-11-28, n=1]`: with both switches off the bridge's pad
+pushed the game's view to 72 degrees up (forward row 0.31 0.95 up). `ctl.no_pitch=1`: the drawn forward row went
+level at once (-0.107 0.994 0.000) while the game still looked 72 degrees up. `ctl.level=1`: the game's pitch went
+71.95 -> 1.84 -> 0.91 degrees within about two seconds and the push stopped (inside the 1 degree band).
+Walk test with it on: back 96.3 units/s, turn 213.1 degrees/s, 90.0 pairs, eyes 0.00 ms apart: unchanged.
+
+**Port b038** (saved build b039) = `build-home-xr-b038` = port b037 + the new exe (ee5f53e8d54dfe6c...) + the two
+switches written into the start scripts. The Desktop icon starts it.
+
+NOT established: the opening itself (it needs NEW GAME, which asks to delete the saves, so it was not started on the
+simulator): whether the looking-down pose there is the game camera's pitch that the stick moves, as the prompt
+says, is `[hypothesis]` until Tefa starts a new game. What the flat view does in the car ride and in scripted
+moments (a fall, a death) is not seen. Shots go where the GAME's camera looks: now always eye level.
+
+A test spoiled on the way: a second `dk_try.py` run started while the first one's script was still ending; the
+first one's exit switched VR Bench off under the second, which never reached the level. One at a time.

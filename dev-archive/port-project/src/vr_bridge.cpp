@@ -23,6 +23,7 @@
 // so `frames` / `fps` count real frames.
 
 #include "vr_bridge.h"
+#include "vr_ctl.h"
 #include "vr_wide_view.h"
 #include "vr_xr_head.h"
 #include "vr_hand_pose.h"
@@ -288,6 +289,40 @@ XrButtonsFn XrButtons() {
 int32_t g_no_pitch = [] { const char* e = std::getenv("DK_VR_NO_PITCH"); return e ? std::atoi(e) : 1; }();
 int32_t g_head_walk = [] { const char* e = std::getenv("DK_VR_HEAD_WALK"); return e ? std::atoi(e) : 1; }();
 float g_head_yaw_deg = 0.0f;   // ctl.head_yaw: the head's turn the left stick was last given
+// THE GAME'S OWN UP / DOWN IS KEPT LEVEL (2026-11-28, port b038). Tefa 2026-11-28: "the beginning still needs the right
+// stick up" and "camera must only take control of left and right, never up or down camera movement, as up and down
+// cause the worst nausea". Two halves, both only in a level with ctl.no_pitch on:
+//   ctl.level = 1:     the right stick's up / down, which the player's stick no longer reaches, is given a push of our
+//                      own that steers the game camera's pitch back to level (the opening's looking-down pose ends by
+//                      itself, and shots, which go where the GAME's camera looks, stay at eye level).
+//   ctl.flat_view = 1: the drawn view never takes the game's pitch or roll (the camera hook rebuilds the rows level
+//                      before the head turns them), so a scripted camera that ignores the stick cannot tilt the view.
+int32_t g_level = [] { const char* e = std::getenv("DK_VR_LEVEL"); return e ? std::atoi(e) : 1; }();
+int32_t g_flat_view = [] { const char* e = std::getenv("DK_VR_FLAT_VIEW"); return e ? std::atoi(e) : 1; }();
+float g_level_sign = [] { const char* e = std::getenv("DK_VR_LEVEL_SIGN"); return e ? float(std::atof(e)) : 1.0f; }();
+float g_level_full_deg = 20.0f;   // a pitch this far off level gives the strongest push
+float g_level_dead_deg = 1.0f;    // closer to level than this: no push
+float g_level_max = 0.8f, g_level_min = 0.3f;   // the push's size on the stick (the game's dead zone is below min)
+std::atomic<float> g_game_pitch_deg{0.0f};
+std::atomic<int64_t> g_game_pitch_ms{0};
+float g_game_pitch_shown = 0.0f, g_level_stick = 0.0f;
+int64_t NowMs() {
+  return std::chrono::duration_cast<std::chrono::milliseconds>(
+             std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+// The right stick's up / down that steers the game's pitch to level; 0 when level or when the pitch is not fresh.
+float LevelStick() {
+  const float pitch = g_game_pitch_deg.load(std::memory_order_relaxed);
+  g_game_pitch_shown = pitch;
+  float v = 0.0f;
+  if (NowMs() - g_game_pitch_ms.load(std::memory_order_relaxed) < 250 && std::fabs(pitch) > g_level_dead_deg) {
+    float size = std::fabs(pitch) / g_level_full_deg;
+    size = size > 1.0f ? g_level_max : g_level_min + (g_level_max - g_level_min) * size;
+    v = (pitch < 0.0f ? size : -size) * g_level_sign;   // looking down: push up
+  }
+  g_level_stick = v;
+  return v;
+}
 void CtlVars() {
   static bool done = false;
   if (done) return;
@@ -295,6 +330,11 @@ void CtlVars() {
   bridge_var("ctl.no_pitch", BRIDGE_I32, &g_no_pitch, 1, "1 = in a level the right stick's up / down is not given to the game");
   bridge_var("ctl.head_walk", BRIDGE_I32, &g_head_walk, 1, "1 = in a level the left stick walks where the head looks");
   bridge_var("ctl.head_yaw", BRIDGE_F32, &g_head_yaw_deg, 0, "the head's turn (degrees to the right) the left stick was last turned by");
+  bridge_var("ctl.level", BRIDGE_I32, &g_level, 1, "1 = in a level the game's own up / down is steered back to level");
+  bridge_var("ctl.flat_view", BRIDGE_I32, &g_flat_view, 1, "1 = in a level the drawn view never takes the game's pitch or roll");
+  bridge_var("ctl.level_sign", BRIDGE_F32, &g_level_sign, 1, "+1 or -1: which way the level push goes on the stick");
+  bridge_var("ctl.game_pitch", BRIDGE_F32, &g_game_pitch_shown, 0, "the game camera's own pitch, degrees up, at the last pad read");
+  bridge_var("ctl.level_stick", BRIDGE_F32, &g_level_stick, 0, "the level push last given on the right stick's up / down");
 }
 bool HeadYaw(float* yaw) {
   dkxr::HandSample h;
@@ -415,6 +455,7 @@ class BridgePadDriver final : public rex::input::InputDriver {
               out->gamepad.thumb_rx = axis(p.rx);
               out->gamepad.thumb_ry = axis(p.ry);
             }
+            if (in_level && g_no_pitch == 1 && g_level == 1) out->gamepad.thumb_ry = axis(LevelStick());
             return X_ERROR_SUCCESS;
           }
           out->gamepad.buttons = static_cast<uint16_t>(out->gamepad.buttons | RemapXr(b));
@@ -434,6 +475,7 @@ class BridgePadDriver final : public rex::input::InputDriver {
             out->gamepad.thumb_rx = axis(ax[4]);
             out->gamepad.thumb_ry = (in_level && g_no_pitch == 1) ? int16_t(0) : axis(ax[5]);
           }
+          if (in_level && g_no_pitch == 1 && g_level == 1) out->gamepad.thumb_ry = axis(LevelStick());
         }
       }
     }
@@ -734,3 +776,14 @@ void DkBridgeStop() {
   if (g_shot_thread.joinable()) g_shot_thread.join();
   bridge_stop();
 }
+
+namespace dkctl {
+
+void NoteGamePitch(float degrees) {
+  g_game_pitch_deg.store(degrees, std::memory_order_relaxed);
+  g_game_pitch_ms.store(NowMs(), std::memory_order_relaxed);
+}
+
+bool LevelViewNow() { return g_no_pitch == 1 && g_flat_view == 1 && dkview::InLevelNow(); }
+
+}  // namespace dkctl

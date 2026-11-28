@@ -239,6 +239,34 @@ REX_HOOK_RAW(sub_823F9B00) {
                 m[3][0], m[3][1], m[3][2]);
   }
 
+  // 2026-11-28 (port b038): the game's own pitch is told to the pad code (it steers it back to level), and in a
+  // level the drawn rows are rebuilt level, so only the head tilts the view. The world's up is its third axis. The
+  // rebuilt basis keeps the handedness of the game's own (the stencil's winding test depends on it).
+  {
+    float r[3], d[3], f[3];
+    for (uint32_t i = 0; i < 3u; ++i) {
+      r[i] = LoadGuestFloat(base, out + kRowRight + 4u * i);
+      d[i] = LoadGuestFloat(base, out + kRowUp + 4u * i);
+      f[i] = LoadGuestFloat(base, out + kRowFwd + 4u * i);
+    }
+    const float fz = f[2] > 1.0f ? 1.0f : (f[2] < -1.0f ? -1.0f : f[2]);
+    dkctl::NoteGamePitch(std::asin(fz) * 57.29578f);
+    const float flat = std::sqrt(f[0] * f[0] + f[1] * f[1]);
+    if (flat > 0.2f && dkctl::LevelViewNow()) {
+      const float cx = d[1] * f[2] - d[2] * f[1], cy = d[2] * f[0] - d[0] * f[2], cz = d[0] * f[1] - d[1] * f[0];
+      const float hand = (cx * r[0] + cy * r[1] + cz * r[2]) >= 0.0f ? 1.0f : -1.0f;   // right = hand * (down x fwd)
+      const float nf[3] = {f[0] / flat, f[1] / flat, 0.0f};
+      const float nd[3] = {0.0f, 0.0f, d[2] > 0.0f ? 1.0f : -1.0f};
+      const float nr[3] = {hand * (nd[1] * nf[2] - nd[2] * nf[1]), hand * (nd[2] * nf[0] - nd[0] * nf[2]),
+                           hand * (nd[0] * nf[1] - nd[1] * nf[0])};
+      for (uint32_t i = 0; i < 3u; ++i) {
+        StoreGuestFloat(base, out + kRowRight + 4u * i, nr[i]);
+        StoreGuestFloat(base, out + kRowUp + 4u * i, nd[i]);
+        StoreGuestFloat(base, out + kRowFwd + 4u * i, nf[i]);
+      }
+    }
+  }
+
   // DK_XR_HEAD=1 (vr_xr_head.cpp, 2026-10-25): the head turns the rows first, so the eye shift
   // below follows the turned right row.
   // The +16 row points DOWN on the screen, not up (2026-10-28, simulator, second run: with it
