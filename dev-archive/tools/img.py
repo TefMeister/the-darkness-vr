@@ -17,22 +17,14 @@ def data():
         _data = open(IMG, 'rb').read()
     return _data
 
-_secs = None
-def _sectab():
-    global _secs
-    if _secs is None:
-        _secs = sections()[1]
-    return _secs
-
 def off(a):
-    """guest VA -> raw file offset, via the PE section table"""
-    for name, va, vs, ra, rs, ch in _sectab():
-        if va <= a < va + max(vs, rs):
-            o = a - va
-            if o >= rs:
-                return None   # in the zero-filled tail (BSS)
-            return ra + o
-    return None
+    """guest VA -> offset in the unpacked image. The image is FLAT: offset = address - BASE for every section.
+    (Until 2026-11-28 this went through the PE section table's raw offsets, which is only right for .rdata and
+    .pdata: code and writable data were read from the wrong place. Check: sub_82181A00 starts 7D 88 02 A6.)"""
+    o = a - BASE
+    if o < 0 or o >= len(data()):
+        return None
+    return o
 
 def rd(a, n):
     o = off(a)
@@ -41,9 +33,9 @@ def rd(a, n):
     return data()[o:o+n]
 
 def va_of_off(o):
-    for name, va, vs, ra, rs, ch in _sectab():
-        if ra <= o < ra + rs:
-            return va + (o - ra)
+    """offset in the unpacked image -> guest VA (flat, see off)"""
+    if 0 <= o < len(data()):
+        return BASE + o
     return None
 
 def u32(a):  return struct.unpack('>I', rd(a,4))[0]
