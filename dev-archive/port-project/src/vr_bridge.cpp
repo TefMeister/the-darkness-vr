@@ -830,6 +830,7 @@ void DkBridgeStart(rex::Runtime* runtime) {
   if (float* d = dial ? dial() : nullptr) {
     bridge_var("xr.gamma", BRIDGE_F32, d, 1, "headset brightness dial: 1.0 = as the game draws it, 1.1-1.3 = deeper shadows");
   }
+  dksnake::RegisterVars();   // 2026-11-29 (DRK-019): ctl.snake_level / ctl.snake_watch settable before the first ride
   if (bridge_start(kHostName, kHostVersion)) {
     g_shot_thread = std::thread(ShotLoop);
   }

@@ -2041,3 +2041,23 @@ unless said.
 - **Not established:** whether the snake's head and body are drawn in front of the ride camera; who writes the
   quaternions; whether the right stick steers the snake. Side find: messages 4257 / 4258 set and clear the object a
   character's camera follows (CD + 10302), sent on message 4111 by the mounted turret, not the snake.
+- **Run 2026-11-28 (`/lm`, simulator, port b045; note `modding-notes/2026-11-28f-the-ride-camera-leaves-our-hook.md`):
+  the hook sees only the ride's first second.** `snake.views` 84 / 162 over two rides = the right function
+  `[verified-live 2026-11-28, n=2]`, but each answered for ~1.1 s while the second ride went on ~45 s, the camera
+  ~1,000 units from Jackie `[measured from the log, n=1 long ride]`. Pictures of the long part: low over the ground,
+  Jackie's two arms at the bottom, no snake head or body. After a level restart the power did not fire again (n=5,
+  cause unknown). Reaching it: NY3_Mansion by the level jump, wait ~90 s for the scripted darkening, Y, left trigger.
+- **The reader (static, `engine-research/2026-11-28-reader-snake-steering-and-drawing.md`):** `sub_82699568` answers 1
+  on every ride state; it is `sub_821DC6F8` that stops asking. Before the snake branch every path needs r22's client
+  data (r22 = the character, or `sub_8211B688(char)`, a getter walking + 584, on the 0x821DCB1C branch), then r22 CD +
+  7664 bit 0x200 and the object numbered + 7676. **Steering:** CD + 8316 / + 8320 (pitch / yaw, the right stick's LOOK
+  record, `sub_821A6928`) plus the left stick's side axis (CD + 1020, `sub_826990B0`); nothing reads the drawn view, so
+  levelling the view cannot steer the snake; ⚠️ our Quest layout and `ctl.no_pitch` give the snake no pitch.
+  **Drawing:** + 364 flag names at 0x82A3ED64 `[measured]` (0x1 INVISIBLE, 0x2 LINKINFINITE, 0x4 NOUPDATE, 0x8
+  NOREFRESH, 0x10 PREDICT, 0x20 HIGHPRECISION, 0x40 HASHDIRTY, 0x80 VELOCITY); `CWObject_CreepingDarkEntity` spawns with
+  9 = INVISIBLE + NOREFRESH. The snake's data = *(snake + 396) (`sub_82697E80`), its + 345 the ride state, + 144 the
+  owner's number. All `[inferred-static 2026-11-28]` unless tagged.
+- **Port b047 (2026-11-29, `/pd`; note `modding-notes/2026-11-29-a-watch-on-the-characters-camera.md`):** a watch on
+  `sub_821DC6F8` (`vr_snake_watch.cpp`, `ctl.snake_watch`, default 1), one `[SNAKEW]` line per call while the Creeping
+  Dark is out with every gate above, r22, the snake data + 345 and both answers; `snake.*` registered at the bridge's
+  start. `[compile-verified 2026-11-29]`, not run.

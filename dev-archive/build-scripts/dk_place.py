@@ -12,7 +12,7 @@ The picture prefix is a path outside every repo (the pictures are game content).
 --press: a button of the right hand at a moment after the level is live (to get past a film), e.g. a@50.
 Refuses a folder whose name has no "test" in it.
 """
-import argparse, datetime as dt, glob, os, re, subprocess, sys, time
+import argparse, atexit, datetime as dt, glob, os, re, subprocess, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -155,6 +155,9 @@ def main():
             else:
                 press(what)
     if a.keep:   # 2026-11-14: live work through the bridge; dk_close.py and `vrbench.py stop` end it
+        # 2026-11-29 (DRK-019 run): dk_try's exit hook switched VR Bench off when this script ended, and the kept
+        # game's pretend controllers went dead. VR Bench stays on here; the test copy's settings are still put back.
+        atexit.unregister(T._bench_off)
         print("kept running: close with dk_close.py, then vrbench.py stop", flush=True)
         return 0 if live else 1
     since = dt.datetime.now() - dt.timedelta(seconds=RATE_WINDOW_S)

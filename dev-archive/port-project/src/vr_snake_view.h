@@ -1,7 +1,16 @@
 // The Darkness VR: the Creeping Dark's ride held level (vr_snake_view.cpp), 2026-11-28.
 #pragma once
 
+#include <cstdint>
+
 namespace dksnake {
+
+// Registers every snake.* bridge variable and ctl.snake_level / ctl.snake_watch; called from the bridge's start
+// (2026-11-29: before, they appeared only after the snake's camera first ran, so the switch could not be set first).
+void RegisterVars();
+// vr_snake_watch.cpp (DRK-019 probe): its own bridge variables, and the snake camera's call handed over.
+void RegisterWatchVars();
+void WatchSnakeCall(uint32_t lr, uint32_t snake, uint32_t cd_plus_8316, uint32_t answer);
 
 // True while the game's last camera came from the Creeping Dark (the steered snake): its camera function
 // sub_82699568 answered "use my view" within the last moment.

@@ -65,9 +65,8 @@ int64_t NowMs() {
 }
 
 void Vars() {
-  static bool done = false;
-  if (done) return;
-  done = true;
+  static std::atomic<bool> done{false};   // 2026-11-29: also called from the bridge's start, so the switch can be set before the first ride
+  if (done.exchange(true)) return;
   bridge_var("ctl.snake_level", BRIDGE_I32, &g_on, 1, "1 = while the Creeping Dark is ridden the view is held level and right side up (walls and ceilings too)");
   bridge_var("snake.views", BRIDGE_U32, &g_views, 0, "camera builds the snake's camera answered");
   bridge_var("snake.rides", BRIDGE_U32, &g_rides, 0, "rides started (the snake's camera taking over)");
@@ -80,6 +79,11 @@ void Vars() {
 }  // namespace
 
 namespace dksnake {
+
+void RegisterVars() {
+  Vars();
+  RegisterWatchVars();
+}
 
 bool ViewNow() { return NowMs() - g_view_ms.load(std::memory_order_relaxed) < kFreshMs; }
 bool LevelOn() { return g_on == 1; }
@@ -139,8 +143,10 @@ DECLARE_REX_FUNC(sub_82699568);
 
 REX_HOOK_RAW(sub_82699568) {
   Vars();
+  const uint32_t lr = static_cast<uint32_t>(ctx.lr), snake = ctx.r3.u32, cd_look = ctx.r6.u32;
   __imp__sub_82699568(ctx, base);
   const bool on = (ctx.r3.u32 & 0xFFu) != 0u;
+  dksnake::WatchSnakeCall(lr, snake, cd_look, on ? 1u : 0u);   // DRK-019 probe, vr_snake_watch.cpp
   if (!on) return;
   ++g_views;
   g_view_ms.store(NowMs(), std::memory_order_relaxed);

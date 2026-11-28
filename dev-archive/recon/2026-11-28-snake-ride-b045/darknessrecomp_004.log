@@ -1,0 +1,1143 @@
+[2026-11-28 23:18:12.893] [info] [gpu] [t35448] DXGI adapter: NVIDIA GeForce RTX 5080 (vendor 0x10DE, device 0x2C02)
+[2026-11-28 23:18:13.057] [info] [gpu] [t35448] Direct3D 12 device and OS features:
+* Max GPU virtual address bits per resource: 40
+* Non-zeroed heap creation: yes
+* Pixel-shader-specified stencil reference: no
+* Programmable sample positions: tier 2
+* Rasterizer-ordered views: yes
+* Resource binding: tier 3
+* Tiled resources: tier 4
+* Unaligned block-compressed textures: yes
+[2026-11-28 23:18:13.111] [info] [sys] [t35448] Guest memory arena mapped: virtual base 0x0000000100000000, physical base 0x0000000200000000
+[2026-11-28 23:18:13.163] [info] [core] [t35448] Function table initialized for module: code=820C0000-82A19750, image=82000000-82B10000
+[2026-11-28 23:18:13.165] [warning] [gpu] [t32804] 2x MSAA is not supported, emulated via top-left and bottom-right samples of 4x MSAA
+[2026-11-28 23:18:13.166] [info] [core] [t35448] SDL: gamepad input accepted while unfocused (input_background_events)
+[2026-11-28 23:18:13.233] [warning] [core] [t35448] SDL GameControllerDB: file 'gamecontrollerdb.txt' does not exist.
+[2026-11-28 23:18:13.233] [info] [core] [t35448] SDL input driver initialized successfully
+[2026-11-28 23:18:13.271] [warning] [sys] [t35448] Achievement store: refusing achievement with ID 0
+[2026-11-28 23:18:13.274] [info] [core] [t35448] Initializing shader storage for title 545407EE...
+[2026-11-28 23:18:13.284] [info] [gpu] [t32804] Translated 352 shaders from the storage in 5 milliseconds
+[2026-11-28 23:18:13.344] [info] [gpu] [t32804] Created 1713 graphics pipelines (not including reading the descriptions) from the storage in 60 milliseconds
+[2026-11-28 23:18:13.345] [info] [gpu] [t9388] [VP] P-offset = 0.000, CAMERA-offset = 1.250, period = 1, freeze = 0, target = near, eye_by_packet = 1
+[2026-11-28 23:18:13.465] [warning] [krnl] [t9388] IoDismountVolumeByFileHandle(0xf8000088) - stub
+[2026-11-28 23:18:13.466] [warning] [krnl] [t39652] attmpted allocation to devkit memory area (debug_memory=1)
+[2026-11-28 23:18:13.466] [warning] [krnl] [t39652] StfsCreateDevice - stub
+[2026-11-28 23:18:13.466] [warning] [krnl] [t39652] StfsControlDevice(0x0) - stub
+[2026-11-28 23:18:13.466] [warning] [krnl] [t39652] StfsControlDevice(0x2) - stub
+[2026-11-28 23:18:13.466] [warning] [krnl] [t39652] StfsControlDevice(0x3) - stub
+[2026-11-28 23:18:13.466] [warning] [krnl] [t39652] StfsControlDevice(0x4) - stub
+[2026-11-28 23:18:13.466] [warning] [krnl] [t39652] StfsControlDevice(0x1) - stub
+[2026-11-28 23:18:13.466] [warning] [fs] [t9388] VFS: 'cache:\CacheTestCreate' -> [no device]
+[2026-11-28 23:18:13.466] [error] [fs] [t9388] ResolvePath(cache:\CacheTestCreate) failed - device not found
+[2026-11-28 23:18:13.466] [warning] [fs] [t9388] VFS: 'cache:\' -> [no device]
+[2026-11-28 23:18:13.466] [error] [fs] [t9388] ResolvePath(cache:\) failed - device not found
+[2026-11-28 23:18:13.466] [warning] [krnl] [t9388] [NtCreateFile] FAILED: path='cache:\CacheTestCreate' -> 0xc000000f
+[2026-11-28 23:18:13.466] [warning] [krnl] [t39652] StfsControlDevice(0x0) - stub
+[2026-11-28 23:18:13.466] [warning] [krnl] [t39652] StfsControlDevice(0x2) - stub
+[2026-11-28 23:18:13.466] [warning] [krnl] [t39652] StfsControlDevice(0x3) - stub
+[2026-11-28 23:18:13.466] [warning] [krnl] [t39652] StfsControlDevice(0x4) - stub
+[2026-11-28 23:18:13.466] [warning] [krnl] [t39652] StfsControlDevice(0x1) - stub
+[2026-11-28 23:18:13.472] [warning] [fs] [t9388] VFS: 'MXR.dll' -> [no device]
+[2026-11-28 23:18:13.472] [error] [fs] [t9388] ResolvePath(MXR.dll) failed - device not found
+[2026-11-28 23:18:13.481] [warning] [fs] [t9388] VFS: 'Content' -> [no device]
+[2026-11-28 23:18:13.481] [error] [fs] [t9388] ResolvePath(Content) failed - device not found
+[2026-11-28 23:18:13.583] [warning] [krnl] [t9388] [NtCreateFile] FAILED: path='D:\Content_Eng\Waves_Xenon\' -> 0xc000000f
+[2026-11-28 23:18:13.600] [warning] [krnl] [t9388] [NtCreateFile] FAILED: path='D:\Content_Eng\Videos\' -> 0xc000000f
+[2026-11-28 23:18:13.602] [warning] [krnl] [t9388] [NtCreateFile] FAILED: path='D:\Content_Eng\Videos\' -> 0xc000000f
+[2026-11-28 23:18:13.614] [warning] [krnl] [t9388] [NtCreateFile] FAILED: path='D:\Content_Eng\Videos\' -> 0xc000000f
+[2026-11-28 23:18:13.617] [warning] [krnl] [t9388] [NtCreateFile] FAILED: path='D:\Content_Eng\Videos\' -> 0xc000000f
+[2026-11-28 23:18:13.627] [warning] [krnl] [t9388] [NtCreateFile] FAILED: path='D:\Content_Eng\Videos\' -> 0xc000000f
+[2026-11-28 23:18:13.629] [warning] [krnl] [t9388] [NtCreateFile] FAILED: path='D:\Content_Eng\Videos\' -> 0xc000000f
+[2026-11-28 23:18:13.630] [warning] [krnl] [t9388] [NtCreateFile] FAILED: path='D:\ExtraContent\Offline01\Surfaces\' -> 0xc000000f
+[2026-11-28 23:18:13.630] [warning] [krnl] [t9388] [NtCreateFile] FAILED: path='D:\ExtraContent\Offline01\Surfaces\' -> 0xc000000f
+[2026-11-28 23:18:13.630] [warning] [krnl] [t9388] [NtCreateFile] FAILED: path='D:\Content_Eng\Surfaces\' -> 0xc000000f
+[2026-11-28 23:18:13.630] [warning] [krnl] [t9388] [NtCreateFile] FAILED: path='D:\Content_Eng\Surfaces\' -> 0xc000000f
+[2026-11-28 23:18:13.630] [warning] [krnl] [t9388] [NtCreateFile] FAILED: path='D:\Content\Surfaces\' -> 0xc000000f
+[2026-11-28 23:18:13.783] [warning] [krnl] [t9388] [NtCreateFile] FAILED: path='D:\ExtraContent\Offline01\GUI\' -> 0xc000000f
+[2026-11-28 23:18:13.783] [warning] [krnl] [t9388] [NtCreateFile] FAILED: path='D:\Content_Eng\GUI\' -> 0xc000000f
+[2026-11-28 23:18:13.785] [warning] [krnl] [t9388] [NtCreateFile] FAILED: path='D:\ExtraContent\Offline01\GUI\' -> 0xc000000f
+[2026-11-28 23:18:13.785] [warning] [krnl] [t9388] [NtCreateFile] FAILED: path='D:\Content_Eng\GUI\' -> 0xc000000f
+[2026-11-28 23:18:13.808] [info] [gpu] [t9388] SetInterruptCallback(8285D7B0, CFAC3600)
+[2026-11-28 23:18:13.809] [error] [sys] [t9388] BaseHeap::Release failed because address is not a region start
+[2026-11-28 23:18:13.809] [error] [sys] [t9388] PhysicalHeap::Release failed due to parent heap failure
+[2026-11-28 23:18:13.818] [info] [gpu] [t9388] [VP] anti-aliasing: a surface layout asked for sample setting 2 (1280 x 720), given 0 (none: one pass a frame)
+[2026-11-28 23:18:13.863] [info] [gpu] [t9388] [DKXR] controller pad on: the motion controllers also work the pad (rex_xr_sample_buttons)
+[2026-11-28 23:18:13.902] [info] [apu] [t9388] audio endpoint 'Speakers (Virtual Desktop Audio)': 2 ch, 48000 Hz, format 0x8120; submitting 2 ch
+[2026-11-28 23:18:13.920] [info] [gpu] [t9388] [VP] packet acquire thread=208843171238218917 caller=0x820E21A4 packet=0xCED3E210 serial=1
+[2026-11-28 23:18:13.920] [info] [gpu] [t9388] [VIEW] wide view: fov=0 aspect=0 (0 = the game's own)
+[2026-11-28 23:18:13.920] [info] [gpu] [t9388] [VIEW] a perspective view built: 1280x720 fov 95.00 aspect 1.3333 -> tan_x 1.4551 tan_y 0.8185 (the game's own); +224 1.0000 +228 1.0000 +276 1.0000 +288 1.3745
+[2026-11-28 23:18:13.920] [info] [gpu] [t9388] [VIEW] a perspective view built: 1280x720 fov 95.00 aspect 1.3333 -> tan_x 1.4551 tan_y 0.8185 (the game's own); +224 1.0000 +228 1.0000 +276 1.0000 +288 1.3745
+[2026-11-28 23:18:13.920] [info] [gpu] [t9388] [VIEW] a perspective view built: 1280x720 fov 90.00 aspect 1.3333 -> tan_x 1.3333 tan_y 0.7500 (the game's own); +224 1.0000 +228 1.0000 +276 1.0000 +288 1.5000
+[2026-11-28 23:18:13.937] [info] [gpu] [t23696] [VIEW] paused (the journal / pause screen): the picture is a screen in the room
+[2026-11-28 23:18:13.937] [info] [gpu] [t23696] [VIEW] un-paused: the level's own view again
+[2026-11-28 23:18:13.973] [info] [gpu] [t9388] [VP] first FILLER packet (main loop ready-wait timeout) serial=3 thread=208843171238218917
+[2026-11-28 23:18:13.974] [info] [gpu] [t9388] [VIEW] a perspective view built: 1280x720 fov 95.00 aspect 1.3333 -> tan_x 1.4551 tan_y 0.8185 (the game's own); +224 1.0000 +228 1.0000 +276 1.0000 +288 1.3745
+[2026-11-28 23:18:13.974] [info] [gpu] [t9388] [VIEW] a perspective view built: 1280x720 fov 95.00 aspect 1.3333 -> tan_x 1.4551 tan_y 0.8185 (the game's own); +224 1.0000 +228 1.0000 +276 1.0000 +288 1.3745
+[2026-11-28 23:18:13.974] [info] [gpu] [t9388] [QUIT] DK_MENU_QUIT=1: a QUIT line in Multiplayer's place ON
+[2026-11-28 23:18:13.974] [info] [gpu] [t9388] [VP] packet play thread=208843171238218917 packet=0xCF543A10 serial=3
+[2026-11-28 23:18:13.974] [info] [gpu] [t9388] [VP] frame end thread=208843171238218917
+[2026-11-28 23:18:13.987] [info] [gpu] [t32804] [SBS] side-by-side pair on: 2560x2160 per eye, even swaps on the LEFT
+[2026-11-28 23:18:14.153] [info] [gpu] [t23696] [VIEW] a perspective view built: 1280x720 fov 95.00 aspect 1.3333 -> tan_x 1.4551 tan_y 0.8185 (the game's own); +224 1.0000 +228 1.0000 +276 1.0000 +288 1.3745
+[2026-11-28 23:18:14.153] [info] [gpu] [t23696] [VIEW] a perspective view built: 1280x720 fov 95.00 aspect 1.3333 -> tan_x 1.4551 tan_y 0.8185 (the game's own); +224 1.0000 +228 1.0000 +276 1.0000 +288 1.3745
+[2026-11-28 23:18:14.154] [info] [gpu] [t23696] [VIEW] a perspective view built: 1280x720 fov 95.00 aspect 1.3333 -> tan_x 1.4551 tan_y 0.8185 (the game's own); +224 1.0000 +228 1.0000 +276 1.0000 +288 1.3745
+[2026-11-28 23:18:14.154] [info] [gpu] [t23696] [VIEW] a perspective view built: 1280x720 fov 90.00 aspect 1.3333 -> tan_x 1.3333 tan_y 0.7500 (the game's own); +224 1.0000 +228 1.0000 +276 1.0000 +288 1.5000
+[2026-11-28 23:18:14.154] [info] [gpu] [t9388] [VIEW] a perspective view built: 1280x720 fov 90.00 aspect 1.3333 -> tan_x 1.3333 tan_y 0.7500 (the game's own); +224 1.0000 +228 1.0000 +276 1.0000 +288 1.5000
+[2026-11-28 23:18:14.160] [info] [gpu] [t9388] [VIEW] a perspective view built: 1280x720 fov 95.00 aspect 1.3333 -> tan_x 1.4551 tan_y 0.8185 (the game's own); +224 1.0000 +228 1.0000 +276 1.0000 +288 1.3745
+[2026-11-28 23:18:14.211] [info] [gpu] [t32804] [XR] Touch bindings accepted with the left thumb rest
+[2026-11-28 23:18:14.211] [info] [gpu] [t32804] [XR] hands ready: 5 of 6 controller profiles accepted
+[2026-11-28 23:18:14.211] [info] [gpu] [t32804] [XR] runtime up: 11 formats offered, using DXGI 29; game fov export yes, pair export yes
+[2026-11-28 23:18:14.211] [info] [gpu] [t32804] [XR] session state 1
+[2026-11-28 23:18:14.211] [info] [gpu] [t32804] [XR] session state 2
+[2026-11-28 23:18:14.211] [info] [gpu] [t32804] [XR] session state 3
+[2026-11-28 23:18:14.211] [info] [gpu] [t32804] [XR] session state 4
+[2026-11-28 23:18:14.211] [info] [gpu] [t32804] [XR] session state 5
+[2026-11-28 23:18:14.224] [info] [gpu] [t32804] [XR] eye images 2560x2160, image format 29 (typed), drawn as 29, gamma undone: yes
+[2026-11-28 23:18:14.297] [info] [gpu] [t32804] [DKXR] xr=true head=true mirror=false fov export=true tan_x=0.9336 tan_y=0.5252
+[2026-11-28 23:18:14.297] [info] [gpu] [t32804] [XR] a flat picture began: held in the room at (-0.03 1.70 0.00), scale 0.75
+[2026-11-28 23:18:14.301] [info] [gpu] [t32804] [XR] frames=1 not_rendered=0 sample_hits=0 sample_misses=1 draw_errors=0 wait_ms_mean=78.00
+[2026-11-28 23:18:14.302] [info] [gpu] [t9388] [XR] pad calls=1 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:18:14.302] [info] [gpu] [t9388] [DKXR] Quest layout 2026-11-14 on
+[2026-11-28 23:18:15.465] [info] [gpu] [t9388] [VP] PACKETS game L=109 R=109 filler L=42 R=43 other=0 timeouts=0 drained L=1 R=1 played L=150 R=150 predict_miss=1 cam_in_packet=0 cam_outside=0 pinned_packets=0
+[2026-11-28 23:18:15.465] [info] [gpu] [t9388] [VP] SWAPS n=300 L=108 R=107 no_eye=85 same_eye_twice=0 serial_gaps=0 gpu_lookup_miss=0 last_serial=302
+[2026-11-28 23:18:15.465] [info] [gpu] [t9388] [VP] PAIRS game_swaps=215 filler_swaps=85 pairs=107 frame_start_dt mean=0.00ms max=0.15ms | pins=109 capped=0 pinned_calls=654 exempt_wait_calls=4752985 max_calls_in_one_pin=6 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:18:15.465] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:218 0x820C86CC:218 0x820ECFFC:109 0x820ED064:109
+[2026-11-28 23:18:15.465] [info] [gpu] [t9388] [VP] REPLAY on=1 same=650 more_reads=0 unseen=4 sites_max=4 | one_step=1 steps=109 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:18:15.465] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:218
+[2026-11-28 23:18:15.465] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:218
+[2026-11-28 23:18:15.475] [info] [gpu] [t9388] [VP] FREEZE frames=300 pinned_frames=0 clock_calls=8305734 pinned_calls=0 max_hold=144.7ms frame_end_calls=300 no_swap_calls=0
+[2026-11-28 23:18:15.955] [info] [gpu] [t23696] [XR] pad calls=600 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:18:17.132] [info] [gpu] [t9388] [VP] PACKETS game L=259 R=259 filler L=42 R=43 other=0 timeouts=0 drained L=1 R=1 played L=300 R=300 predict_miss=1 cam_in_packet=0 cam_outside=0 pinned_packets=0
+[2026-11-28 23:18:17.132] [info] [gpu] [t9388] [VP] SWAPS n=600 L=258 R=257 no_eye=85 same_eye_twice=0 serial_gaps=0 gpu_lookup_miss=0 last_serial=602
+[2026-11-28 23:18:17.132] [info] [gpu] [t9388] [VP] PAIRS game_swaps=515 filler_swaps=85 pairs=257 frame_start_dt mean=0.00ms max=0.00ms | pins=259 capped=0 pinned_calls=1554 exempt_wait_calls=10540225 max_calls_in_one_pin=6 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:18:17.132] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:518 0x820C86CC:518 0x820ECFFC:259 0x820ED064:259
+[2026-11-28 23:18:17.132] [info] [gpu] [t9388] [VP] REPLAY on=1 same=1550 more_reads=0 unseen=4 sites_max=4 | one_step=1 steps=259 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:18:17.132] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:518
+[2026-11-28 23:18:17.132] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:518
+[2026-11-28 23:18:17.142] [info] [gpu] [t9388] [VP] FREEZE frames=600 pinned_frames=0 clock_calls=14717696 pinned_calls=0 max_hold=11.4ms frame_end_calls=600 no_swap_calls=0
+[2026-11-28 23:18:17.143] [info] [gpu] [t9388] [VP] frames=600 near-viewport applies per frame: 0:600 1:0 2:0 3:0 4:0 5:0 6:0 7+:0
+[2026-11-28 23:18:17.143] [info] [gpu] [t9388] [VP] frames=600 camera builds per frame: 0:600 1:0 2:0 3+:0
+[2026-11-28 23:18:17.145] [info] [gpu] [t32804] [SBS] swaps=600 L=258 R=258 same_eye_twice=0 mono=0 miss=0 old_rule=0 last_serial=519
+[2026-11-28 23:18:17.146] [info] [gpu] [t32804] [SBS] filler swaps repeated=85
+[2026-11-28 23:18:17.146] [info] [gpu] [t32804] [SBS] HOLD pairs_shown=258 orphan_left=0 orphan_right=0 forced_right=0
+[2026-11-28 23:18:17.620] [info] [gpu] [t32804] [XR] frames=300 not_rendered=0 sample_hits=0 sample_misses=300 draw_errors=0 wait_ms_mean=6.57
+[2026-11-28 23:18:17.621] [info] [gpu] [t23696] [XR] pad calls=1200 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:18:17.633] [info] [gpu] [t5464] [QUIT] the Multiplayer line rewritten as QUIT: 1 label(s), 1 command(s) at 3 s (so far 1 / 1)
+[2026-11-28 23:18:18.799] [info] [gpu] [t9388] [VP] PACKETS game L=409 R=409 filler L=42 R=43 other=0 timeouts=0 drained L=1 R=1 played L=450 R=450 predict_miss=1 cam_in_packet=0 cam_outside=0 pinned_packets=0
+[2026-11-28 23:18:18.799] [info] [gpu] [t9388] [VP] SWAPS n=900 L=408 R=407 no_eye=85 same_eye_twice=0 serial_gaps=0 gpu_lookup_miss=0 last_serial=902
+[2026-11-28 23:18:18.799] [info] [gpu] [t9388] [VP] PAIRS game_swaps=815 filler_swaps=85 pairs=407 frame_start_dt mean=0.00ms max=0.00ms | pins=409 capped=0 pinned_calls=2454 exempt_wait_calls=16571816 max_calls_in_one_pin=6 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:18:18.799] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:818 0x820C86CC:818 0x820ECFFC:409 0x820ED064:409
+[2026-11-28 23:18:18.799] [info] [gpu] [t9388] [VP] REPLAY on=1 same=2450 more_reads=0 unseen=4 sites_max=4 | one_step=1 steps=409 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:18:18.799] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:818
+[2026-11-28 23:18:18.799] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:818
+[2026-11-28 23:18:18.808] [info] [gpu] [t9388] [VP] FREEZE frames=900 pinned_frames=0 clock_calls=21430811 pinned_calls=0 max_hold=11.8ms frame_end_calls=900 no_swap_calls=0
+[2026-11-28 23:18:19.288] [info] [gpu] [t23696] [XR] pad calls=1800 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:18:20.465] [info] [gpu] [t9388] [VP] PACKETS game L=559 R=559 filler L=42 R=43 other=0 timeouts=0 drained L=1 R=1 played L=600 R=600 predict_miss=1 cam_in_packet=0 cam_outside=0 pinned_packets=0
+[2026-11-28 23:18:20.465] [info] [gpu] [t9388] [VP] SWAPS n=1200 L=558 R=557 no_eye=85 same_eye_twice=0 serial_gaps=0 gpu_lookup_miss=0 last_serial=1202
+[2026-11-28 23:18:20.465] [info] [gpu] [t9388] [VP] PAIRS game_swaps=1115 filler_swaps=85 pairs=557 frame_start_dt mean=0.00ms max=0.00ms | pins=559 capped=0 pinned_calls=3424 exempt_wait_calls=22690346 max_calls_in_one_pin=7 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:18:20.465] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:1188 0x820C86CC:1118 0x820ECFFC:559 0x820ED064:559
+[2026-11-28 23:18:20.465] [info] [gpu] [t9388] [VP] REPLAY on=1 same=3419 more_reads=0 unseen=5 sites_max=5 | one_step=1 steps=559 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:18:20.465] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:1118 0x827F02E8:1 0x827E61C8:69
+[2026-11-28 23:18:20.465] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:1118 0x827F0E04:1 0x827F2120:69
+[2026-11-28 23:18:20.475] [info] [gpu] [t9388] [VP] FREEZE frames=1200 pinned_frames=0 clock_calls=28238256 pinned_calls=0 max_hold=12.3ms frame_end_calls=1200 no_swap_calls=0
+[2026-11-28 23:18:20.475] [info] [gpu] [t9388] [VP] frames=1200 near-viewport applies per frame: 0:1200 1:0 2:0 3:0 4:0 5:0 6:0 7+:0
+[2026-11-28 23:18:20.475] [info] [gpu] [t9388] [VP] frames=1200 camera builds per frame: 0:1200 1:0 2:0 3+:0
+[2026-11-28 23:18:20.477] [info] [gpu] [t32804] [SBS] swaps=1200 L=558 R=558 same_eye_twice=0 mono=0 miss=0 old_rule=0 last_serial=1119
+[2026-11-28 23:18:20.477] [info] [gpu] [t32804] [SBS] filler swaps repeated=85
+[2026-11-28 23:18:20.477] [info] [gpu] [t32804] [SBS] HOLD pairs_shown=558 orphan_left=0 orphan_right=0 forced_right=0
+[2026-11-28 23:18:20.953] [info] [gpu] [t32804] [XR] frames=600 not_rendered=0 sample_hits=0 sample_misses=600 draw_errors=0 wait_ms_mean=6.66
+[2026-11-28 23:18:20.955] [info] [gpu] [t23696] [XR] pad calls=2400 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:18:22.132] [info] [gpu] [t9388] [VP] PACKETS game L=709 R=709 filler L=42 R=43 other=0 timeouts=0 drained L=1 R=1 played L=750 R=750 predict_miss=1 cam_in_packet=0 cam_outside=0 pinned_packets=0
+[2026-11-28 23:18:22.132] [info] [gpu] [t9388] [VP] SWAPS n=1500 L=708 R=707 no_eye=85 same_eye_twice=0 serial_gaps=0 gpu_lookup_miss=0 last_serial=1502
+[2026-11-28 23:18:22.132] [info] [gpu] [t9388] [VP] PAIRS game_swaps=1415 filler_swaps=85 pairs=707 frame_start_dt mean=0.00ms max=0.00ms | pins=709 capped=0 pinned_calls=4474 exempt_wait_calls=28930817 max_calls_in_one_pin=7 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:18:22.132] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:1638 0x820C86CC:1418 0x820ECFFC:709 0x820ED064:709
+[2026-11-28 23:18:22.132] [info] [gpu] [t9388] [VP] REPLAY on=1 same=4469 more_reads=0 unseen=5 sites_max=5 | one_step=1 steps=709 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:18:22.132] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:1418 0x827F02E8:1 0x827E61C8:219
+[2026-11-28 23:18:22.132] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:1418 0x827F0E04:1 0x827F2120:219
+[2026-11-28 23:18:22.142] [info] [gpu] [t9388] [VP] FREEZE frames=1500 pinned_frames=0 clock_calls=35117323 pinned_calls=0 max_hold=13.3ms frame_end_calls=1500 no_swap_calls=0
+[2026-11-28 23:18:22.620] [info] [gpu] [t23696] [XR] pad calls=3000 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:18:23.799] [info] [gpu] [t9388] [VP] PACKETS game L=859 R=859 filler L=42 R=43 other=0 timeouts=0 drained L=1 R=1 played L=900 R=900 predict_miss=1 cam_in_packet=0 cam_outside=0 pinned_packets=0
+[2026-11-28 23:18:23.799] [info] [gpu] [t9388] [VP] SWAPS n=1800 L=858 R=857 no_eye=85 same_eye_twice=0 serial_gaps=0 gpu_lookup_miss=0 last_serial=1802
+[2026-11-28 23:18:23.799] [info] [gpu] [t9388] [VP] PAIRS game_swaps=1715 filler_swaps=85 pairs=857 frame_start_dt mean=0.00ms max=0.00ms | pins=859 capped=0 pinned_calls=5525 exempt_wait_calls=34923951 max_calls_in_one_pin=8 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:18:23.799] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:2089 0x820C86CC:1718 0x820ECFFC:859 0x820ED064:859
+[2026-11-28 23:18:23.799] [info] [gpu] [t9388] [VP] REPLAY on=1 same=5519 more_reads=1 unseen=5 sites_max=5 | one_step=1 steps=859 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:18:23.799] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:1718 0x827F02E8:1 0x827E61C8:370
+[2026-11-28 23:18:23.799] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:1718 0x827F0E04:1 0x827F2120:370
+[2026-11-28 23:18:23.808] [info] [gpu] [t9388] [VP] FREEZE frames=1800 pinned_frames=0 clock_calls=41794408 pinned_calls=0 max_hold=13.1ms frame_end_calls=1800 no_swap_calls=0
+[2026-11-28 23:18:23.808] [info] [gpu] [t9388] [VP] frames=1800 near-viewport applies per frame: 0:1800 1:0 2:0 3:0 4:0 5:0 6:0 7+:0
+[2026-11-28 23:18:23.809] [info] [gpu] [t9388] [VP] frames=1800 camera builds per frame: 0:1800 1:0 2:0 3+:0
+[2026-11-28 23:18:23.810] [info] [gpu] [t32804] [SBS] swaps=1800 L=858 R=858 same_eye_twice=0 mono=0 miss=0 old_rule=0 last_serial=1719
+[2026-11-28 23:18:23.810] [info] [gpu] [t32804] [SBS] filler swaps repeated=85
+[2026-11-28 23:18:23.810] [info] [gpu] [t32804] [SBS] HOLD pairs_shown=858 orphan_left=0 orphan_right=0 forced_right=0
+[2026-11-28 23:18:24.286] [info] [gpu] [t32804] [XR] frames=900 not_rendered=0 sample_hits=0 sample_misses=900 draw_errors=0 wait_ms_mean=6.63
+[2026-11-28 23:18:24.287] [info] [gpu] [t23696] [XR] pad calls=3600 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:18:25.467] [info] [gpu] [t9388] [VP] PACKETS game L=1009 R=1009 filler L=42 R=43 other=0 timeouts=0 drained L=1 R=1 played L=1050 R=1050 predict_miss=1 cam_in_packet=0 cam_outside=0 pinned_packets=0
+[2026-11-28 23:18:25.467] [info] [gpu] [t9388] [VP] SWAPS n=2100 L=1008 R=1007 no_eye=85 same_eye_twice=0 serial_gaps=0 gpu_lookup_miss=0 last_serial=2102
+[2026-11-28 23:18:25.467] [info] [gpu] [t9388] [VP] PAIRS game_swaps=2015 filler_swaps=85 pairs=1007 frame_start_dt mean=0.00ms max=0.00ms | pins=1009 capped=0 pinned_calls=6576 exempt_wait_calls=41083853 max_calls_in_one_pin=8 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:18:25.467] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:2540 0x820C86CC:2018 0x820ECFFC:1009 0x820ED064:1009
+[2026-11-28 23:18:25.467] [info] [gpu] [t9388] [VP] REPLAY on=1 same=6569 more_reads=2 unseen=5 sites_max=5 | one_step=1 steps=1009 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:18:25.467] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:2018 0x827F02E8:1 0x827E61C8:521
+[2026-11-28 23:18:25.467] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:2018 0x827F0E04:1 0x827F2120:521
+[2026-11-28 23:18:25.475] [info] [gpu] [t9388] [VP] FREEZE frames=2100 pinned_frames=0 clock_calls=48641794 pinned_calls=0 max_hold=11.8ms frame_end_calls=2100 no_swap_calls=0
+[2026-11-28 23:18:25.955] [info] [gpu] [t23696] [XR] pad calls=4200 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:18:27.133] [info] [gpu] [t9388] [VP] PACKETS game L=1159 R=1159 filler L=42 R=43 other=0 timeouts=0 drained L=1 R=1 played L=1200 R=1200 predict_miss=1 cam_in_packet=0 cam_outside=0 pinned_packets=0
+[2026-11-28 23:18:27.133] [info] [gpu] [t9388] [VP] SWAPS n=2400 L=1158 R=1157 no_eye=85 same_eye_twice=0 serial_gaps=0 gpu_lookup_miss=0 last_serial=2402
+[2026-11-28 23:18:27.133] [info] [gpu] [t9388] [VP] PAIRS game_swaps=2315 filler_swaps=85 pairs=1157 frame_start_dt mean=0.00ms max=0.00ms | pins=1159 capped=0 pinned_calls=7627 exempt_wait_calls=47395745 max_calls_in_one_pin=8 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:18:27.133] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:2991 0x820C86CC:2318 0x820ECFFC:1159 0x820ED064:1159
+[2026-11-28 23:18:27.133] [info] [gpu] [t9388] [VP] REPLAY on=1 same=7619 more_reads=3 unseen=5 sites_max=5 | one_step=1 steps=1159 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:18:27.133] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:2318 0x827F02E8:1 0x827E61C8:672
+[2026-11-28 23:18:27.133] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:2318 0x827F0E04:1 0x827F2120:672
+[2026-11-28 23:18:27.142] [info] [gpu] [t9388] [VP] FREEZE frames=2400 pinned_frames=0 clock_calls=55612134 pinned_calls=0 max_hold=11.3ms frame_end_calls=2400 no_swap_calls=0
+[2026-11-28 23:18:27.142] [info] [gpu] [t9388] [VP] frames=2400 near-viewport applies per frame: 0:2400 1:0 2:0 3:0 4:0 5:0 6:0 7+:0
+[2026-11-28 23:18:27.142] [info] [gpu] [t9388] [VP] frames=2400 camera builds per frame: 0:2400 1:0 2:0 3+:0
+[2026-11-28 23:18:27.145] [info] [gpu] [t32804] [SBS] swaps=2400 L=1158 R=1158 same_eye_twice=0 mono=0 miss=0 old_rule=0 last_serial=2319
+[2026-11-28 23:18:27.145] [info] [gpu] [t32804] [SBS] filler swaps repeated=85
+[2026-11-28 23:18:27.145] [info] [gpu] [t32804] [SBS] HOLD pairs_shown=1158 orphan_left=0 orphan_right=0 forced_right=0
+[2026-11-28 23:18:27.620] [info] [gpu] [t32804] [XR] frames=1200 not_rendered=0 sample_hits=0 sample_misses=1200 draw_errors=0 wait_ms_mean=6.66
+[2026-11-28 23:18:27.621] [info] [gpu] [t23696] [XR] pad calls=4800 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:18:28.799] [info] [gpu] [t9388] [VP] PACKETS game L=1309 R=1309 filler L=42 R=43 other=0 timeouts=0 drained L=1 R=1 played L=1350 R=1350 predict_miss=1 cam_in_packet=0 cam_outside=0 pinned_packets=0
+[2026-11-28 23:18:28.799] [info] [gpu] [t9388] [VP] SWAPS n=2700 L=1308 R=1307 no_eye=85 same_eye_twice=0 serial_gaps=0 gpu_lookup_miss=0 last_serial=2702
+[2026-11-28 23:18:28.799] [info] [gpu] [t9388] [VP] PAIRS game_swaps=2615 filler_swaps=85 pairs=1307 frame_start_dt mean=0.00ms max=0.00ms | pins=1309 capped=0 pinned_calls=8677 exempt_wait_calls=53503499 max_calls_in_one_pin=8 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:18:28.799] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:3441 0x820C86CC:2618 0x820ECFFC:1309 0x820ED064:1309
+[2026-11-28 23:18:28.799] [info] [gpu] [t9388] [VP] REPLAY on=1 same=8669 more_reads=3 unseen=5 sites_max=5 | one_step=1 steps=1309 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:18:28.799] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:2618 0x827F02E8:1 0x827E61C8:822
+[2026-11-28 23:18:28.799] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:2618 0x827F0E04:1 0x827F2120:822
+[2026-11-28 23:18:28.808] [info] [gpu] [t9388] [VP] FREEZE frames=2700 pinned_frames=0 clock_calls=62424564 pinned_calls=0 max_hold=15.8ms frame_end_calls=2700 no_swap_calls=0
+[2026-11-28 23:18:29.288] [info] [gpu] [t23696] [XR] pad calls=5400 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:18:30.466] [info] [gpu] [t9388] [VP] PACKETS game L=1459 R=1459 filler L=42 R=43 other=0 timeouts=0 drained L=1 R=1 played L=1500 R=1500 predict_miss=1 cam_in_packet=0 cam_outside=0 pinned_packets=0
+[2026-11-28 23:18:30.466] [info] [gpu] [t9388] [VP] SWAPS n=3000 L=1458 R=1457 no_eye=85 same_eye_twice=0 serial_gaps=0 gpu_lookup_miss=0 last_serial=3002
+[2026-11-28 23:18:30.466] [info] [gpu] [t9388] [VP] PAIRS game_swaps=2915 filler_swaps=85 pairs=1457 frame_start_dt mean=0.00ms max=0.00ms | pins=1459 capped=0 pinned_calls=9725 exempt_wait_calls=59644167 max_calls_in_one_pin=8 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:18:30.466] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:3889 0x820C86CC:2918 0x820ECFFC:1459 0x820ED064:1459
+[2026-11-28 23:18:30.466] [info] [gpu] [t9388] [VP] REPLAY on=1 same=9716 more_reads=3 unseen=6 sites_max=6 | one_step=1 steps=1459 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:18:30.466] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:2918 0x827F02E8:2 0x827E61C8:969
+[2026-11-28 23:18:30.466] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:2918 0x827F0E04:2 0x827F2120:969
+[2026-11-28 23:18:30.475] [info] [gpu] [t9388] [VP] FREEZE frames=3000 pinned_frames=0 clock_calls=69291488 pinned_calls=0 max_hold=12.1ms frame_end_calls=3000 no_swap_calls=0
+[2026-11-28 23:18:30.475] [info] [gpu] [t9388] [VP] frames=3000 near-viewport applies per frame: 0:3000 1:0 2:0 3:0 4:0 5:0 6:0 7+:0
+[2026-11-28 23:18:30.475] [info] [gpu] [t9388] [VP] frames=3000 camera builds per frame: 0:3000 1:0 2:0 3+:0
+[2026-11-28 23:18:30.477] [info] [gpu] [t32804] [SBS] swaps=3000 L=1458 R=1458 same_eye_twice=0 mono=0 miss=0 old_rule=0 last_serial=2919
+[2026-11-28 23:18:30.477] [info] [gpu] [t32804] [SBS] filler swaps repeated=85
+[2026-11-28 23:18:30.477] [info] [gpu] [t32804] [SBS] HOLD pairs_shown=1458 orphan_left=0 orphan_right=0 forced_right=0
+[2026-11-28 23:18:30.953] [info] [gpu] [t32804] [XR] frames=1500 not_rendered=0 sample_hits=0 sample_misses=1500 draw_errors=0 wait_ms_mean=6.60
+[2026-11-28 23:18:30.954] [info] [gpu] [t23696] [XR] pad calls=6000 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:18:32.131] [info] [gpu] [t9388] [VP] PACKETS game L=1609 R=1609 filler L=42 R=43 other=0 timeouts=0 drained L=1 R=1 played L=1650 R=1650 predict_miss=1 cam_in_packet=0 cam_outside=0 pinned_packets=0
+[2026-11-28 23:18:32.131] [info] [gpu] [t9388] [VP] SWAPS n=3300 L=1608 R=1607 no_eye=85 same_eye_twice=0 serial_gaps=0 gpu_lookup_miss=0 last_serial=3302
+[2026-11-28 23:18:32.131] [info] [gpu] [t9388] [VP] PAIRS game_swaps=3215 filler_swaps=85 pairs=1607 frame_start_dt mean=0.00ms max=0.00ms | pins=1609 capped=0 pinned_calls=10776 exempt_wait_calls=65919636 max_calls_in_one_pin=8 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:18:32.131] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:4340 0x820C86CC:3218 0x820ECFFC:1609 0x820ED064:1609
+[2026-11-28 23:18:32.131] [info] [gpu] [t9388] [VP] REPLAY on=1 same=10766 more_reads=4 unseen=6 sites_max=6 | one_step=1 steps=1609 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:18:32.131] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:3218 0x827F02E8:2 0x827E61C8:1120
+[2026-11-28 23:18:32.131] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:3218 0x827F0E04:2 0x827F2120:1120
+[2026-11-28 23:18:32.142] [info] [gpu] [t9388] [VP] FREEZE frames=3300 pinned_frames=0 clock_calls=76215225 pinned_calls=0 max_hold=17.4ms frame_end_calls=3300 no_swap_calls=0
+[2026-11-28 23:18:32.621] [info] [gpu] [t23696] [XR] pad calls=6600 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:18:33.798] [info] [gpu] [t9388] [VP] PACKETS game L=1759 R=1759 filler L=42 R=43 other=0 timeouts=0 drained L=1 R=1 played L=1800 R=1800 predict_miss=1 cam_in_packet=0 cam_outside=0 pinned_packets=0
+[2026-11-28 23:18:33.798] [info] [gpu] [t9388] [VP] SWAPS n=3600 L=1758 R=1757 no_eye=85 same_eye_twice=0 serial_gaps=0 gpu_lookup_miss=0 last_serial=3602
+[2026-11-28 23:18:33.798] [info] [gpu] [t9388] [VP] PAIRS game_swaps=3515 filler_swaps=85 pairs=1757 frame_start_dt mean=0.00ms max=0.00ms | pins=1759 capped=0 pinned_calls=11826 exempt_wait_calls=72329320 max_calls_in_one_pin=8 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:18:33.798] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:4790 0x820C86CC:3518 0x820ECFFC:1759 0x820ED064:1759
+[2026-11-28 23:18:33.798] [info] [gpu] [t9388] [VP] REPLAY on=1 same=11816 more_reads=4 unseen=6 sites_max=6 | one_step=1 steps=1759 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:18:33.798] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:3518 0x827F02E8:2 0x827E61C8:1270
+[2026-11-28 23:18:33.798] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:3518 0x827F0E04:2 0x827F2120:1270
+[2026-11-28 23:18:33.808] [info] [gpu] [t9388] [VP] FREEZE frames=3600 pinned_frames=0 clock_calls=83324462 pinned_calls=0 max_hold=11.1ms frame_end_calls=3600 no_swap_calls=0
+[2026-11-28 23:18:33.808] [info] [gpu] [t9388] [VP] frames=3600 near-viewport applies per frame: 0:3600 1:0 2:0 3:0 4:0 5:0 6:0 7+:0
+[2026-11-28 23:18:33.808] [info] [gpu] [t9388] [VP] frames=3600 camera builds per frame: 0:3600 1:0 2:0 3+:0
+[2026-11-28 23:18:33.810] [info] [gpu] [t32804] [SBS] swaps=3600 L=1758 R=1758 same_eye_twice=0 mono=0 miss=0 old_rule=0 last_serial=3519
+[2026-11-28 23:18:33.810] [info] [gpu] [t32804] [SBS] filler swaps repeated=85
+[2026-11-28 23:18:33.810] [info] [gpu] [t32804] [SBS] HOLD pairs_shown=1758 orphan_left=0 orphan_right=0 forced_right=0
+[2026-11-28 23:18:34.286] [info] [gpu] [t32804] [XR] frames=1800 not_rendered=0 sample_hits=0 sample_misses=1800 draw_errors=0 wait_ms_mean=6.60
+[2026-11-28 23:18:34.287] [info] [gpu] [t23696] [XR] pad calls=7200 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:18:35.465] [info] [gpu] [t9388] [VP] PACKETS game L=1909 R=1909 filler L=42 R=43 other=0 timeouts=0 drained L=1 R=1 played L=1950 R=1950 predict_miss=1 cam_in_packet=0 cam_outside=0 pinned_packets=0
+[2026-11-28 23:18:35.465] [info] [gpu] [t9388] [VP] SWAPS n=3900 L=1908 R=1907 no_eye=85 same_eye_twice=0 serial_gaps=0 gpu_lookup_miss=0 last_serial=3902
+[2026-11-28 23:18:35.465] [info] [gpu] [t9388] [VP] PAIRS game_swaps=3815 filler_swaps=85 pairs=1907 frame_start_dt mean=0.00ms max=0.00ms | pins=1909 capped=0 pinned_calls=12876 exempt_wait_calls=78645937 max_calls_in_one_pin=8 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:18:35.465] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:5240 0x820C86CC:3818 0x820ECFFC:1909 0x820ED064:1909
+[2026-11-28 23:18:35.465] [info] [gpu] [t9388] [VP] REPLAY on=1 same=12866 more_reads=4 unseen=6 sites_max=6 | one_step=1 steps=1909 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:18:35.465] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:3818 0x827F02E8:2 0x827E61C8:1420
+[2026-11-28 23:18:35.465] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:3818 0x827F0E04:2 0x827F2120:1420
+[2026-11-28 23:18:35.475] [info] [gpu] [t9388] [VP] FREEZE frames=3900 pinned_frames=0 clock_calls=90364018 pinned_calls=0 max_hold=11.7ms frame_end_calls=3900 no_swap_calls=0
+[2026-11-28 23:18:35.956] [info] [gpu] [t23696] [XR] pad calls=7800 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:18:37.132] [info] [gpu] [t9388] [VP] PACKETS game L=2059 R=2059 filler L=42 R=43 other=0 timeouts=0 drained L=1 R=1 played L=2100 R=2100 predict_miss=1 cam_in_packet=0 cam_outside=0 pinned_packets=0
+[2026-11-28 23:18:37.132] [info] [gpu] [t9388] [VP] SWAPS n=4200 L=2058 R=2057 no_eye=85 same_eye_twice=0 serial_gaps=0 gpu_lookup_miss=0 last_serial=4202
+[2026-11-28 23:18:37.132] [info] [gpu] [t9388] [VP] PAIRS game_swaps=4115 filler_swaps=85 pairs=2057 frame_start_dt mean=0.00ms max=0.00ms | pins=2059 capped=0 pinned_calls=13922 exempt_wait_calls=84754374 max_calls_in_one_pin=8 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:18:37.132] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:5686 0x820C86CC:4118 0x820ECFFC:2059 0x820ED064:2059
+[2026-11-28 23:18:37.132] [info] [gpu] [t9388] [VP] REPLAY on=1 same=13911 more_reads=4 unseen=7 sites_max=6 | one_step=1 steps=2059 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:18:37.132] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:4118 0x827F02E8:3 0x827E61C8:1565
+[2026-11-28 23:18:37.132] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:4118 0x827F0E04:3 0x827F2120:1565
+[2026-11-28 23:18:37.142] [info] [gpu] [t9388] [VP] FREEZE frames=4200 pinned_frames=0 clock_calls=97100076 pinned_calls=0 max_hold=11.7ms frame_end_calls=4200 no_swap_calls=0
+[2026-11-28 23:18:37.142] [info] [gpu] [t9388] [VP] frames=4200 near-viewport applies per frame: 0:4200 1:0 2:0 3:0 4:0 5:0 6:0 7+:0
+[2026-11-28 23:18:37.142] [info] [gpu] [t9388] [VP] frames=4200 camera builds per frame: 0:4200 1:0 2:0 3+:0
+[2026-11-28 23:18:37.144] [info] [gpu] [t32804] [SBS] swaps=4200 L=2058 R=2058 same_eye_twice=0 mono=0 miss=0 old_rule=0 last_serial=4119
+[2026-11-28 23:18:37.144] [info] [gpu] [t32804] [SBS] filler swaps repeated=85
+[2026-11-28 23:18:37.144] [info] [gpu] [t32804] [SBS] HOLD pairs_shown=2058 orphan_left=0 orphan_right=0 forced_right=0
+[2026-11-28 23:18:37.568] [info] [gpu] [t5464] [QUIT] done looking: 1 label(s) and 1 command(s) rewritten; QUIT moved to the bottom in 1 whole menu(s)
+[2026-11-28 23:18:37.620] [info] [gpu] [t32804] [XR] frames=2100 not_rendered=0 sample_hits=0 sample_misses=2100 draw_errors=0 wait_ms_mean=6.60
+[2026-11-28 23:18:37.622] [info] [gpu] [t23696] [XR] pad calls=8400 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:18:38.800] [info] [gpu] [t9388] [VP] PACKETS game L=2209 R=2209 filler L=42 R=43 other=0 timeouts=0 drained L=1 R=1 played L=2250 R=2250 predict_miss=1 cam_in_packet=0 cam_outside=0 pinned_packets=0
+[2026-11-28 23:18:38.800] [info] [gpu] [t9388] [VP] SWAPS n=4500 L=2208 R=2207 no_eye=85 same_eye_twice=0 serial_gaps=0 gpu_lookup_miss=0 last_serial=4502
+[2026-11-28 23:18:38.800] [info] [gpu] [t9388] [VP] PAIRS game_swaps=4415 filler_swaps=85 pairs=2207 frame_start_dt mean=0.00ms max=0.00ms | pins=2209 capped=0 pinned_calls=14974 exempt_wait_calls=90662779 max_calls_in_one_pin=8 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:18:38.800] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:6138 0x820C86CC:4418 0x820ECFFC:2209 0x820ED064:2209
+[2026-11-28 23:18:38.800] [info] [gpu] [t9388] [VP] REPLAY on=1 same=14961 more_reads=6 unseen=7 sites_max=6 | one_step=1 steps=2209 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:18:38.800] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:4418 0x827F02E8:3 0x827E61C8:1717
+[2026-11-28 23:18:38.800] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:4418 0x827F0E04:3 0x827F2120:1717
+[2026-11-28 23:18:38.809] [info] [gpu] [t9388] [VP] FREEZE frames=4500 pinned_frames=0 clock_calls=103686601 pinned_calls=0 max_hold=18.9ms frame_end_calls=4500 no_swap_calls=0
+[2026-11-28 23:18:39.287] [info] [gpu] [t23696] [XR] pad calls=9000 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:18:40.466] [info] [gpu] [t9388] [VP] PACKETS game L=2359 R=2359 filler L=42 R=43 other=0 timeouts=0 drained L=1 R=1 played L=2400 R=2400 predict_miss=1 cam_in_packet=0 cam_outside=0 pinned_packets=0
+[2026-11-28 23:18:40.466] [info] [gpu] [t9388] [VP] SWAPS n=4800 L=2358 R=2357 no_eye=85 same_eye_twice=0 serial_gaps=0 gpu_lookup_miss=0 last_serial=4802
+[2026-11-28 23:18:40.466] [info] [gpu] [t9388] [VP] PAIRS game_swaps=4715 filler_swaps=85 pairs=2357 frame_start_dt mean=0.00ms max=0.00ms | pins=2359 capped=0 pinned_calls=16024 exempt_wait_calls=96918329 max_calls_in_one_pin=8 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:18:40.466] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:6588 0x820C86CC:4718 0x820ECFFC:2359 0x820ED064:2359
+[2026-11-28 23:18:40.466] [info] [gpu] [t9388] [VP] REPLAY on=1 same=16011 more_reads=6 unseen=7 sites_max=6 | one_step=1 steps=2359 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:18:40.466] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:4718 0x827F02E8:3 0x827E61C8:1867
+[2026-11-28 23:18:40.466] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:4718 0x827F0E04:3 0x827F2120:1867
+[2026-11-28 23:18:40.475] [info] [gpu] [t9388] [VP] FREEZE frames=4800 pinned_frames=0 clock_calls=110642940 pinned_calls=0 max_hold=11.0ms frame_end_calls=4800 no_swap_calls=0
+[2026-11-28 23:18:40.475] [info] [gpu] [t9388] [VP] frames=4800 near-viewport applies per frame: 0:4800 1:0 2:0 3:0 4:0 5:0 6:0 7+:0
+[2026-11-28 23:18:40.475] [info] [gpu] [t9388] [VP] frames=4800 camera builds per frame: 0:4800 1:0 2:0 3+:0
+[2026-11-28 23:18:40.477] [info] [gpu] [t32804] [SBS] swaps=4800 L=2358 R=2358 same_eye_twice=0 mono=0 miss=0 old_rule=0 last_serial=4719
+[2026-11-28 23:18:40.477] [info] [gpu] [t32804] [SBS] filler swaps repeated=85
+[2026-11-28 23:18:40.477] [info] [gpu] [t32804] [SBS] HOLD pairs_shown=2358 orphan_left=0 orphan_right=0 forced_right=0
+[2026-11-28 23:18:40.953] [info] [gpu] [t32804] [XR] frames=2400 not_rendered=0 sample_hits=0 sample_misses=2400 draw_errors=0 wait_ms_mean=6.65
+[2026-11-28 23:18:40.955] [info] [gpu] [t23696] [XR] pad calls=9600 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:18:42.132] [info] [gpu] [t9388] [VP] PACKETS game L=2509 R=2509 filler L=42 R=43 other=0 timeouts=0 drained L=1 R=1 played L=2550 R=2550 predict_miss=1 cam_in_packet=0 cam_outside=0 pinned_packets=0
+[2026-11-28 23:18:42.132] [info] [gpu] [t9388] [VP] SWAPS n=5100 L=2508 R=2507 no_eye=85 same_eye_twice=0 serial_gaps=0 gpu_lookup_miss=0 last_serial=5102
+[2026-11-28 23:18:42.132] [info] [gpu] [t9388] [VP] PAIRS game_swaps=5015 filler_swaps=85 pairs=2507 frame_start_dt mean=0.00ms max=0.00ms | pins=2509 capped=0 pinned_calls=17073 exempt_wait_calls=102995200 max_calls_in_one_pin=8 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:18:42.132] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:7037 0x820C86CC:5018 0x820ECFFC:2509 0x820ED064:2509
+[2026-11-28 23:18:42.132] [info] [gpu] [t9388] [VP] REPLAY on=1 same=17057 more_reads=8 unseen=8 sites_max=6 | one_step=1 steps=2509 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:18:42.132] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:5018 0x827F02E8:4 0x827E61C8:2015
+[2026-11-28 23:18:42.132] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:5018 0x827F0E04:4 0x827F2120:2015
+[2026-11-28 23:18:42.142] [info] [gpu] [t9388] [VP] FREEZE frames=5100 pinned_frames=0 clock_calls=117437487 pinned_calls=0 max_hold=11.0ms frame_end_calls=5100 no_swap_calls=0
+[2026-11-28 23:18:42.622] [info] [gpu] [t23696] [XR] pad calls=10200 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:18:43.799] [info] [gpu] [t9388] [VP] PACKETS game L=2659 R=2659 filler L=42 R=43 other=0 timeouts=0 drained L=1 R=1 played L=2700 R=2700 predict_miss=1 cam_in_packet=0 cam_outside=0 pinned_packets=0
+[2026-11-28 23:18:43.799] [info] [gpu] [t9388] [VP] SWAPS n=5400 L=2658 R=2657 no_eye=85 same_eye_twice=0 serial_gaps=0 gpu_lookup_miss=0 last_serial=5402
+[2026-11-28 23:18:43.799] [info] [gpu] [t9388] [VP] PAIRS game_swaps=5315 filler_swaps=85 pairs=2657 frame_start_dt mean=0.00ms max=0.00ms | pins=2659 capped=0 pinned_calls=18123 exempt_wait_calls=109473164 max_calls_in_one_pin=8 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:18:43.799] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:7487 0x820C86CC:5318 0x820ECFFC:2659 0x820ED064:2659
+[2026-11-28 23:18:43.799] [info] [gpu] [t9388] [VP] REPLAY on=1 same=18107 more_reads=8 unseen=8 sites_max=6 | one_step=1 steps=2659 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:18:43.799] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:5318 0x827F02E8:4 0x827E61C8:2165
+[2026-11-28 23:18:43.799] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:5318 0x827F0E04:4 0x827F2120:2165
+[2026-11-28 23:18:43.808] [info] [gpu] [t9388] [VP] FREEZE frames=5400 pinned_frames=0 clock_calls=124545112 pinned_calls=0 max_hold=11.4ms frame_end_calls=5400 no_swap_calls=0
+[2026-11-28 23:18:43.808] [info] [gpu] [t9388] [VP] frames=5400 near-viewport applies per frame: 0:5400 1:0 2:0 3:0 4:0 5:0 6:0 7+:0
+[2026-11-28 23:18:43.808] [info] [gpu] [t9388] [VP] frames=5400 camera builds per frame: 0:5400 1:0 2:0 3+:0
+[2026-11-28 23:18:43.810] [info] [gpu] [t32804] [SBS] swaps=5400 L=2658 R=2658 same_eye_twice=0 mono=0 miss=0 old_rule=0 last_serial=5319
+[2026-11-28 23:18:43.810] [info] [gpu] [t32804] [SBS] filler swaps repeated=85
+[2026-11-28 23:18:43.810] [info] [gpu] [t32804] [SBS] HOLD pairs_shown=2658 orphan_left=0 orphan_right=0 forced_right=0
+[2026-11-28 23:18:44.286] [info] [gpu] [t32804] [XR] frames=2700 not_rendered=0 sample_hits=0 sample_misses=2700 draw_errors=0 wait_ms_mean=6.69
+[2026-11-28 23:18:44.288] [info] [gpu] [t23696] [XR] pad calls=10800 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:18:45.465] [info] [gpu] [t9388] [VP] PACKETS game L=2809 R=2809 filler L=42 R=43 other=0 timeouts=0 drained L=1 R=1 played L=2850 R=2850 predict_miss=1 cam_in_packet=0 cam_outside=0 pinned_packets=0
+[2026-11-28 23:18:45.465] [info] [gpu] [t9388] [VP] SWAPS n=5700 L=2808 R=2807 no_eye=85 same_eye_twice=0 serial_gaps=0 gpu_lookup_miss=0 last_serial=5702
+[2026-11-28 23:18:45.465] [info] [gpu] [t9388] [VP] PAIRS game_swaps=5615 filler_swaps=85 pairs=2807 frame_start_dt mean=0.00ms max=0.00ms | pins=2809 capped=0 pinned_calls=19174 exempt_wait_calls=115663037 max_calls_in_one_pin=8 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:18:45.465] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:7938 0x820C86CC:5618 0x820ECFFC:2809 0x820ED064:2809
+[2026-11-28 23:18:45.465] [info] [gpu] [t9388] [VP] REPLAY on=1 same=19157 more_reads=9 unseen=8 sites_max=6 | one_step=1 steps=2809 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:18:45.465] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:5618 0x827F02E8:4 0x827E61C8:2316
+[2026-11-28 23:18:45.465] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:5618 0x827F0E04:4 0x827F2120:2316
+[2026-11-28 23:18:45.475] [info] [gpu] [t9388] [VP] FREEZE frames=5700 pinned_frames=0 clock_calls=131358460 pinned_calls=0 max_hold=12.0ms frame_end_calls=5700 no_swap_calls=0
+[2026-11-28 23:18:45.955] [info] [gpu] [t23696] [XR] pad calls=11400 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:18:47.133] [info] [gpu] [t9388] [VP] PACKETS game L=2959 R=2959 filler L=42 R=43 other=0 timeouts=0 drained L=1 R=1 played L=3000 R=3000 predict_miss=1 cam_in_packet=0 cam_outside=0 pinned_packets=0
+[2026-11-28 23:18:47.133] [info] [gpu] [t9388] [VP] SWAPS n=6000 L=2958 R=2957 no_eye=85 same_eye_twice=0 serial_gaps=0 gpu_lookup_miss=0 last_serial=6002
+[2026-11-28 23:18:47.133] [info] [gpu] [t9388] [VP] PAIRS game_swaps=5915 filler_swaps=85 pairs=2957 frame_start_dt mean=0.00ms max=0.00ms | pins=2959 capped=0 pinned_calls=20225 exempt_wait_calls=122214120 max_calls_in_one_pin=8 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:18:47.133] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:8389 0x820C86CC:5918 0x820ECFFC:2959 0x820ED064:2959
+[2026-11-28 23:18:47.133] [info] [gpu] [t9388] [VP] REPLAY on=1 same=20207 more_reads=10 unseen=8 sites_max=6 | one_step=1 steps=2959 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:18:47.133] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:5918 0x827F02E8:4 0x827E61C8:2467
+[2026-11-28 23:18:47.134] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:5918 0x827F0E04:4 0x827F2120:2467
+[2026-11-28 23:18:47.142] [info] [gpu] [t9388] [VP] FREEZE frames=6000 pinned_frames=0 clock_calls=138546171 pinned_calls=0 max_hold=11.1ms frame_end_calls=6000 no_swap_calls=0
+[2026-11-28 23:18:47.142] [info] [gpu] [t9388] [VP] frames=6000 near-viewport applies per frame: 0:6000 1:0 2:0 3:0 4:0 5:0 6:0 7+:0
+[2026-11-28 23:18:47.142] [info] [gpu] [t9388] [VP] frames=6000 camera builds per frame: 0:6000 1:0 2:0 3+:0
+[2026-11-28 23:18:47.144] [info] [gpu] [t32804] [SBS] swaps=6000 L=2958 R=2958 same_eye_twice=0 mono=0 miss=0 old_rule=0 last_serial=5919
+[2026-11-28 23:18:47.144] [info] [gpu] [t32804] [SBS] filler swaps repeated=85
+[2026-11-28 23:18:47.144] [info] [gpu] [t32804] [SBS] HOLD pairs_shown=2958 orphan_left=0 orphan_right=0 forced_right=0
+[2026-11-28 23:18:47.620] [info] [gpu] [t32804] [XR] frames=3000 not_rendered=0 sample_hits=0 sample_misses=3000 draw_errors=0 wait_ms_mean=6.72
+[2026-11-28 23:18:47.621] [info] [gpu] [t23696] [XR] pad calls=12000 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:18:48.799] [info] [gpu] [t9388] [VP] PACKETS game L=3109 R=3109 filler L=42 R=43 other=0 timeouts=0 drained L=1 R=1 played L=3150 R=3150 predict_miss=1 cam_in_packet=0 cam_outside=0 pinned_packets=0
+[2026-11-28 23:18:48.799] [info] [gpu] [t9388] [VP] SWAPS n=6300 L=3108 R=3107 no_eye=85 same_eye_twice=0 serial_gaps=0 gpu_lookup_miss=0 last_serial=6302
+[2026-11-28 23:18:48.799] [info] [gpu] [t9388] [VP] PAIRS game_swaps=6215 filler_swaps=85 pairs=3107 frame_start_dt mean=0.00ms max=0.00ms | pins=3109 capped=0 pinned_calls=21275 exempt_wait_calls=128643969 max_calls_in_one_pin=8 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:18:48.799] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:8839 0x820C86CC:6218 0x820ECFFC:3109 0x820ED064:3109
+[2026-11-28 23:18:48.799] [info] [gpu] [t9388] [VP] REPLAY on=1 same=21257 more_reads=10 unseen=8 sites_max=6 | one_step=1 steps=3109 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:18:48.799] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:6218 0x827F02E8:4 0x827E61C8:2617
+[2026-11-28 23:18:48.799] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:6218 0x827F0E04:4 0x827F2120:2617
+[2026-11-28 23:18:48.809] [info] [gpu] [t9388] [VP] FREEZE frames=6300 pinned_frames=0 clock_calls=145721679 pinned_calls=0 max_hold=12.1ms frame_end_calls=6300 no_swap_calls=0
+[2026-11-28 23:18:49.287] [info] [gpu] [t23696] [XR] pad calls=12600 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:18:50.466] [info] [gpu] [t9388] [VP] PACKETS game L=3259 R=3259 filler L=42 R=43 other=0 timeouts=0 drained L=1 R=1 played L=3300 R=3300 predict_miss=1 cam_in_packet=0 cam_outside=0 pinned_packets=0
+[2026-11-28 23:18:50.466] [info] [gpu] [t9388] [VP] SWAPS n=6600 L=3258 R=3257 no_eye=85 same_eye_twice=0 serial_gaps=0 gpu_lookup_miss=0 last_serial=6602
+[2026-11-28 23:18:50.466] [info] [gpu] [t9388] [VP] PAIRS game_swaps=6515 filler_swaps=85 pairs=3257 frame_start_dt mean=0.00ms max=0.00ms | pins=3259 capped=0 pinned_calls=22325 exempt_wait_calls=134942831 max_calls_in_one_pin=8 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:18:50.466] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:9289 0x820C86CC:6518 0x820ECFFC:3259 0x820ED064:3259
+[2026-11-28 23:18:50.466] [info] [gpu] [t9388] [VP] REPLAY on=1 same=22307 more_reads=10 unseen=8 sites_max=6 | one_step=1 steps=3259 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:18:50.466] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:6518 0x827F02E8:4 0x827E61C8:2767
+[2026-11-28 23:18:50.466] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:6518 0x827F0E04:4 0x827F2120:2767
+[2026-11-28 23:18:50.475] [info] [gpu] [t9388] [VP] FREEZE frames=6600 pinned_frames=0 clock_calls=152735215 pinned_calls=0 max_hold=11.7ms frame_end_calls=6600 no_swap_calls=0
+[2026-11-28 23:18:50.475] [info] [gpu] [t9388] [VP] frames=6600 near-viewport applies per frame: 0:6600 1:0 2:0 3:0 4:0 5:0 6:0 7+:0
+[2026-11-28 23:18:50.475] [info] [gpu] [t9388] [VP] frames=6600 camera builds per frame: 0:6600 1:0 2:0 3+:0
+[2026-11-28 23:18:50.478] [info] [gpu] [t32804] [SBS] swaps=6600 L=3258 R=3258 same_eye_twice=0 mono=0 miss=0 old_rule=0 last_serial=6519
+[2026-11-28 23:18:50.478] [info] [gpu] [t32804] [SBS] filler swaps repeated=85
+[2026-11-28 23:18:50.478] [info] [gpu] [t32804] [SBS] HOLD pairs_shown=3258 orphan_left=0 orphan_right=0 forced_right=0
+[2026-11-28 23:18:50.953] [info] [gpu] [t32804] [XR] frames=3300 not_rendered=0 sample_hits=0 sample_misses=3300 draw_errors=0 wait_ms_mean=6.70
+[2026-11-28 23:18:50.955] [info] [gpu] [t23696] [XR] pad calls=13200 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:18:52.132] [info] [gpu] [t9388] [VP] PACKETS game L=3409 R=3409 filler L=42 R=43 other=0 timeouts=0 drained L=1 R=1 played L=3450 R=3450 predict_miss=1 cam_in_packet=0 cam_outside=0 pinned_packets=0
+[2026-11-28 23:18:52.132] [info] [gpu] [t9388] [VP] SWAPS n=6900 L=3408 R=3407 no_eye=85 same_eye_twice=0 serial_gaps=0 gpu_lookup_miss=0 last_serial=6902
+[2026-11-28 23:18:52.132] [info] [gpu] [t9388] [VP] PAIRS game_swaps=6815 filler_swaps=85 pairs=3407 frame_start_dt mean=0.00ms max=0.00ms | pins=3409 capped=0 pinned_calls=23376 exempt_wait_calls=141265581 max_calls_in_one_pin=8 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:18:52.132] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:9740 0x820C86CC:6818 0x820ECFFC:3409 0x820ED064:3409
+[2026-11-28 23:18:52.132] [info] [gpu] [t9388] [VP] REPLAY on=1 same=23357 more_reads=11 unseen=8 sites_max=6 | one_step=1 steps=3409 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:18:52.132] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:6818 0x827F02E8:4 0x827E61C8:2918
+[2026-11-28 23:18:52.132] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:6818 0x827F0E04:4 0x827F2120:2918
+[2026-11-28 23:18:52.142] [info] [gpu] [t9388] [VP] FREEZE frames=6900 pinned_frames=0 clock_calls=159825374 pinned_calls=0 max_hold=15.7ms frame_end_calls=6900 no_swap_calls=0
+[2026-11-28 23:18:52.621] [info] [gpu] [t23696] [XR] pad calls=13800 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:18:53.799] [info] [gpu] [t9388] [VP] PACKETS game L=3559 R=3559 filler L=42 R=43 other=0 timeouts=0 drained L=1 R=1 played L=3600 R=3600 predict_miss=1 cam_in_packet=0 cam_outside=0 pinned_packets=0
+[2026-11-28 23:18:53.799] [info] [gpu] [t9388] [VP] SWAPS n=7200 L=3558 R=3557 no_eye=85 same_eye_twice=0 serial_gaps=0 gpu_lookup_miss=0 last_serial=7202
+[2026-11-28 23:18:53.799] [info] [gpu] [t9388] [VP] PAIRS game_swaps=7115 filler_swaps=85 pairs=3557 frame_start_dt mean=0.00ms max=0.00ms | pins=3559 capped=0 pinned_calls=24428 exempt_wait_calls=147580701 max_calls_in_one_pin=8 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:18:53.799] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:10192 0x820C86CC:7118 0x820ECFFC:3559 0x820ED064:3559
+[2026-11-28 23:18:53.799] [info] [gpu] [t9388] [VP] REPLAY on=1 same=24407 more_reads=13 unseen=8 sites_max=6 | one_step=1 steps=3559 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:18:53.799] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:7118 0x827F02E8:4 0x827E61C8:3070
+[2026-11-28 23:18:53.799] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:7118 0x827F0E04:4 0x827F2120:3070
+[2026-11-28 23:18:53.808] [info] [gpu] [t9388] [VP] FREEZE frames=7200 pinned_frames=0 clock_calls=166854266 pinned_calls=0 max_hold=10.8ms frame_end_calls=7200 no_swap_calls=0
+[2026-11-28 23:18:53.808] [info] [gpu] [t9388] [VP] frames=7200 near-viewport applies per frame: 0:7200 1:0 2:0 3:0 4:0 5:0 6:0 7+:0
+[2026-11-28 23:18:53.808] [info] [gpu] [t9388] [VP] frames=7200 camera builds per frame: 0:7200 1:0 2:0 3+:0
+[2026-11-28 23:18:53.811] [info] [gpu] [t32804] [SBS] swaps=7200 L=3558 R=3558 same_eye_twice=0 mono=0 miss=0 old_rule=0 last_serial=7119
+[2026-11-28 23:18:53.811] [info] [gpu] [t32804] [SBS] filler swaps repeated=85
+[2026-11-28 23:18:53.811] [info] [gpu] [t32804] [SBS] HOLD pairs_shown=3558 orphan_left=0 orphan_right=0 forced_right=0
+[2026-11-28 23:18:54.286] [info] [gpu] [t32804] [XR] frames=3600 not_rendered=0 sample_hits=0 sample_misses=3600 draw_errors=0 wait_ms_mean=6.70
+[2026-11-28 23:18:54.288] [info] [gpu] [t23696] [XR] pad calls=14400 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:18:55.465] [info] [gpu] [t9388] [VP] PACKETS game L=3709 R=3709 filler L=42 R=43 other=0 timeouts=0 drained L=1 R=1 played L=3750 R=3750 predict_miss=1 cam_in_packet=0 cam_outside=0 pinned_packets=0
+[2026-11-28 23:18:55.465] [info] [gpu] [t9388] [VP] SWAPS n=7500 L=3708 R=3707 no_eye=85 same_eye_twice=0 serial_gaps=0 gpu_lookup_miss=0 last_serial=7502
+[2026-11-28 23:18:55.465] [info] [gpu] [t9388] [VP] PAIRS game_swaps=7415 filler_swaps=85 pairs=3707 frame_start_dt mean=0.00ms max=0.00ms | pins=3709 capped=0 pinned_calls=25479 exempt_wait_calls=154188847 max_calls_in_one_pin=8 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:18:55.465] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:10643 0x820C86CC:7418 0x820ECFFC:3709 0x820ED064:3709
+[2026-11-28 23:18:55.465] [info] [gpu] [t9388] [VP] REPLAY on=1 same=25457 more_reads=14 unseen=8 sites_max=6 | one_step=1 steps=3709 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:18:55.465] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:7418 0x827F02E8:4 0x827E61C8:3221
+[2026-11-28 23:18:55.465] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:7418 0x827F0E04:4 0x827F2120:3221
+[2026-11-28 23:18:55.475] [info] [gpu] [t9388] [VP] FREEZE frames=7500 pinned_frames=0 clock_calls=174115830 pinned_calls=0 max_hold=10.9ms frame_end_calls=7500 no_swap_calls=0
+[2026-11-28 23:18:55.955] [info] [gpu] [t23696] [XR] pad calls=15000 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:18:57.131] [info] [gpu] [t9388] [VP] PACKETS game L=3859 R=3859 filler L=42 R=43 other=0 timeouts=0 drained L=1 R=1 played L=3900 R=3900 predict_miss=1 cam_in_packet=0 cam_outside=0 pinned_packets=0
+[2026-11-28 23:18:57.131] [info] [gpu] [t9388] [VP] SWAPS n=7800 L=3858 R=3857 no_eye=85 same_eye_twice=0 serial_gaps=0 gpu_lookup_miss=0 last_serial=7802
+[2026-11-28 23:18:57.131] [info] [gpu] [t9388] [VP] PAIRS game_swaps=7715 filler_swaps=85 pairs=3857 frame_start_dt mean=0.00ms max=0.00ms | pins=3859 capped=0 pinned_calls=26530 exempt_wait_calls=160698328 max_calls_in_one_pin=8 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:18:57.131] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:11094 0x820C86CC:7718 0x820ECFFC:3859 0x820ED064:3859
+[2026-11-28 23:18:57.131] [info] [gpu] [t9388] [VP] REPLAY on=1 same=26507 more_reads=15 unseen=8 sites_max=6 | one_step=1 steps=3859 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:18:57.131] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:7718 0x827F02E8:4 0x827E61C8:3372
+[2026-11-28 23:18:57.131] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:7718 0x827F0E04:4 0x827F2120:3372
+[2026-11-28 23:18:57.142] [info] [gpu] [t9388] [VP] FREEZE frames=7800 pinned_frames=0 clock_calls=181291636 pinned_calls=0 max_hold=11.4ms frame_end_calls=7800 no_swap_calls=0
+[2026-11-28 23:18:57.142] [info] [gpu] [t9388] [VP] frames=7800 near-viewport applies per frame: 0:7800 1:0 2:0 3:0 4:0 5:0 6:0 7+:0
+[2026-11-28 23:18:57.142] [info] [gpu] [t9388] [VP] frames=7800 camera builds per frame: 0:7800 1:0 2:0 3+:0
+[2026-11-28 23:18:57.143] [info] [gpu] [t32804] [SBS] swaps=7800 L=3858 R=3858 same_eye_twice=0 mono=0 miss=0 old_rule=0 last_serial=7719
+[2026-11-28 23:18:57.143] [info] [gpu] [t32804] [SBS] filler swaps repeated=85
+[2026-11-28 23:18:57.143] [info] [gpu] [t32804] [SBS] HOLD pairs_shown=3858 orphan_left=0 orphan_right=0 forced_right=0
+[2026-11-28 23:18:57.619] [info] [gpu] [t32804] [XR] frames=3900 not_rendered=0 sample_hits=0 sample_misses=3900 draw_errors=0 wait_ms_mean=6.73
+[2026-11-28 23:18:57.622] [info] [gpu] [t23696] [XR] pad calls=15600 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:18:58.798] [info] [gpu] [t9388] [VP] PACKETS game L=4009 R=4009 filler L=42 R=43 other=0 timeouts=0 drained L=1 R=1 played L=4050 R=4050 predict_miss=1 cam_in_packet=0 cam_outside=0 pinned_packets=0
+[2026-11-28 23:18:58.798] [info] [gpu] [t9388] [VP] SWAPS n=8100 L=4008 R=4007 no_eye=85 same_eye_twice=0 serial_gaps=0 gpu_lookup_miss=0 last_serial=8102
+[2026-11-28 23:18:58.798] [info] [gpu] [t9388] [VP] PAIRS game_swaps=8015 filler_swaps=85 pairs=4007 frame_start_dt mean=0.00ms max=0.00ms | pins=4009 capped=0 pinned_calls=27580 exempt_wait_calls=167060933 max_calls_in_one_pin=8 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:18:58.798] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:11544 0x820C86CC:8018 0x820ECFFC:4009 0x820ED064:4009
+[2026-11-28 23:18:58.798] [info] [gpu] [t9388] [VP] REPLAY on=1 same=27557 more_reads=15 unseen=8 sites_max=6 | one_step=1 steps=4009 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:18:58.798] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:8018 0x827F02E8:4 0x827E61C8:3522
+[2026-11-28 23:18:58.798] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:8018 0x827F0E04:4 0x827F2120:3522
+[2026-11-28 23:18:58.808] [info] [gpu] [t9388] [VP] FREEZE frames=8100 pinned_frames=0 clock_calls=188321604 pinned_calls=0 max_hold=11.2ms frame_end_calls=8100 no_swap_calls=0
+[2026-11-28 23:18:59.024] [info] [gpu] [t23696] [VIEW] a perspective view built: 1280x720 fov 86.00 aspect 1.7800 -> tan_x 0.9314 tan_y 0.5239 (the game's own); +224 1.0000 +228 1.0000 +276 1.0000 +288 2.1474
+[2026-11-28 23:18:59.025] [info] [gpu] [t23696] [VP] auto exposure switch: fx.exposure=0 (-1 = the game's own)
+[2026-11-28 23:18:59.025] [info] [gpu] [t23696] [VP] auto exposure: engine=0xCF9479E0 game bit=1 force=0
+[2026-11-28 23:18:59.025] [info] [gpu] [t23696] [VP] screen effects off (motion blur, lens flares, hurt screen) = 1
+[2026-11-28 23:18:59.025] [info] [gpu] [t23696] [VP] screen fx: engine=0xCF9479E0 before: flares_bit=1 mb_flags=0x44400 mb_radius=0.040 mb_gate(+1460&8)=1
+[2026-11-28 23:18:59.031] [info] [gpu] [t23696] [VIEW] a perspective view built: 1280x720 fov 86.00 aspect 1.7800 -> tan_x 0.9314 tan_y 0.5239 (the game's own); +224 1.0000 +228 1.0000 +276 1.0000 +288 2.1474
+[2026-11-28 23:18:59.031] [info] [gpu] [t23696] [VP] auto exposure: engine=0xCF9479E0 game bit=0 force=0
+[2026-11-28 23:18:59.032] [info] [gpu] [t9388] [VP] anti-aliasing: a surface layout asked for sample setting 2 (1280 x 720), given 0 (none: one pass a frame)
+[2026-11-28 23:18:59.032] [info] [gpu] [t9388] [VP] anti-aliasing: a surface layout asked for sample setting 2 (1280 x 720), given 0 (none: one pass a frame)
+[2026-11-28 23:18:59.032] [info] [gpu] [t9388] [VP] anti-aliasing: a surface layout asked for sample setting 0 (1280 x 720), given 0 (none: one pass a frame)
+[2026-11-28 23:18:59.032] [info] [gpu] [t9388] [VP] anti-aliasing: a surface layout asked for sample setting 0 (1280 x 720), given 0 (none: one pass a frame)
+[2026-11-28 23:18:59.032] [info] [gpu] [t23696] [VIEW] a perspective view built: 1280x720 fov 86.00 aspect 1.7800 -> tan_x 0.9314 tan_y 0.5239 (the game's own); +224 1.0000 +228 1.0000 +276 1.0000 +288 2.1474
+[2026-11-28 23:18:59.042] [info] [gpu] [t9388] [VP] anti-aliasing: a surface layout asked for sample setting 2 (1280 x 720), given 0 (none: one pass a frame)
+[2026-11-28 23:18:59.042] [info] [gpu] [t9388] [VP] anti-aliasing: a surface layout asked for sample setting 2 (1280 x 720), given 0 (none: one pass a frame)
+[2026-11-28 23:18:59.042] [info] [gpu] [t9388] [VP] anti-aliasing: a surface layout asked for sample setting 0 (1280 x 720), given 0 (none: one pass a frame)
+[2026-11-28 23:18:59.042] [info] [gpu] [t9388] [VP] anti-aliasing: a surface layout asked for sample setting 0 (1280 x 720), given 0 (none: one pass a frame)
+[2026-11-28 23:18:59.063] [info] [gpu] [t9388] [VP] anti-aliasing: a surface layout asked for sample setting 2 (1280 x 720), given 0 (none: one pass a frame)
+[2026-11-28 23:18:59.063] [info] [gpu] [t9388] [VP] anti-aliasing: a surface layout asked for sample setting 2 (1280 x 720), given 0 (none: one pass a frame)
+[2026-11-28 23:18:59.063] [info] [gpu] [t9388] [VP] anti-aliasing: a surface layout asked for sample setting 0 (1280 x 720), given 0 (none: one pass a frame)
+[2026-11-28 23:18:59.288] [info] [gpu] [t23696] [XR] pad calls=16200 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:18:59.420] [info] [gpu] [t23696] [VIEW] a perspective view built: 1280x720 fov 95.00 aspect 1.3333 -> tan_x 1.4551 tan_y 0.8185 (the game's own); +224 1.0000 +228 1.0000 +276 1.0000 +288 1.3745
+[2026-11-28 23:18:59.421] [info] [gpu] [t23696] [VIEW] a perspective view built: 1280x720 fov 86.00 aspect 1.7800 -> tan_x 0.9314 tan_y 0.5239 (the game's own); +224 1.0000 +228 1.0000 +276 1.0000 +288 2.1474
+[2026-11-28 23:18:59.421] [info] [gpu] [t23696] [VIEW] a perspective view built: 1280x720 fov 95.00 aspect 1.3333 -> tan_x 1.4551 tan_y 0.8185 (the game's own); +224 1.0000 +228 1.0000 +276 1.0000 +288 1.3745
+[2026-11-28 23:19:00.467] [info] [gpu] [t9388] [VP] PACKETS game L=4159 R=4159 filler L=42 R=43 other=0 timeouts=0 drained L=1 R=1 played L=4200 R=4200 predict_miss=1 cam_in_packet=0 cam_outside=0 pinned_packets=0
+[2026-11-28 23:19:00.467] [info] [gpu] [t9388] [VP] SWAPS n=8400 L=4158 R=4157 no_eye=85 same_eye_twice=0 serial_gaps=0 gpu_lookup_miss=0 last_serial=8402
+[2026-11-28 23:19:00.467] [info] [gpu] [t9388] [VP] PAIRS game_swaps=8315 filler_swaps=85 pairs=4157 frame_start_dt mean=0.00ms max=0.00ms | pins=4159 capped=0 pinned_calls=29751 exempt_wait_calls=171803013 max_calls_in_one_pin=16 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:19:00.467] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:12123 0x820C86CC:8318 0x820ECFFC:4525 0x820ED064:4525 0x821F10B0:130 0x821F10FC:130
+[2026-11-28 23:19:00.467] [info] [gpu] [t9388] [VP] REPLAY on=1 same=29710 more_reads=33 unseen=8 sites_max=10 | one_step=1 steps=4159 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:19:00.467] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:8318 0x827F02E8:4 0x827E61C8:3541 0x8235375C:130 0x823A7E34:130
+[2026-11-28 23:19:00.467] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:8318 0x827F0E04:4 0x827F2120:3541 0x8236C34C:130 0x823A930C:130
+[2026-11-28 23:19:00.475] [info] [gpu] [t9388] [VP] FREEZE frames=8400 pinned_frames=0 clock_calls=194597115 pinned_calls=0 max_hold=27.7ms frame_end_calls=8400 no_swap_calls=0
+[2026-11-28 23:19:00.475] [info] [gpu] [t9388] [VP] frames=8400 near-viewport applies per frame: 0:8400 1:0 2:0 3:0 4:0 5:0 6:0 7+:0
+[2026-11-28 23:19:00.475] [info] [gpu] [t9388] [VP] frames=8400 camera builds per frame: 0:8400 1:0 2:0 3+:0
+[2026-11-28 23:19:00.479] [info] [gpu] [t32804] [SBS] swaps=8400 L=4158 R=4158 same_eye_twice=0 mono=0 miss=0 old_rule=0 last_serial=8319
+[2026-11-28 23:19:00.479] [info] [gpu] [t32804] [SBS] filler swaps repeated=85
+[2026-11-28 23:19:00.479] [info] [gpu] [t32804] [SBS] HOLD pairs_shown=4158 orphan_left=0 orphan_right=0 forced_right=0
+[2026-11-28 23:19:00.953] [info] [gpu] [t32804] [XR] frames=4200 not_rendered=0 sample_hits=0 sample_misses=4200 draw_errors=0 wait_ms_mean=6.64
+[2026-11-28 23:19:00.959] [info] [gpu] [t23696] [XR] pad calls=16800 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:19:02.134] [info] [gpu] [t9388] [VP] PACKETS game L=4309 R=4309 filler L=42 R=43 other=0 timeouts=0 drained L=1 R=1 played L=4350 R=4350 predict_miss=1 cam_in_packet=0 cam_outside=0 pinned_packets=0
+[2026-11-28 23:19:02.134] [info] [gpu] [t9388] [VP] SWAPS n=8700 L=4308 R=4307 no_eye=85 same_eye_twice=0 serial_gaps=0 gpu_lookup_miss=0 last_serial=8702
+[2026-11-28 23:19:02.134] [info] [gpu] [t9388] [VP] PAIRS game_swaps=8615 filler_swaps=85 pairs=4307 frame_start_dt mean=0.00ms max=0.00ms | pins=4309 capped=0 pinned_calls=32133 exempt_wait_calls=176055029 max_calls_in_one_pin=16 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:19:02.134] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:12723 0x820C86CC:8618 0x820ECFFC:5116 0x820ED064:5116 0x821F10B0:280 0x821F10FC:280
+[2026-11-28 23:19:02.134] [info] [gpu] [t9388] [VP] REPLAY on=1 same=32020 more_reads=105 unseen=8 sites_max=10 | one_step=1 steps=4309 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:19:02.134] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:8618 0x827F02E8:4 0x827E61C8:3541 0x8235375C:280 0x823A7E34:280
+[2026-11-28 23:19:02.134] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:8618 0x827F0E04:4 0x827F2120:3541 0x8236C34C:280 0x823A930C:280
+[2026-11-28 23:19:02.142] [info] [gpu] [t9388] [VP] FREEZE frames=8700 pinned_frames=0 clock_calls=200985052 pinned_calls=0 max_hold=11.4ms frame_end_calls=8700 no_swap_calls=0
+[2026-11-28 23:19:02.623] [info] [gpu] [t23696] [XR] pad calls=17400 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:19:03.800] [info] [gpu] [t9388] [VP] PACKETS game L=4459 R=4459 filler L=42 R=43 other=0 timeouts=0 drained L=1 R=1 played L=4500 R=4500 predict_miss=1 cam_in_packet=0 cam_outside=0 pinned_packets=0
+[2026-11-28 23:19:03.800] [info] [gpu] [t9388] [VP] SWAPS n=9000 L=4458 R=4457 no_eye=85 same_eye_twice=0 serial_gaps=0 gpu_lookup_miss=0 last_serial=9002
+[2026-11-28 23:19:03.800] [info] [gpu] [t9388] [VP] PAIRS game_swaps=8915 filler_swaps=85 pairs=4457 frame_start_dt mean=0.00ms max=0.00ms | pins=4459 capped=0 pinned_calls=34497 exempt_wait_calls=180500964 max_calls_in_one_pin=16 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:19:03.800] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:13323 0x820C86CC:8918 0x820ECFFC:5698 0x820ED064:5698 0x821F10B0:430 0x821F10FC:430
+[2026-11-28 23:19:03.800] [info] [gpu] [t9388] [VP] REPLAY on=1 same=34366 more_reads=123 unseen=8 sites_max=10 | one_step=1 steps=4459 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:19:03.800] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:8918 0x827F02E8:4 0x827E61C8:3541 0x8235375C:430 0x823A7E34:430
+[2026-11-28 23:19:03.800] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:8918 0x827F0E04:4 0x827F2120:3541 0x8236C34C:430 0x823A930C:430
+[2026-11-28 23:19:03.807] [info] [gpu] [t9388] [VP] FREEZE frames=9000 pinned_frames=0 clock_calls=207362179 pinned_calls=0 max_hold=10.6ms frame_end_calls=9000 no_swap_calls=0
+[2026-11-28 23:19:03.808] [info] [gpu] [t9388] [VP] frames=9000 near-viewport applies per frame: 0:9000 1:0 2:0 3:0 4:0 5:0 6:0 7+:0
+[2026-11-28 23:19:03.808] [info] [gpu] [t9388] [VP] frames=9000 camera builds per frame: 0:9000 1:0 2:0 3+:0
+[2026-11-28 23:19:03.814] [info] [gpu] [t32804] [SBS] swaps=9000 L=4458 R=4458 same_eye_twice=0 mono=0 miss=0 old_rule=0 last_serial=8919
+[2026-11-28 23:19:03.814] [info] [gpu] [t32804] [SBS] filler swaps repeated=85
+[2026-11-28 23:19:03.814] [info] [gpu] [t32804] [SBS] HOLD pairs_shown=4458 orphan_left=0 orphan_right=0 forced_right=0
+[2026-11-28 23:19:04.286] [info] [gpu] [t32804] [XR] frames=4500 not_rendered=0 sample_hits=0 sample_misses=4500 draw_errors=0 wait_ms_mean=6.43
+[2026-11-28 23:19:04.292] [info] [gpu] [t23696] [XR] pad calls=18000 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:19:05.466] [info] [gpu] [t9388] [VP] PACKETS game L=4609 R=4609 filler L=42 R=43 other=0 timeouts=0 drained L=1 R=1 played L=4650 R=4650 predict_miss=1 cam_in_packet=0 cam_outside=0 pinned_packets=0
+[2026-11-28 23:19:05.466] [info] [gpu] [t9388] [VP] SWAPS n=9300 L=4608 R=4607 no_eye=85 same_eye_twice=0 serial_gaps=0 gpu_lookup_miss=0 last_serial=9302
+[2026-11-28 23:19:05.466] [info] [gpu] [t9388] [VP] PAIRS game_swaps=9215 filler_swaps=85 pairs=4607 frame_start_dt mean=0.00ms max=0.00ms | pins=4609 capped=0 pinned_calls=36861 exempt_wait_calls=185025934 max_calls_in_one_pin=16 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:19:05.466] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:13923 0x820C86CC:9218 0x820ECFFC:6280 0x820ED064:6280 0x821F10B0:580 0x821F10FC:580
+[2026-11-28 23:19:05.466] [info] [gpu] [t9388] [VP] REPLAY on=1 same=36694 more_reads=159 unseen=8 sites_max=10 | one_step=1 steps=4609 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:19:05.466] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:9218 0x827F02E8:4 0x827E61C8:3541 0x8235375C:580 0x823A7E34:580
+[2026-11-28 23:19:05.466] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:9218 0x827F0E04:4 0x827F2120:3541 0x8236C34C:580 0x823A930C:580
+[2026-11-28 23:19:05.475] [info] [gpu] [t9388] [VP] FREEZE frames=9300 pinned_frames=0 clock_calls=213785824 pinned_calls=0 max_hold=10.4ms frame_end_calls=9300 no_swap_calls=0
+[2026-11-28 23:19:05.957] [info] [gpu] [t23696] [XR] pad calls=18600 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:19:07.134] [info] [gpu] [t9388] [VP] PACKETS game L=4759 R=4759 filler L=42 R=43 other=0 timeouts=0 drained L=1 R=1 played L=4800 R=4800 predict_miss=1 cam_in_packet=0 cam_outside=0 pinned_packets=0
+[2026-11-28 23:19:07.134] [info] [gpu] [t9388] [VP] SWAPS n=9600 L=4758 R=4757 no_eye=85 same_eye_twice=0 serial_gaps=0 gpu_lookup_miss=0 last_serial=9602
+[2026-11-28 23:19:07.134] [info] [gpu] [t9388] [VP] PAIRS game_swaps=9515 filler_swaps=85 pairs=4757 frame_start_dt mean=0.00ms max=0.00ms | pins=4759 capped=0 pinned_calls=39225 exempt_wait_calls=189746186 max_calls_in_one_pin=16 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:19:07.134] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:14523 0x820C86CC:9518 0x820ECFFC:6862 0x820ED064:6862 0x821F10B0:730 0x821F10FC:730
+[2026-11-28 23:19:07.134] [info] [gpu] [t9388] [VP] REPLAY on=1 same=39028 more_reads=189 unseen=8 sites_max=10 | one_step=1 steps=4759 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:19:07.134] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:9518 0x827F02E8:4 0x827E61C8:3541 0x8235375C:730 0x823A7E34:730
+[2026-11-28 23:19:07.134] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:9518 0x827F0E04:4 0x827F2120:3541 0x8236C34C:730 0x823A930C:730
+[2026-11-28 23:19:07.142] [info] [gpu] [t9388] [VP] FREEZE frames=9600 pinned_frames=0 clock_calls=220264731 pinned_calls=0 max_hold=9.9ms frame_end_calls=9600 no_swap_calls=0
+[2026-11-28 23:19:07.142] [info] [gpu] [t9388] [VP] frames=9600 near-viewport applies per frame: 0:9600 1:0 2:0 3:0 4:0 5:0 6:0 7+:0
+[2026-11-28 23:19:07.142] [info] [gpu] [t9388] [VP] frames=9600 camera builds per frame: 0:9600 1:0 2:0 3+:0
+[2026-11-28 23:19:07.147] [info] [gpu] [t32804] [SBS] swaps=9600 L=4758 R=4758 same_eye_twice=0 mono=0 miss=0 old_rule=0 last_serial=9519
+[2026-11-28 23:19:07.147] [info] [gpu] [t32804] [SBS] filler swaps repeated=85
+[2026-11-28 23:19:07.147] [info] [gpu] [t32804] [SBS] HOLD pairs_shown=4758 orphan_left=0 orphan_right=0 forced_right=0
+[2026-11-28 23:19:07.620] [info] [gpu] [t32804] [XR] frames=4800 not_rendered=0 sample_hits=0 sample_misses=4800 draw_errors=0 wait_ms_mean=6.30
+[2026-11-28 23:19:07.622] [info] [gpu] [t23696] [XR] pad calls=19200 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:19:08.807] [info] [gpu] [t9388] [VP] PACKETS game L=4909 R=4909 filler L=42 R=43 other=0 timeouts=0 drained L=1 R=1 played L=4950 R=4950 predict_miss=1 cam_in_packet=0 cam_outside=0 pinned_packets=0
+[2026-11-28 23:19:08.807] [info] [gpu] [t9388] [VP] SWAPS n=9900 L=4908 R=4907 no_eye=85 same_eye_twice=0 serial_gaps=0 gpu_lookup_miss=0 last_serial=9902
+[2026-11-28 23:19:08.807] [info] [gpu] [t9388] [VP] PAIRS game_swaps=9815 filler_swaps=85 pairs=4907 frame_start_dt mean=0.00ms max=0.00ms | pins=4909 capped=0 pinned_calls=41595 exempt_wait_calls=193456900 max_calls_in_one_pin=16 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:19:08.807] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:15123 0x820C86CC:9818 0x820ECFFC:7447 0x820ED064:7447 0x821F10B0:880 0x821F10FC:880
+[2026-11-28 23:19:08.807] [info] [gpu] [t9388] [VP] REPLAY on=1 same=41320 more_reads=267 unseen=8 sites_max=10 | one_step=1 steps=4909 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:19:08.807] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:9818 0x827F02E8:4 0x827E61C8:3541 0x8235375C:880 0x823A7E34:880
+[2026-11-28 23:19:08.807] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:9818 0x827F0E04:4 0x827F2120:3541 0x8236C34C:880 0x823A930C:880
+[2026-11-28 23:19:08.812] [info] [gpu] [t9388] [VP] FREEZE frames=9900 pinned_frames=0 clock_calls=226417940 pinned_calls=0 max_hold=16.4ms frame_end_calls=9900 no_swap_calls=0
+[2026-11-28 23:19:09.301] [info] [gpu] [t23696] [XR] pad calls=19800 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:19:10.466] [info] [gpu] [t9388] [VP] PACKETS game L=5059 R=5059 filler L=42 R=43 other=0 timeouts=0 drained L=1 R=1 played L=5100 R=5100 predict_miss=1 cam_in_packet=0 cam_outside=0 pinned_packets=0
+[2026-11-28 23:19:10.466] [info] [gpu] [t9388] [VP] SWAPS n=10200 L=5058 R=5057 no_eye=85 same_eye_twice=0 serial_gaps=0 gpu_lookup_miss=0 last_serial=10202
+[2026-11-28 23:19:10.466] [info] [gpu] [t9388] [VP] PAIRS game_swaps=10115 filler_swaps=85 pairs=5057 frame_start_dt mean=0.00ms max=0.00ms | pins=5059 capped=0 pinned_calls=43959 exempt_wait_calls=196004297 max_calls_in_one_pin=16 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:19:10.466] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:15723 0x820C86CC:10118 0x820ECFFC:8029 0x820ED064:8029 0x821F10B0:1030 0x821F10FC:1030
+[2026-11-28 23:19:10.466] [info] [gpu] [t9388] [VP] REPLAY on=1 same=43660 more_reads=291 unseen=8 sites_max=10 | one_step=1 steps=5059 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:19:10.466] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:10118 0x827F02E8:4 0x827E61C8:3541 0x8235375C:1030 0x823A7E34:1030
+[2026-11-28 23:19:10.467] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:10118 0x827F0E04:4 0x827F2120:3541 0x8236C34C:1030 0x823A930C:1030
+[2026-11-28 23:19:10.475] [info] [gpu] [t9388] [VP] FREEZE frames=10200 pinned_frames=0 clock_calls=232665623 pinned_calls=0 max_hold=6.7ms frame_end_calls=10200 no_swap_calls=0
+[2026-11-28 23:19:10.475] [info] [gpu] [t9388] [VP] frames=10200 near-viewport applies per frame: 0:10200 1:0 2:0 3:0 4:0 5:0 6:0 7+:0
+[2026-11-28 23:19:10.475] [info] [gpu] [t9388] [VP] frames=10200 camera builds per frame: 0:10200 1:0 2:0 3+:0
+[2026-11-28 23:19:10.481] [info] [gpu] [t32804] [SBS] swaps=10200 L=5058 R=5058 same_eye_twice=0 mono=0 miss=0 old_rule=0 last_serial=10119
+[2026-11-28 23:19:10.481] [info] [gpu] [t32804] [SBS] filler swaps repeated=85
+[2026-11-28 23:19:10.481] [info] [gpu] [t32804] [SBS] HOLD pairs_shown=5058 orphan_left=0 orphan_right=0 forced_right=0
+[2026-11-28 23:19:10.953] [info] [gpu] [t32804] [XR] frames=5100 not_rendered=0 sample_hits=0 sample_misses=5100 draw_errors=0 wait_ms_mean=6.00
+[2026-11-28 23:19:10.958] [info] [gpu] [t23696] [XR] pad calls=20400 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:19:12.136] [info] [gpu] [t9388] [VP] PACKETS game L=5209 R=5209 filler L=42 R=43 other=0 timeouts=0 drained L=1 R=1 played L=5250 R=5250 predict_miss=1 cam_in_packet=0 cam_outside=0 pinned_packets=0
+[2026-11-28 23:19:12.136] [info] [gpu] [t9388] [VP] SWAPS n=10500 L=5208 R=5207 no_eye=85 same_eye_twice=0 serial_gaps=0 gpu_lookup_miss=0 last_serial=10502
+[2026-11-28 23:19:12.136] [info] [gpu] [t9388] [VP] PAIRS game_swaps=10415 filler_swaps=85 pairs=5207 frame_start_dt mean=0.00ms max=0.00ms | pins=5209 capped=0 pinned_calls=46329 exempt_wait_calls=200555319 max_calls_in_one_pin=16 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:19:12.136] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:16323 0x820C86CC:10418 0x820ECFFC:8614 0x820ED064:8614 0x821F10B0:1180 0x821F10FC:1180
+[2026-11-28 23:19:12.136] [info] [gpu] [t9388] [VP] REPLAY on=1 same=45982 more_reads=339 unseen=8 sites_max=10 | one_step=1 steps=5209 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:19:12.136] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:10418 0x827F02E8:4 0x827E61C8:3541 0x8235375C:1180 0x823A7E34:1180
+[2026-11-28 23:19:12.136] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:10418 0x827F0E04:4 0x827F2120:3541 0x8236C34C:1180 0x823A930C:1180
+[2026-11-28 23:19:12.143] [info] [gpu] [t9388] [VP] FREEZE frames=10500 pinned_frames=0 clock_calls=239043615 pinned_calls=0 max_hold=10.7ms frame_end_calls=10500 no_swap_calls=0
+[2026-11-28 23:19:12.625] [info] [gpu] [t23696] [XR] pad calls=21000 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:19:13.800] [info] [gpu] [t9388] [VP] PACKETS game L=5359 R=5359 filler L=42 R=43 other=0 timeouts=0 drained L=1 R=1 played L=5400 R=5400 predict_miss=1 cam_in_packet=0 cam_outside=0 pinned_packets=0
+[2026-11-28 23:19:13.800] [info] [gpu] [t9388] [VP] SWAPS n=10800 L=5358 R=5357 no_eye=85 same_eye_twice=0 serial_gaps=0 gpu_lookup_miss=0 last_serial=10802
+[2026-11-28 23:19:13.800] [info] [gpu] [t9388] [VP] PAIRS game_swaps=10715 filler_swaps=85 pairs=5357 frame_start_dt mean=0.00ms max=0.00ms | pins=5359 capped=0 pinned_calls=48711 exempt_wait_calls=204847260 max_calls_in_one_pin=16 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:19:13.800] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:16923 0x820C86CC:10718 0x820ECFFC:9205 0x820ED064:9205 0x821F10B0:1330 0x821F10FC:1330
+[2026-11-28 23:19:13.800] [info] [gpu] [t9388] [VP] REPLAY on=1 same=48358 more_reads=345 unseen=8 sites_max=10 | one_step=1 steps=5359 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:19:13.800] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:10718 0x827F02E8:4 0x827E61C8:3541 0x8235375C:1330 0x823A7E34:1330
+[2026-11-28 23:19:13.800] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:10718 0x827F0E04:4 0x827F2120:3541 0x8236C34C:1330 0x823A930C:1330
+[2026-11-28 23:19:13.807] [info] [gpu] [t9388] [VP] FREEZE frames=10800 pinned_frames=0 clock_calls=245128388 pinned_calls=0 max_hold=10.0ms frame_end_calls=10800 no_swap_calls=0
+[2026-11-28 23:19:13.807] [info] [gpu] [t9388] [VP] frames=10800 near-viewport applies per frame: 0:10800 1:0 2:0 3:0 4:0 5:0 6:0 7+:0
+[2026-11-28 23:19:13.807] [info] [gpu] [t9388] [VP] frames=10800 camera builds per frame: 0:10800 1:0 2:0 3+:0
+[2026-11-28 23:19:13.815] [info] [gpu] [t32804] [SBS] swaps=10800 L=5358 R=5358 same_eye_twice=0 mono=0 miss=0 old_rule=0 last_serial=10719
+[2026-11-28 23:19:13.815] [info] [gpu] [t32804] [SBS] filler swaps repeated=85
+[2026-11-28 23:19:13.815] [info] [gpu] [t32804] [SBS] HOLD pairs_shown=5358 orphan_left=0 orphan_right=0 forced_right=0
+[2026-11-28 23:19:14.286] [info] [gpu] [t32804] [XR] frames=5400 not_rendered=0 sample_hits=0 sample_misses=5400 draw_errors=0 wait_ms_mean=5.87
+[2026-11-28 23:19:14.289] [info] [gpu] [t23696] [XR] pad calls=21600 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:19:15.480] [info] [gpu] [t9388] [VP] PACKETS game L=5509 R=5509 filler L=42 R=43 other=0 timeouts=0 drained L=1 R=1 played L=5550 R=5550 predict_miss=1 cam_in_packet=0 cam_outside=0 pinned_packets=0
+[2026-11-28 23:19:15.480] [info] [gpu] [t9388] [VP] SWAPS n=11100 L=5508 R=5507 no_eye=85 same_eye_twice=0 serial_gaps=0 gpu_lookup_miss=0 last_serial=11102
+[2026-11-28 23:19:15.480] [info] [gpu] [t9388] [VP] PAIRS game_swaps=11015 filler_swaps=85 pairs=5507 frame_start_dt mean=0.00ms max=0.00ms | pins=5509 capped=0 pinned_calls=51105 exempt_wait_calls=208690366 max_calls_in_one_pin=16 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:19:15.480] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:17523 0x820C86CC:11018 0x820ECFFC:9802 0x820ED064:9802 0x821F10B0:1480 0x821F10FC:1480
+[2026-11-28 23:19:15.480] [info] [gpu] [t9388] [VP] REPLAY on=1 same=50722 more_reads=375 unseen=8 sites_max=10 | one_step=1 steps=5509 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:19:15.480] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:11018 0x827F02E8:4 0x827E61C8:3541 0x8235375C:1480 0x823A7E34:1480
+[2026-11-28 23:19:15.480] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:11018 0x827F0E04:4 0x827F2120:3541 0x8236C34C:1480 0x823A930C:1480
+[2026-11-28 23:19:15.483] [info] [gpu] [t9388] [VP] FREEZE frames=11100 pinned_frames=0 clock_calls=251079563 pinned_calls=0 max_hold=10.0ms frame_end_calls=11100 no_swap_calls=0
+[2026-11-28 23:19:15.973] [info] [gpu] [t23696] [XR] pad calls=22200 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:19:17.148] [info] [gpu] [t9388] [VP] PACKETS game L=5659 R=5659 filler L=42 R=43 other=0 timeouts=0 drained L=1 R=1 played L=5700 R=5700 predict_miss=1 cam_in_packet=0 cam_outside=0 pinned_packets=0
+[2026-11-28 23:19:17.148] [info] [gpu] [t9388] [VP] SWAPS n=11400 L=5658 R=5657 no_eye=85 same_eye_twice=0 serial_gaps=0 gpu_lookup_miss=0 last_serial=11402
+[2026-11-28 23:19:17.148] [info] [gpu] [t9388] [VP] PAIRS game_swaps=11315 filler_swaps=85 pairs=5657 frame_start_dt mean=0.00ms max=0.00ms | pins=5659 capped=0 pinned_calls=53481 exempt_wait_calls=211314910 max_calls_in_one_pin=16 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:19:17.148] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:18123 0x820C86CC:11318 0x820ECFFC:10390 0x820ED064:10390 0x821F10B0:1630 0x821F10FC:1630
+[2026-11-28 23:19:17.148] [info] [gpu] [t9388] [VP] REPLAY on=1 same=53068 more_reads=405 unseen=8 sites_max=10 | one_step=1 steps=5659 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:19:17.148] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:11318 0x827F02E8:4 0x827E61C8:3541 0x8235375C:1630 0x823A7E34:1630
+[2026-11-28 23:19:17.148] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:11318 0x827F0E04:4 0x827F2120:3541 0x8236C34C:1630 0x823A930C:1630
+[2026-11-28 23:19:17.155] [info] [gpu] [t9388] [VP] FREEZE frames=11400 pinned_frames=0 clock_calls=257267714 pinned_calls=0 max_hold=7.5ms frame_end_calls=11400 no_swap_calls=0
+[2026-11-28 23:19:17.155] [info] [gpu] [t9388] [VP] frames=11400 near-viewport applies per frame: 0:11400 1:0 2:0 3:0 4:0 5:0 6:0 7+:0
+[2026-11-28 23:19:17.155] [info] [gpu] [t9388] [VP] frames=11400 camera builds per frame: 0:11400 1:0 2:0 3+:0
+[2026-11-28 23:19:17.164] [info] [gpu] [t32804] [SBS] swaps=11400 L=5658 R=5658 same_eye_twice=0 mono=0 miss=0 old_rule=0 last_serial=11319
+[2026-11-28 23:19:17.165] [info] [gpu] [t32804] [SBS] filler swaps repeated=85
+[2026-11-28 23:19:17.165] [info] [gpu] [t32804] [SBS] HOLD pairs_shown=5658 orphan_left=0 orphan_right=0 forced_right=0
+[2026-11-28 23:19:17.625] [info] [gpu] [t32804] [XR] frames=5700 not_rendered=0 sample_hits=0 sample_misses=5700 draw_errors=0 wait_ms_mean=5.61
+[2026-11-28 23:19:17.633] [info] [gpu] [t23696] [XR] pad calls=22800 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:19:18.801] [info] [gpu] [t9388] [VP] PACKETS game L=5809 R=5809 filler L=42 R=43 other=0 timeouts=0 drained L=1 R=1 played L=5850 R=5850 predict_miss=1 cam_in_packet=0 cam_outside=0 pinned_packets=0
+[2026-11-28 23:19:18.802] [info] [gpu] [t9388] [VP] SWAPS n=11700 L=5808 R=5807 no_eye=85 same_eye_twice=0 serial_gaps=0 gpu_lookup_miss=0 last_serial=11702
+[2026-11-28 23:19:18.802] [info] [gpu] [t9388] [VP] PAIRS game_swaps=11615 filler_swaps=85 pairs=5807 frame_start_dt mean=0.00ms max=0.00ms | pins=5809 capped=0 pinned_calls=55857 exempt_wait_calls=214846475 max_calls_in_one_pin=16 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:19:18.802] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:18723 0x820C86CC:11618 0x820ECFFC:10978 0x820ED064:10978 0x821F10B0:1780 0x821F10FC:1780
+[2026-11-28 23:19:18.802] [info] [gpu] [t9388] [VP] REPLAY on=1 same=55420 more_reads=429 unseen=8 sites_max=10 | one_step=1 steps=5809 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:19:18.802] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:11618 0x827F02E8:4 0x827E61C8:3541 0x8235375C:1780 0x823A7E34:1780
+[2026-11-28 23:19:18.802] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:11618 0x827F0E04:4 0x827F2120:3541 0x8236C34C:1780 0x823A930C:1780
+[2026-11-28 23:19:18.809] [info] [gpu] [t9388] [VP] FREEZE frames=11700 pinned_frames=0 clock_calls=263481229 pinned_calls=0 max_hold=10.3ms frame_end_calls=11700 no_swap_calls=0
+[2026-11-28 23:19:19.006] [info] [gpu] [t23696] [DKXR] quest pad 0x4000 (raw 0x4000, menu)
+[2026-11-28 23:19:19.214] [info] [gpu] [t9388] [DKXR] quest pad 0x0000 (raw 0x0000, menu)
+[2026-11-28 23:19:19.292] [info] [gpu] [t23696] [XR] pad calls=23400 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:19:20.466] [info] [gpu] [t9388] [VP] PACKETS game L=5959 R=5959 filler L=42 R=43 other=0 timeouts=0 drained L=1 R=1 played L=6000 R=6000 predict_miss=1 cam_in_packet=0 cam_outside=0 pinned_packets=0
+[2026-11-28 23:19:20.466] [info] [gpu] [t9388] [VP] SWAPS n=12000 L=5958 R=5957 no_eye=85 same_eye_twice=0 serial_gaps=0 gpu_lookup_miss=0 last_serial=12002
+[2026-11-28 23:19:20.466] [info] [gpu] [t9388] [VP] PAIRS game_swaps=11915 filler_swaps=85 pairs=5957 frame_start_dt mean=0.00ms max=0.00ms | pins=5959 capped=0 pinned_calls=58239 exempt_wait_calls=219110366 max_calls_in_one_pin=16 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:19:20.467] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:19323 0x820C86CC:11918 0x820ECFFC:11569 0x820ED064:11569 0x821F10B0:1930 0x821F10FC:1930
+[2026-11-28 23:19:20.467] [info] [gpu] [t9388] [VP] REPLAY on=1 same=57760 more_reads=471 unseen=8 sites_max=10 | one_step=1 steps=5959 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:19:20.467] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:11918 0x827F02E8:4 0x827E61C8:3541 0x8235375C:1930 0x823A7E34:1930
+[2026-11-28 23:19:20.467] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:11918 0x827F0E04:4 0x827F2120:3541 0x8236C34C:1930 0x823A930C:1930
+[2026-11-28 23:19:20.475] [info] [gpu] [t9388] [VP] FREEZE frames=12000 pinned_frames=0 clock_calls=269869308 pinned_calls=0 max_hold=10.3ms frame_end_calls=12000 no_swap_calls=0
+[2026-11-28 23:19:20.475] [info] [gpu] [t9388] [VP] frames=12000 near-viewport applies per frame: 0:12000 1:0 2:0 3:0 4:0 5:0 6:0 7+:0
+[2026-11-28 23:19:20.475] [info] [gpu] [t9388] [VP] frames=12000 camera builds per frame: 0:12000 1:0 2:0 3+:0
+[2026-11-28 23:19:20.479] [info] [gpu] [t32804] [SBS] swaps=12000 L=5958 R=5958 same_eye_twice=0 mono=0 miss=0 old_rule=0 last_serial=11919
+[2026-11-28 23:19:20.479] [info] [gpu] [t32804] [SBS] filler swaps repeated=85
+[2026-11-28 23:19:20.479] [info] [gpu] [t32804] [SBS] HOLD pairs_shown=5958 orphan_left=0 orphan_right=0 forced_right=0
+[2026-11-28 23:19:20.953] [info] [gpu] [t32804] [XR] frames=6000 not_rendered=0 sample_hits=0 sample_misses=6000 draw_errors=0 wait_ms_mean=5.52
+[2026-11-28 23:19:20.959] [info] [gpu] [t23696] [XR] pad calls=24000 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:19:22.134] [info] [gpu] [t9388] [VP] PACKETS game L=6109 R=6109 filler L=42 R=43 other=0 timeouts=0 drained L=1 R=1 played L=6150 R=6150 predict_miss=1 cam_in_packet=0 cam_outside=0 pinned_packets=0
+[2026-11-28 23:19:22.134] [info] [gpu] [t9388] [VP] SWAPS n=12300 L=6108 R=6107 no_eye=85 same_eye_twice=0 serial_gaps=0 gpu_lookup_miss=0 last_serial=12302
+[2026-11-28 23:19:22.134] [info] [gpu] [t9388] [VP] PAIRS game_swaps=12215 filler_swaps=85 pairs=6107 frame_start_dt mean=0.00ms max=0.00ms | pins=6109 capped=0 pinned_calls=60591 exempt_wait_calls=223948924 max_calls_in_one_pin=16 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:19:22.134] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:19923 0x820C86CC:12218 0x820ECFFC:12145 0x820ED064:12145 0x821F10B0:2080 0x821F10FC:2080
+[2026-11-28 23:19:22.134] [info] [gpu] [t9388] [VP] REPLAY on=1 same=60052 more_reads=531 unseen=8 sites_max=10 | one_step=1 steps=6109 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:19:22.134] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:12218 0x827F02E8:4 0x827E61C8:3541 0x8235375C:2080 0x823A7E34:2080
+[2026-11-28 23:19:22.134] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:12218 0x827F0E04:4 0x827F2120:3541 0x8236C34C:2080 0x823A930C:2080
+[2026-11-28 23:19:22.142] [info] [gpu] [t9388] [VP] FREEZE frames=12300 pinned_frames=0 clock_calls=276378898 pinned_calls=0 max_hold=9.9ms frame_end_calls=12300 no_swap_calls=0
+[2026-11-28 23:19:22.624] [info] [gpu] [t23696] [XR] pad calls=24600 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:19:23.805] [info] [gpu] [t9388] [VP] PACKETS game L=6259 R=6259 filler L=42 R=43 other=0 timeouts=0 drained L=1 R=1 played L=6300 R=6300 predict_miss=1 cam_in_packet=0 cam_outside=0 pinned_packets=0
+[2026-11-28 23:19:23.805] [info] [gpu] [t9388] [VP] SWAPS n=12600 L=6258 R=6257 no_eye=85 same_eye_twice=0 serial_gaps=0 gpu_lookup_miss=0 last_serial=12602
+[2026-11-28 23:19:23.805] [info] [gpu] [t9388] [VP] PAIRS game_swaps=12515 filler_swaps=85 pairs=6257 frame_start_dt mean=0.00ms max=0.00ms | pins=6259 capped=0 pinned_calls=62955 exempt_wait_calls=227684162 max_calls_in_one_pin=16 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:19:23.805] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:20523 0x820C86CC:12518 0x820ECFFC:12727 0x820ED064:12727 0x821F10B0:2230 0x821F10FC:2230
+[2026-11-28 23:19:23.805] [info] [gpu] [t9388] [VP] REPLAY on=1 same=62362 more_reads=585 unseen=8 sites_max=10 | one_step=1 steps=6259 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:19:23.805] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:12518 0x827F02E8:4 0x827E61C8:3541 0x8235375C:2230 0x823A7E34:2230
+[2026-11-28 23:19:23.805] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:12518 0x827F0E04:4 0x827F2120:3541 0x8236C34C:2230 0x823A930C:2230
+[2026-11-28 23:19:23.812] [info] [gpu] [t9388] [VP] FREEZE frames=12600 pinned_frames=0 clock_calls=282755754 pinned_calls=0 max_hold=11.4ms frame_end_calls=12600 no_swap_calls=0
+[2026-11-28 23:19:23.812] [info] [gpu] [t9388] [VP] frames=12600 near-viewport applies per frame: 0:12600 1:0 2:0 3:0 4:0 5:0 6:0 7+:0
+[2026-11-28 23:19:23.812] [info] [gpu] [t9388] [VP] frames=12600 camera builds per frame: 0:12600 1:0 2:0 3+:0
+[2026-11-28 23:19:23.821] [info] [gpu] [t32804] [SBS] swaps=12600 L=6258 R=6258 same_eye_twice=0 mono=0 miss=0 old_rule=0 last_serial=12519
+[2026-11-28 23:19:23.821] [info] [gpu] [t32804] [SBS] filler swaps repeated=85
+[2026-11-28 23:19:23.821] [info] [gpu] [t32804] [SBS] HOLD pairs_shown=6258 orphan_left=0 orphan_right=0 forced_right=0
+[2026-11-28 23:19:24.286] [info] [gpu] [t32804] [XR] frames=6300 not_rendered=0 sample_hits=0 sample_misses=6300 draw_errors=0 wait_ms_mean=5.39
+[2026-11-28 23:19:24.291] [info] [gpu] [t23696] [XR] pad calls=25200 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:19:24.721] [info] [gpu] [t9388] [DKXR] quest pad 0x1000 (raw 0x1000, menu)
+[2026-11-28 23:19:24.925] [info] [gpu] [t9388] [DKXR] quest pad 0x0000 (raw 0x0000, menu)
+[2026-11-28 23:19:25.468] [info] [gpu] [t9388] [VP] PACKETS game L=6409 R=6409 filler L=42 R=43 other=0 timeouts=0 drained L=1 R=1 played L=6450 R=6450 predict_miss=1 cam_in_packet=0 cam_outside=0 pinned_packets=0
+[2026-11-28 23:19:25.468] [info] [gpu] [t9388] [VP] SWAPS n=12900 L=6408 R=6407 no_eye=85 same_eye_twice=0 serial_gaps=0 gpu_lookup_miss=0 last_serial=12902
+[2026-11-28 23:19:25.468] [info] [gpu] [t9388] [VP] PAIRS game_swaps=12815 filler_swaps=85 pairs=6407 frame_start_dt mean=0.00ms max=0.00ms | pins=6409 capped=0 pinned_calls=65270 exempt_wait_calls=231453681 max_calls_in_one_pin=21 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:19:25.468] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:21062 0x820C86CC:12818 0x820ECFFC:13315 0x820ED064:13315 0x821F10B0:2380 0x821F10FC:2380
+[2026-11-28 23:19:25.469] [info] [gpu] [t9388] [VP] REPLAY on=1 same=64659 more_reads=597 unseen=14 sites_max=10 | one_step=1 steps=6409 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:19:25.469] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:12818 0x827F02E8:6 0x827E61C8:3541 0x8235375C:2380 0x823A7E34:2313 0x827DA1A8:4
+[2026-11-28 23:19:25.469] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:12818 0x827F0E04:6 0x827F2120:3541 0x8236C34C:2380 0x823A930C:2313 0x827DDF30:2 0x827DDF38:2
+[2026-11-28 23:19:25.476] [info] [gpu] [t9388] [VP] FREEZE frames=12900 pinned_frames=0 clock_calls=289000954 pinned_calls=0 max_hold=26.3ms frame_end_calls=12900 no_swap_calls=0
+[2026-11-28 23:19:25.957] [info] [gpu] [t23696] [XR] pad calls=25800 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:19:27.133] [info] [gpu] [t9388] [VP] PACKETS game L=6559 R=6559 filler L=42 R=43 other=0 timeouts=0 drained L=1 R=1 played L=6600 R=6600 predict_miss=1 cam_in_packet=0 cam_outside=0 pinned_packets=0
+[2026-11-28 23:19:27.133] [info] [gpu] [t9388] [VP] SWAPS n=13200 L=6558 R=6557 no_eye=85 same_eye_twice=0 serial_gaps=0 gpu_lookup_miss=0 last_serial=13202
+[2026-11-28 23:19:27.133] [info] [gpu] [t9388] [VP] PAIRS game_swaps=13115 filler_swaps=85 pairs=6557 frame_start_dt mean=0.00ms max=0.00ms | pins=6559 capped=0 pinned_calls=67478 exempt_wait_calls=236110556 max_calls_in_one_pin=21 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:19:27.133] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:21512 0x820C86CC:13118 0x820ECFFC:13894 0x820ED064:13894 0x821F10B0:2530 0x821F10FC:2530
+[2026-11-28 23:19:27.133] [info] [gpu] [t9388] [VP] REPLAY on=1 same=66843 more_reads=621 unseen=14 sites_max=10 | one_step=1 steps=6559 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:19:27.133] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:13118 0x827F02E8:6 0x827E61C8:3541 0x8235375C:2530 0x823A7E34:2313 0x827DA1A8:4
+[2026-11-28 23:19:27.133] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:13118 0x827F0E04:6 0x827F2120:3541 0x8236C34C:2530 0x823A930C:2313 0x827DDF30:2 0x827DDF38:2
+[2026-11-28 23:19:27.142] [info] [gpu] [t9388] [VP] FREEZE frames=13200 pinned_frames=0 clock_calls=295303154 pinned_calls=0 max_hold=10.1ms frame_end_calls=13200 no_swap_calls=0
+[2026-11-28 23:19:27.142] [info] [gpu] [t9388] [VP] frames=13200 near-viewport applies per frame: 0:13200 1:0 2:0 3:0 4:0 5:0 6:0 7+:0
+[2026-11-28 23:19:27.142] [info] [gpu] [t9388] [VP] frames=13200 camera builds per frame: 0:13200 1:0 2:0 3+:0
+[2026-11-28 23:19:27.145] [info] [gpu] [t32804] [SBS] swaps=13200 L=6558 R=6558 same_eye_twice=0 mono=0 miss=0 old_rule=0 last_serial=13119
+[2026-11-28 23:19:27.146] [info] [gpu] [t32804] [SBS] filler swaps repeated=85
+[2026-11-28 23:19:27.146] [info] [gpu] [t32804] [SBS] HOLD pairs_shown=6558 orphan_left=0 orphan_right=0 forced_right=0
+[2026-11-28 23:19:27.619] [info] [gpu] [t32804] [XR] frames=6600 not_rendered=0 sample_hits=0 sample_misses=6600 draw_errors=0 wait_ms_mean=5.32
+[2026-11-28 23:19:27.622] [info] [gpu] [t23696] [XR] pad calls=26400 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:19:28.800] [info] [gpu] [t9388] [VP] PACKETS game L=6709 R=6709 filler L=42 R=43 other=0 timeouts=0 drained L=1 R=1 played L=6750 R=6750 predict_miss=1 cam_in_packet=0 cam_outside=0 pinned_packets=0
+[2026-11-28 23:19:28.800] [info] [gpu] [t9388] [VP] SWAPS n=13500 L=6708 R=6707 no_eye=85 same_eye_twice=0 serial_gaps=0 gpu_lookup_miss=0 last_serial=13502
+[2026-11-28 23:19:28.800] [info] [gpu] [t9388] [VP] PAIRS game_swaps=13415 filler_swaps=85 pairs=6707 frame_start_dt mean=0.00ms max=0.00ms | pins=6709 capped=0 pinned_calls=69692 exempt_wait_calls=240875396 max_calls_in_one_pin=21 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:19:28.800] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:21962 0x820C86CC:13418 0x820ECFFC:14476 0x820ED064:14476 0x821F10B0:2680 0x821F10FC:2680
+[2026-11-28 23:19:28.800] [info] [gpu] [t9388] [VP] REPLAY on=1 same=69033 more_reads=645 unseen=14 sites_max=10 | one_step=1 steps=6709 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:19:28.800] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:13418 0x827F02E8:6 0x827E61C8:3541 0x8235375C:2680 0x823A7E34:2313 0x827DA1A8:4
+[2026-11-28 23:19:28.800] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:13418 0x827F0E04:6 0x827F2120:3541 0x8236C34C:2680 0x823A930C:2313 0x827DDF30:2 0x827DDF38:2
+[2026-11-28 23:19:28.808] [info] [gpu] [t9388] [VP] FREEZE frames=13500 pinned_frames=0 clock_calls=301729989 pinned_calls=0 max_hold=10.9ms frame_end_calls=13500 no_swap_calls=0
+[2026-11-28 23:19:29.293] [info] [gpu] [t23696] [XR] pad calls=27000 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:19:29.420] [info] [gpu] [t9388] [DKXR] quest pad 0x4000 (raw 0x4000, menu)
+[2026-11-28 23:19:29.623] [info] [gpu] [t9388] [DKXR] quest pad 0x0000 (raw 0x0000, menu)
+[2026-11-28 23:19:30.466] [info] [gpu] [t9388] [VP] PACKETS game L=6859 R=6859 filler L=42 R=43 other=0 timeouts=0 drained L=1 R=1 played L=6900 R=6900 predict_miss=1 cam_in_packet=0 cam_outside=0 pinned_packets=0
+[2026-11-28 23:19:30.466] [info] [gpu] [t9388] [VP] SWAPS n=13800 L=6858 R=6857 no_eye=85 same_eye_twice=0 serial_gaps=0 gpu_lookup_miss=0 last_serial=13802
+[2026-11-28 23:19:30.466] [info] [gpu] [t9388] [VP] PAIRS game_swaps=13715 filler_swaps=85 pairs=6857 frame_start_dt mean=0.00ms max=0.00ms | pins=6859 capped=0 pinned_calls=71930 exempt_wait_calls=245123993 max_calls_in_one_pin=21 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:19:30.466] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:22412 0x820C86CC:13718 0x820ECFFC:15070 0x820ED064:15070 0x821F10B0:2830 0x821F10FC:2830
+[2026-11-28 23:19:30.466] [info] [gpu] [t9388] [VP] REPLAY on=1 same=71235 more_reads=681 unseen=14 sites_max=10 | one_step=1 steps=6859 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:19:30.466] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:13718 0x827F02E8:6 0x827E61C8:3541 0x8235375C:2830 0x823A7E34:2313 0x827DA1A8:4
+[2026-11-28 23:19:30.466] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:13718 0x827F0E04:6 0x827F2120:3541 0x8236C34C:2830 0x823A930C:2313 0x827DDF30:2 0x827DDF38:2
+[2026-11-28 23:19:30.475] [info] [gpu] [t9388] [VP] FREEZE frames=13800 pinned_frames=0 clock_calls=307916079 pinned_calls=0 max_hold=11.0ms frame_end_calls=13800 no_swap_calls=0
+[2026-11-28 23:19:30.475] [info] [gpu] [t9388] [VP] frames=13800 near-viewport applies per frame: 0:13800 1:0 2:0 3:0 4:0 5:0 6:0 7+:0
+[2026-11-28 23:19:30.475] [info] [gpu] [t9388] [VP] frames=13800 camera builds per frame: 0:13800 1:0 2:0 3+:0
+[2026-11-28 23:19:30.479] [info] [gpu] [t32804] [SBS] swaps=13800 L=6858 R=6858 same_eye_twice=0 mono=0 miss=0 old_rule=0 last_serial=13719
+[2026-11-28 23:19:30.480] [info] [gpu] [t32804] [SBS] filler swaps repeated=85
+[2026-11-28 23:19:30.480] [info] [gpu] [t32804] [SBS] HOLD pairs_shown=6858 orphan_left=0 orphan_right=0 forced_right=0
+[2026-11-28 23:19:30.954] [info] [gpu] [t32804] [XR] frames=6900 not_rendered=0 sample_hits=0 sample_misses=6900 draw_errors=0 wait_ms_mean=5.23
+[2026-11-28 23:19:30.962] [info] [gpu] [t23696] [XR] pad calls=27600 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:19:32.134] [info] [gpu] [t9388] [VP] PACKETS game L=7009 R=7009 filler L=42 R=43 other=0 timeouts=0 drained L=1 R=1 played L=7050 R=7050 predict_miss=1 cam_in_packet=0 cam_outside=0 pinned_packets=0
+[2026-11-28 23:19:32.134] [info] [gpu] [t9388] [VP] SWAPS n=14100 L=7008 R=7007 no_eye=85 same_eye_twice=0 serial_gaps=0 gpu_lookup_miss=0 last_serial=14102
+[2026-11-28 23:19:32.134] [info] [gpu] [t9388] [VP] PAIRS game_swaps=14015 filler_swaps=85 pairs=7007 frame_start_dt mean=0.00ms max=0.00ms | pins=7009 capped=0 pinned_calls=74144 exempt_wait_calls=248935431 max_calls_in_one_pin=21 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:19:32.134] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:22862 0x820C86CC:14018 0x820ECFFC:15652 0x820ED064:15652 0x821F10B0:2980 0x821F10FC:2980
+[2026-11-28 23:19:32.134] [info] [gpu] [t9388] [VP] REPLAY on=1 same=73425 more_reads=705 unseen=14 sites_max=10 | one_step=1 steps=7009 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:19:32.134] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:14018 0x827F02E8:6 0x827E61C8:3541 0x8235375C:2980 0x823A7E34:2313 0x827DA1A8:4
+[2026-11-28 23:19:32.134] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:14018 0x827F0E04:6 0x827F2120:3541 0x8236C34C:2980 0x823A930C:2313 0x827DDF30:2 0x827DDF38:2
+[2026-11-28 23:19:32.142] [info] [gpu] [t9388] [VP] FREEZE frames=14100 pinned_frames=0 clock_calls=313991763 pinned_calls=0 max_hold=9.8ms frame_end_calls=14100 no_swap_calls=0
+[2026-11-28 23:19:32.622] [info] [gpu] [t23696] [XR] pad calls=28200 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:19:33.800] [info] [gpu] [t9388] [VP] PACKETS game L=7159 R=7159 filler L=42 R=43 other=0 timeouts=0 drained L=1 R=1 played L=7200 R=7200 predict_miss=1 cam_in_packet=0 cam_outside=0 pinned_packets=0
+[2026-11-28 23:19:33.800] [info] [gpu] [t9388] [VP] SWAPS n=14400 L=7158 R=7157 no_eye=85 same_eye_twice=0 serial_gaps=0 gpu_lookup_miss=0 last_serial=14402
+[2026-11-28 23:19:33.800] [info] [gpu] [t9388] [VP] PAIRS game_swaps=14315 filler_swaps=85 pairs=7157 frame_start_dt mean=0.00ms max=0.00ms | pins=7159 capped=0 pinned_calls=76364 exempt_wait_calls=253421531 max_calls_in_one_pin=21 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:19:33.800] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:23312 0x820C86CC:14318 0x820ECFFC:16237 0x820ED064:16237 0x821F10B0:3130 0x821F10FC:3130
+[2026-11-28 23:19:33.800] [info] [gpu] [t9388] [VP] REPLAY on=1 same=75615 more_reads=735 unseen=14 sites_max=10 | one_step=1 steps=7159 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:19:33.800] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:14318 0x827F02E8:6 0x827E61C8:3541 0x8235375C:3130 0x823A7E34:2313 0x827DA1A8:4
+[2026-11-28 23:19:33.800] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:14318 0x827F0E04:6 0x827F2120:3541 0x8236C34C:3130 0x823A930C:2313 0x827DDF30:2 0x827DDF38:2
+[2026-11-28 23:19:33.808] [info] [gpu] [t9388] [VP] FREEZE frames=14400 pinned_frames=0 clock_calls=320090646 pinned_calls=0 max_hold=10.0ms frame_end_calls=14400 no_swap_calls=0
+[2026-11-28 23:19:33.808] [info] [gpu] [t9388] [VP] frames=14400 near-viewport applies per frame: 0:14400 1:0 2:0 3:0 4:0 5:0 6:0 7+:0
+[2026-11-28 23:19:33.808] [info] [gpu] [t9388] [VP] frames=14400 camera builds per frame: 0:14400 1:0 2:0 3+:0
+[2026-11-28 23:19:33.812] [info] [gpu] [t32804] [SBS] swaps=14400 L=7158 R=7158 same_eye_twice=0 mono=0 miss=0 old_rule=0 last_serial=14319
+[2026-11-28 23:19:33.812] [info] [gpu] [t32804] [SBS] filler swaps repeated=85
+[2026-11-28 23:19:33.812] [info] [gpu] [t32804] [SBS] HOLD pairs_shown=7158 orphan_left=0 orphan_right=0 forced_right=0
+[2026-11-28 23:19:34.286] [info] [gpu] [t32804] [XR] frames=7200 not_rendered=0 sample_hits=0 sample_misses=7200 draw_errors=0 wait_ms_mean=5.17
+[2026-11-28 23:19:34.290] [info] [gpu] [t23696] [XR] pad calls=28800 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:19:35.135] [info] [gpu] [t9388] [DKXR] quest pad 0x1000 (raw 0x1000, menu)
+[2026-11-28 23:19:35.138] [info] [gpu] [t23696] [VIEW] paused (the journal / pause screen): the picture is a screen in the room
+[2026-11-28 23:19:35.337] [info] [gpu] [t23696] [DKXR] quest pad 0x0000 (raw 0x0000, menu)
+[2026-11-28 23:19:35.346] [info] [gpu] [t23696] [VIEW] un-paused: the level's own view again
+[2026-11-28 23:19:35.468] [info] [gpu] [t9388] [VP] PACKETS game L=7309 R=7309 filler L=42 R=43 other=0 timeouts=0 drained L=1 R=1 played L=7350 R=7350 predict_miss=1 cam_in_packet=0 cam_outside=0 pinned_packets=0
+[2026-11-28 23:19:35.468] [info] [gpu] [t9388] [VP] SWAPS n=14700 L=7308 R=7307 no_eye=85 same_eye_twice=0 serial_gaps=0 gpu_lookup_miss=0 last_serial=14702
+[2026-11-28 23:19:35.468] [info] [gpu] [t9388] [VP] PAIRS game_swaps=14615 filler_swaps=85 pairs=7307 frame_start_dt mean=0.00ms max=0.00ms | pins=7309 capped=0 pinned_calls=78590 exempt_wait_calls=258264822 max_calls_in_one_pin=21 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:19:35.468] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:23762 0x820C86CC:14618 0x820ECFFC:16825 0x820ED064:16825 0x821F10B0:3280 0x821F10FC:3280
+[2026-11-28 23:19:35.468] [info] [gpu] [t9388] [VP] REPLAY on=1 same=77817 more_reads=759 unseen=14 sites_max=10 | one_step=1 steps=7309 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:19:35.468] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:14618 0x827F02E8:6 0x827E61C8:3541 0x8235375C:3280 0x823A7E34:2313 0x827DA1A8:4
+[2026-11-28 23:19:35.468] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:14618 0x827F0E04:6 0x827F2120:3541 0x8236C34C:3280 0x823A930C:2313 0x827DDF30:2 0x827DDF38:2
+[2026-11-28 23:19:35.475] [info] [gpu] [t9388] [VP] FREEZE frames=14700 pinned_frames=0 clock_calls=326264502 pinned_calls=0 max_hold=10.7ms frame_end_calls=14700 no_swap_calls=0
+[2026-11-28 23:19:35.964] [info] [gpu] [t23696] [XR] pad calls=29400 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:19:37.139] [info] [gpu] [t9388] [VP] PACKETS game L=7459 R=7459 filler L=42 R=43 other=0 timeouts=0 drained L=1 R=1 played L=7500 R=7500 predict_miss=1 cam_in_packet=0 cam_outside=0 pinned_packets=0
+[2026-11-28 23:19:37.139] [info] [gpu] [t9388] [VP] SWAPS n=15000 L=7458 R=7457 no_eye=85 same_eye_twice=0 serial_gaps=0 gpu_lookup_miss=0 last_serial=15002
+[2026-11-28 23:19:37.139] [info] [gpu] [t9388] [VP] PAIRS game_swaps=14915 filler_swaps=85 pairs=7457 frame_start_dt mean=0.00ms max=0.00ms | pins=7459 capped=0 pinned_calls=80792 exempt_wait_calls=261079323 max_calls_in_one_pin=21 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:19:37.139] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:24212 0x820C86CC:14918 0x820ECFFC:17401 0x820ED064:17401 0x821F10B0:3430 0x821F10FC:3430
+[2026-11-28 23:19:37.139] [info] [gpu] [t9388] [VP] REPLAY on=1 same=80001 more_reads=777 unseen=14 sites_max=10 | one_step=1 steps=7459 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:19:37.139] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:14918 0x827F02E8:6 0x827E61C8:3541 0x8235375C:3430 0x823A7E34:2313 0x827DA1A8:4
+[2026-11-28 23:19:37.139] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:14918 0x827F0E04:6 0x827F2120:3541 0x8236C34C:3430 0x823A930C:2313 0x827DDF30:2 0x827DDF38:2
+[2026-11-28 23:19:37.146] [info] [gpu] [t9388] [VP] FREEZE frames=15000 pinned_frames=0 clock_calls=332500155 pinned_calls=0 max_hold=10.7ms frame_end_calls=15000 no_swap_calls=0
+[2026-11-28 23:19:37.146] [info] [gpu] [t9388] [VP] frames=15000 near-viewport applies per frame: 0:15000 1:0 2:0 3:0 4:0 5:0 6:0 7+:0
+[2026-11-28 23:19:37.146] [info] [gpu] [t9388] [VP] frames=15000 camera builds per frame: 0:15000 1:0 2:0 3+:0
+[2026-11-28 23:19:37.154] [info] [gpu] [t32804] [SBS] swaps=15000 L=7458 R=7458 same_eye_twice=0 mono=0 miss=0 old_rule=0 last_serial=14919
+[2026-11-28 23:19:37.154] [info] [gpu] [t32804] [SBS] filler swaps repeated=85
+[2026-11-28 23:19:37.154] [info] [gpu] [t32804] [SBS] HOLD pairs_shown=7458 orphan_left=0 orphan_right=0 forced_right=0
+[2026-11-28 23:19:37.621] [info] [gpu] [t32804] [XR] frames=7500 not_rendered=0 sample_hits=0 sample_misses=7500 draw_errors=0 wait_ms_mean=5.05
+[2026-11-28 23:19:37.631] [info] [gpu] [t23696] [XR] pad calls=30000 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:19:38.801] [info] [gpu] [t9388] [VP] PACKETS game L=7609 R=7609 filler L=42 R=43 other=0 timeouts=0 drained L=1 R=1 played L=7650 R=7650 predict_miss=1 cam_in_packet=0 cam_outside=0 pinned_packets=0
+[2026-11-28 23:19:38.801] [info] [gpu] [t9388] [VP] SWAPS n=15300 L=7608 R=7607 no_eye=85 same_eye_twice=0 serial_gaps=0 gpu_lookup_miss=0 last_serial=15302
+[2026-11-28 23:19:38.801] [info] [gpu] [t9388] [VP] PAIRS game_swaps=15215 filler_swaps=85 pairs=7607 frame_start_dt mean=0.00ms max=0.00ms | pins=7609 capped=0 pinned_calls=83030 exempt_wait_calls=264396035 max_calls_in_one_pin=21 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:19:38.801] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:24662 0x820C86CC:15218 0x820ECFFC:17995 0x820ED064:17995 0x821F10B0:3580 0x821F10FC:3580
+[2026-11-28 23:19:38.801] [info] [gpu] [t9388] [VP] REPLAY on=1 same=82221 more_reads=795 unseen=14 sites_max=10 | one_step=1 steps=7609 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:19:38.801] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:15218 0x827F02E8:6 0x827E61C8:3541 0x8235375C:3580 0x823A7E34:2313 0x827DA1A8:4
+[2026-11-28 23:19:38.801] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:15218 0x827F0E04:6 0x827F2120:3541 0x8236C34C:3580 0x823A930C:2313 0x827DDF30:2 0x827DDF38:2
+[2026-11-28 23:19:38.808] [info] [gpu] [t9388] [VP] FREEZE frames=15300 pinned_frames=0 clock_calls=338820834 pinned_calls=0 max_hold=9.0ms frame_end_calls=15300 no_swap_calls=0
+[2026-11-28 23:19:39.292] [info] [gpu] [t23696] [XR] pad calls=30600 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:19:39.844] [info] [gpu] [t9388] [DKXR] quest pad 0x4000 (raw 0x4000, menu)
+[2026-11-28 23:19:39.848] [info] [core] [t23696] [DEVMENU] cheat() unlock = 1 | main override = 'setgamekey("DEFAULTSPAWNFLAGS","ny3+layer1"); cachecommand("cg_blackloading(); campaignmap('NY3_Mansion')"); cg_rootmenu("begin_loadtransform")' | game override = ''
+[2026-11-28 23:19:39.849] [info] [core] [t23696] [DEVMENU] cheat #1 front_end=0xD0035150 text='cg_submenu('DevMenu')' -> ran='setgamekey("DEFAULTSPAWNFLAGS","ny3+layer1"); cachecommand("cg_blackloading(); campaignmap('NY3_Mansion')"); cg_rootmenu("begin_loadtransform")' console_found=1
+[2026-11-28 23:19:40.044] [info] [gpu] [t9388] [DKXR] quest pad 0x0000 (raw 0x0000, menu)
+[2026-11-28 23:19:40.438] [info] [gpu] [t9388] [VIEW] a perspective view built: 1280x720 fov 95.00 aspect 1.3333 -> tan_x 1.4551 tan_y 0.8185 (the game's own); +224 1.0000 +228 1.0000 +276 1.0000 +288 1.3745
+[2026-11-28 23:19:40.493] [info] [gpu] [t9388] [VP] PACKETS game L=7750 R=7750 filler L=51 R=51 other=0 timeouts=0 drained L=1 R=1 played L=7800 R=7800 predict_miss=1 cam_in_packet=0 cam_outside=0 pinned_packets=0
+[2026-11-28 23:19:40.493] [info] [gpu] [t9388] [VP] SWAPS n=15600 L=7749 R=7749 no_eye=102 same_eye_twice=0 serial_gaps=0 gpu_lookup_miss=0 last_serial=15602
+[2026-11-28 23:19:40.493] [info] [gpu] [t9388] [VP] PAIRS game_swaps=15498 filler_swaps=102 pairs=7749 frame_start_dt mean=0.00ms max=0.00ms | pins=7750 capped=0 pinned_calls=85115 exempt_wait_calls=268120933 max_calls_in_one_pin=21 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:19:40.493] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:25085 0x820C86CC:15500 0x820ECFFC:18544 0x820ED064:18544 0x821F10B0:3721 0x821F10FC:3721
+[2026-11-28 23:19:40.493] [info] [gpu] [t9388] [VP] REPLAY on=1 same=84270 more_reads=831 unseen=14 sites_max=10 | one_step=1 steps=7750 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:19:40.493] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:15500 0x827F02E8:6 0x827E61C8:3541 0x8235375C:3721 0x823A7E34:2313 0x827DA1A8:4
+[2026-11-28 23:19:40.493] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:15500 0x827F0E04:6 0x827F2120:3541 0x8236C34C:3721 0x823A930C:2313 0x827DDF30:2 0x827DDF38:2
+[2026-11-28 23:19:40.495] [info] [gpu] [t9388] [VP] FREEZE frames=15600 pinned_frames=0 clock_calls=344735057 pinned_calls=0 max_hold=9.4ms frame_end_calls=15600 no_swap_calls=0
+[2026-11-28 23:19:40.495] [info] [gpu] [t9388] [VP] frames=15600 near-viewport applies per frame: 0:15600 1:0 2:0 3:0 4:0 5:0 6:0 7+:0
+[2026-11-28 23:19:40.495] [info] [gpu] [t9388] [VP] frames=15600 camera builds per frame: 0:15600 1:0 2:0 3+:0
+[2026-11-28 23:19:40.499] [info] [gpu] [t32804] [SBS] swaps=15600 L=7749 R=7749 same_eye_twice=0 mono=0 miss=0 old_rule=0 last_serial=15603
+[2026-11-28 23:19:40.499] [info] [gpu] [t32804] [SBS] filler swaps repeated=103
+[2026-11-28 23:19:40.499] [info] [gpu] [t32804] [SBS] HOLD pairs_shown=7749 orphan_left=0 orphan_right=0 forced_right=0
+[2026-11-28 23:19:40.959] [info] [gpu] [t9388] [XR] pad calls=31200 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:19:41.370] [info] [gpu] [t9388] [VP] PACKETS game L=7750 R=7750 filler L=201 R=201 other=0 timeouts=0 drained L=1 R=1 played L=7950 R=7950 predict_miss=1 cam_in_packet=0 cam_outside=0 pinned_packets=0
+[2026-11-28 23:19:41.371] [info] [gpu] [t9388] [VP] SWAPS n=15900 L=7749 R=7749 no_eye=402 same_eye_twice=0 serial_gaps=0 gpu_lookup_miss=0 last_serial=15902
+[2026-11-28 23:19:41.371] [info] [gpu] [t9388] [VP] PAIRS game_swaps=15498 filler_swaps=402 pairs=7749 frame_start_dt mean=0.00ms max=0.00ms | pins=7750 capped=0 pinned_calls=85115 exempt_wait_calls=268120933 max_calls_in_one_pin=21 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:19:41.371] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:25085 0x820C86CC:15500 0x820ECFFC:18544 0x820ED064:18544 0x821F10B0:3721 0x821F10FC:3721
+[2026-11-28 23:19:41.371] [info] [gpu] [t9388] [VP] REPLAY on=1 same=84270 more_reads=831 unseen=14 sites_max=10 | one_step=1 steps=7750 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:19:41.371] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:15500 0x827F02E8:6 0x827E61C8:3541 0x8235375C:3721 0x823A7E34:2313 0x827DA1A8:4
+[2026-11-28 23:19:41.371] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:15500 0x827F0E04:6 0x827F2120:3541 0x8236C34C:3721 0x823A930C:2313 0x827DDF30:2 0x827DDF38:2
+[2026-11-28 23:19:41.371] [info] [gpu] [t9388] [VP] FREEZE frames=15900 pinned_frames=0 clock_calls=344747051 pinned_calls=0 max_hold=0.0ms frame_end_calls=15900 no_swap_calls=0
+[2026-11-28 23:19:42.034] [warning] [krnl] [t23696] [NtCreateFile] FAILED: path='D:\ExtraContent\Offline01\Worlds\' -> 0xc000000f
+[2026-11-28 23:19:42.034] [warning] [krnl] [t23696] [NtCreateFile] FAILED: path='D:\Content_Eng\Worlds\' -> 0xc000000f
+[2026-11-28 23:19:42.034] [warning] [krnl] [t23696] [NtCreateFile] FAILED: path='D:\Content\Worlds\' -> 0xc000000f
+[2026-11-28 23:19:42.733] [info] [gpu] [t23696] [IK] DK_HANDS=1: hands from the controllers ON
+[2026-11-28 23:19:42.733] [info] [gpu] [t23696] [POSER] link started, poser.on=1
+[2026-11-28 23:19:42.733] [info] [gpu] [t23696] [IK] hand IK object #1 at 0xD858D160, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.734] [info] [gpu] [t23696] [IK] hand IK object #2 at 0xD85B22C0, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.734] [info] [gpu] [t23696] [IK] hand IK object #3 at 0xD85B8710, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.734] [info] [gpu] [t23696] [IK] hand IK object #4 at 0xD85BF770, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.734] [info] [gpu] [t23696] [IK] hand IK object #5 at 0xD85C64D0, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.734] [info] [gpu] [t23696] [IK] hand IK object #6 at 0xD85CD540, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.734] [info] [gpu] [t23696] [IK] hand IK object #7 at 0xD85D82A0, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.734] [info] [gpu] [t23696] [IK] hand IK object #8 at 0xD85DE7A0, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.734] [info] [gpu] [t23696] [IK] hand IK object #9 at 0xD85E41B0, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.734] [info] [gpu] [t23696] [IK] hand IK object #10 at 0xD85E9780, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.734] [info] [gpu] [t23696] [IK] hand IK object #11 at 0xD85EF2D0, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.734] [info] [gpu] [t23696] [IK] hand IK object #12 at 0xD85F4A10, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.734] [info] [gpu] [t23696] [IK] hand IK object #13 at 0xD85F9F90, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.734] [info] [gpu] [t23696] [IK] hand IK object #14 at 0xD86097C0, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.734] [info] [gpu] [t23696] [IK] hand IK object #15 at 0xD86440D0, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.734] [info] [gpu] [t39384] [POSER] link folder ready (reframework\data\hand_poser beside the exe)
+[2026-11-28 23:19:42.734] [info] [gpu] [t23696] [IK] hand IK object #16 at 0xD8426DC0, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.734] [info] [gpu] [t23696] [IK] hand IK object #17 at 0xD8659510, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.734] [info] [gpu] [t23696] [IK] hand IK object #18 at 0xD865F1A0, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.734] [info] [gpu] [t23696] [IK] hand IK object #19 at 0xD8664CD0, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.734] [info] [gpu] [t23696] [IK] hand IK object #20 at 0xD866A7C0, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.734] [info] [gpu] [t23696] [IK] hand IK object #21 at 0xD866FCF0, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.734] [info] [gpu] [t23696] [IK] hand IK object #22 at 0xD8675290, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.734] [info] [gpu] [t23696] [IK] hand IK object #23 at 0xD867A830, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.734] [info] [gpu] [t23696] [IK] hand IK object #24 at 0xD87C24A0, ClientData vtable 0x82061FE0, flags 0x00000000
+[2026-11-28 23:19:42.734] [info] [gpu] [t23696] [IK] hand IK object #25 at 0xD87CFC80, ClientData vtable 0x820647C0, flags 0x00000000
+[2026-11-28 23:19:42.734] [info] [gpu] [t23696] [IK] hand IK object #26 at 0xD87D9260, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.734] [info] [gpu] [t23696] [IK] hand IK object #27 at 0xD880F0A0, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.734] [info] [gpu] [t23696] [IK] hand IK object #28 at 0xD88146E0, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.734] [info] [gpu] [t23696] [IK] hand IK object #29 at 0xD8819C80, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.734] [info] [gpu] [t23696] [IK] hand IK object #30 at 0xD881F220, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.734] [info] [gpu] [t23696] [IK] hand IK object #31 at 0xD8825180, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.734] [info] [gpu] [t23696] [IK] hand IK object #32 at 0xD882A6E0, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.734] [info] [gpu] [t23696] [IK] hand IK object #1 at 0xD887D5C0, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.734] [info] [gpu] [t23696] [IK] hand IK object #2 at 0xD888C060, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.734] [info] [gpu] [t23696] [IK] hand IK object #3 at 0xD8890EC0, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.734] [info] [gpu] [t23696] [IK] hand IK object #4 at 0xD8896460, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.734] [info] [gpu] [t23696] [IK] hand IK object #5 at 0xD889C140, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.734] [info] [gpu] [t23696] [IK] hand IK object #6 at 0xD88A1C60, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.735] [info] [gpu] [t23696] [IK] hand IK object #7 at 0xD88B90E0, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.735] [info] [gpu] [t23696] [IK] hand IK object #8 at 0xD88BFD90, ClientData vtable 0x820647C0, flags 0x00000000
+[2026-11-28 23:19:42.735] [info] [gpu] [t23696] [IK] hand IK object #9 at 0xD88D1770, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.735] [info] [gpu] [t23696] [IK] hand IK object #10 at 0xD88D6D90, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.735] [info] [gpu] [t23696] [IK] hand IK object #11 at 0xD88DC480, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.735] [info] [gpu] [t23696] [IK] hand IK object #12 at 0xD88E1910, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.735] [info] [gpu] [t23696] [IK] hand IK object #13 at 0xD88E7840, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.735] [info] [gpu] [t23696] [IK] hand IK object #14 at 0xD88ED730, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.735] [info] [gpu] [t23696] [IK] hand IK object #15 at 0xD88F3620, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.735] [info] [gpu] [t23696] [IK] hand IK object #16 at 0xD88F9510, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.735] [info] [gpu] [t23696] [IK] hand IK object #17 at 0xD88FF400, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.735] [info] [gpu] [t23696] [IK] hand IK object #18 at 0xD8904930, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.735] [info] [gpu] [t23696] [IK] hand IK object #19 at 0xD8909ED0, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.735] [info] [gpu] [t23696] [IK] hand IK object #20 at 0xD8910F10, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.735] [info] [gpu] [t23696] [IK] hand IK object #21 at 0xD8916AD0, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.735] [info] [gpu] [t23696] [IK] hand IK object #22 at 0xD891C630, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.735] [info] [gpu] [t23696] [IK] hand IK object #23 at 0xD8922110, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.735] [info] [gpu] [t23696] [IK] hand IK object #24 at 0xD8941730, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.735] [info] [gpu] [t23696] [IK] hand IK object #25 at 0xD8946E50, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.735] [info] [gpu] [t23696] [IK] hand IK object #26 at 0xD894C2D0, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.735] [info] [gpu] [t23696] [IK] hand IK object #27 at 0xD8951870, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.735] [info] [gpu] [t23696] [IK] hand IK object #28 at 0xD8956E10, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.735] [info] [gpu] [t23696] [IK] hand IK object #29 at 0xD895C3B0, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.735] [info] [gpu] [t23696] [IK] hand IK object #30 at 0xD8961950, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.735] [info] [gpu] [t23696] [IK] hand IK object #31 at 0xD8966F10, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.735] [info] [gpu] [t23696] [IK] hand IK object #32 at 0xD896C4C0, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.735] [info] [gpu] [t23696] [IK] hand IK object #1 at 0xD8975E80, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.735] [info] [gpu] [t23696] [IK] hand IK object #2 at 0xD897B420, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.735] [info] [gpu] [t23696] [IK] hand IK object #3 at 0xD8980A50, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.735] [info] [gpu] [t23696] [IK] hand IK object #4 at 0xD89860A0, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.736] [info] [gpu] [t23696] [IK] hand IK object #5 at 0xD89C0B50, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.736] [info] [gpu] [t23696] [IK] hand IK object #6 at 0xD89C6140, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.736] [info] [gpu] [t23696] [IK] hand IK object #7 at 0xD89CB760, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.736] [info] [gpu] [t23696] [IK] hand IK object #8 at 0xD89D8190, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.736] [info] [gpu] [t23696] [IK] hand IK object #9 at 0xD89DD6C0, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.736] [info] [gpu] [t23696] [IK] hand IK object #10 at 0xD89E5E60, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.736] [info] [gpu] [t23696] [IK] hand IK object #11 at 0xD89ED680, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.736] [info] [gpu] [t23696] [IK] hand IK object #12 at 0xD8A06540, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.736] [info] [gpu] [t23696] [IK] hand IK object #13 at 0xD8A0BB40, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.736] [info] [gpu] [t23696] [IK] hand IK object #14 at 0xD8A1A3C0, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.736] [info] [gpu] [t23696] [IK] hand IK object #15 at 0xD8A3F910, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.736] [info] [gpu] [t23696] [IK] hand IK object #16 at 0xD8A46B40, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.736] [info] [gpu] [t23696] [IK] hand IK object #17 at 0xD8A4DCD0, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.736] [info] [gpu] [t23696] [IK] hand IK object #18 at 0xD8A5B4E0, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.736] [info] [gpu] [t23696] [IK] hand IK object #19 at 0xD8A61DB0, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.736] [info] [gpu] [t23696] [IK] hand IK object #20 at 0xD8AD3690, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.736] [info] [gpu] [t23696] [IK] hand IK object #21 at 0xD8ADA150, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.736] [info] [gpu] [t23696] [IK] hand IK object #22 at 0xD8AE4580, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.736] [info] [gpu] [t23696] [IK] hand IK object #23 at 0xD8AEB180, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.736] [info] [gpu] [t23696] [IK] hand IK object #24 at 0xD8AF2500, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.736] [info] [gpu] [t23696] [IK] hand IK object #25 at 0xD8AF91B0, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.736] [info] [gpu] [t23696] [IK] hand IK object #26 at 0xD8B00190, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.736] [info] [gpu] [t23696] [IK] hand IK object #27 at 0xD8B06F10, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.736] [info] [gpu] [t23696] [IK] hand IK object #28 at 0xD8B1D190, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.736] [info] [gpu] [t23696] [IK] hand IK object #29 at 0xD8B28070, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.736] [info] [gpu] [t23696] [IK] hand IK object #30 at 0xD8B2EF80, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.736] [info] [gpu] [t23696] [IK] hand IK object #31 at 0xD8B3A1B0, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.736] [info] [gpu] [t23696] [IK] hand IK object #32 at 0xD8B40FA0, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.736] [info] [gpu] [t23696] [IK] hand IK object #1 at 0xD8B47A50, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.736] [info] [gpu] [t23696] [IK] hand IK object #2 at 0xD8BF4FB0, ClientData vtable 0x820647C0, flags 0x00000000
+[2026-11-28 23:19:42.736] [info] [gpu] [t23696] [IK] hand IK object #3 at 0xD8BFE530, ClientData vtable 0x820647C0, flags 0x00000000
+[2026-11-28 23:19:42.737] [info] [gpu] [t23696] [IK] hand IK object #4 at 0xD8C9CEE0, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.737] [info] [gpu] [t23696] [IK] hand IK object #5 at 0xD8CA2DB0, ClientData vtable 0x82061FE0, flags 0x00000000
+[2026-11-28 23:19:42.737] [info] [gpu] [t23696] [IK] hand IK object #6 at 0xD8CB8EE0, ClientData vtable 0x82061FE0, flags 0x00000000
+[2026-11-28 23:19:42.737] [info] [gpu] [t23696] [IK] hand IK object #7 at 0xD8CD0690, ClientData vtable 0x82061FE0, flags 0x00000000
+[2026-11-28 23:19:42.737] [info] [gpu] [t23696] [IK] hand IK object #8 at 0xD8CDA070, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:42.737] [info] [gpu] [t23696] [IK] hand IK object #9 at 0xD8D6BCE0, ClientData vtable 0x82064FD0, flags 0x00000000
+[2026-11-28 23:19:43.412] [info] [gpu] [t9388] [VP] PACKETS game L=7750 R=7750 filler L=351 R=351 other=0 timeouts=0 drained L=1 R=1 played L=8100 R=8100 predict_miss=1 cam_in_packet=0 cam_outside=0 pinned_packets=0
+[2026-11-28 23:19:43.412] [info] [gpu] [t9388] [VP] SWAPS n=16200 L=7749 R=7749 no_eye=702 same_eye_twice=0 serial_gaps=0 gpu_lookup_miss=0 last_serial=16202
+[2026-11-28 23:19:43.412] [info] [gpu] [t9388] [VP] PAIRS game_swaps=15498 filler_swaps=702 pairs=7749 frame_start_dt mean=0.00ms max=0.00ms | pins=7750 capped=0 pinned_calls=85115 exempt_wait_calls=268120933 max_calls_in_one_pin=21 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:19:43.412] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:25085 0x820C86CC:15500 0x820ECFFC:18544 0x820ED064:18544 0x821F10B0:3721 0x821F10FC:3721
+[2026-11-28 23:19:43.412] [info] [gpu] [t9388] [VP] REPLAY on=1 same=84270 more_reads=831 unseen=14 sites_max=10 | one_step=1 steps=7750 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:19:43.412] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:15500 0x827F02E8:6 0x827E61C8:3541 0x8235375C:3721 0x823A7E34:2313 0x827DA1A8:4
+[2026-11-28 23:19:43.412] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:15500 0x827F0E04:6 0x827F2120:3541 0x8236C34C:3721 0x823A930C:2313 0x827DDF30:2 0x827DDF38:2
+[2026-11-28 23:19:43.412] [info] [gpu] [t9388] [VP] FREEZE frames=16200 pinned_frames=0 clock_calls=344778948 pinned_calls=0 max_hold=0.0ms frame_end_calls=16200 no_swap_calls=0
+[2026-11-28 23:19:43.412] [info] [gpu] [t9388] [VP] frames=16200 near-viewport applies per frame: 0:16200 1:0 2:0 3:0 4:0 5:0 6:0 7+:0
+[2026-11-28 23:19:43.412] [info] [gpu] [t9388] [VP] frames=16200 camera builds per frame: 0:16200 1:0 2:0 3+:0
+[2026-11-28 23:19:43.422] [info] [gpu] [t32804] [SBS] swaps=16200 L=7749 R=7749 same_eye_twice=0 mono=0 miss=0 old_rule=0 last_serial=16203
+[2026-11-28 23:19:43.422] [info] [gpu] [t32804] [SBS] filler swaps repeated=703
+[2026-11-28 23:19:43.422] [info] [gpu] [t32804] [SBS] HOLD pairs_shown=7749 orphan_left=0 orphan_right=0 forced_right=0
+[2026-11-28 23:19:43.855] [info] [gpu] [t23696] [IK] hand IK object #10 at 0xDAD43170, ClientData vtable 0x82061FE0, flags 0x00000000
+[2026-11-28 23:19:43.879] [info] [gpu] [t9388] [VIEW] a perspective view built: 1280x720 fov 90.00 aspect 1.3333 -> tan_x 1.3333 tan_y 0.7500 (the game's own); +224 1.0000 +228 1.0000 +276 1.0000 +288 1.5000
+[2026-11-28 23:19:43.990] [info] [gpu] [t23696] [XR] pad calls=31800 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:19:44.429] [info] [gpu] [t32804] [XR] frames=7800 not_rendered=0 sample_hits=0 sample_misses=7800 draw_errors=0 wait_ms_mean=4.96
+[2026-11-28 23:19:45.132] [info] [gpu] [t9388] [VP] PACKETS game L=7866 R=7866 filler L=385 R=386 other=0 timeouts=0 drained L=1 R=1 played L=8250 R=8250 predict_miss=2 cam_in_packet=0 cam_outside=0 pinned_packets=0
+[2026-11-28 23:19:45.132] [info] [gpu] [t9388] [VP] SWAPS n=16500 L=7865 R=7864 no_eye=771 same_eye_twice=0 serial_gaps=1 gpu_lookup_miss=0 last_serial=16502
+[2026-11-28 23:19:45.132] [info] [gpu] [t9388] [VP] PAIRS game_swaps=15729 filler_swaps=771 pairs=7864 frame_start_dt mean=0.00ms max=0.00ms | pins=7866 capped=0 pinned_calls=91023 exempt_wait_calls=271653231 max_calls_in_one_pin=51 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:19:45.132] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:27287 0x820C86CC:16196 0x820ECFFC:19933 0x820ED064:19933 0x821F10B0:3837 0x821F10FC:3837
+[2026-11-28 23:19:45.132] [info] [gpu] [t9388] [VP] REPLAY on=1 same=90148 more_reads=861 unseen=14 sites_max=12 | one_step=1 steps=7866 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:19:45.132] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:15732 0x827F02E8:6 0x827E61C8:3889 0x8235375C:3837 0x823A7E34:2313 0x827DA1A8:4 0x823633AC:116 0x824B39C8:580 0x82363D38:580 0x82103618:230
+[2026-11-28 23:19:45.132] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:15732 0x827F0E04:6 0x827F2120:3889 0x8236C34C:3721 0x823A930C:2313 0x827DDF30:2 0x827DDF38:2 0x820C4FF0:1 0x8235CFD8:696 0x824B4218:464 0x824B42F8:116 0x8236C970:115 0x820FA5F8:115 0x820FA8CC:115
+[2026-11-28 23:19:45.140] [info] [gpu] [t9388] [VP] FREEZE frames=16500 pinned_frames=0 clock_calls=349440683 pinned_calls=0 max_hold=9.9ms frame_end_calls=16500 no_swap_calls=0
+[2026-11-28 23:19:45.655] [info] [gpu] [t23696] [XR] pad calls=32400 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:19:46.829] [info] [gpu] [t9388] [VP] PACKETS game L=8016 R=8016 filler L=385 R=386 other=0 timeouts=0 drained L=1 R=1 played L=8400 R=8400 predict_miss=2 cam_in_packet=0 cam_outside=0 pinned_packets=0
+[2026-11-28 23:19:46.829] [info] [gpu] [t9388] [VP] SWAPS n=16800 L=8015 R=8014 no_eye=771 same_eye_twice=0 serial_gaps=1 gpu_lookup_miss=0 last_serial=16802
+[2026-11-28 23:19:46.829] [info] [gpu] [t9388] [VP] PAIRS game_swaps=16029 filler_swaps=771 pairs=8014 frame_start_dt mean=0.00ms max=0.00ms | pins=8016 capped=0 pinned_calls=98637 exempt_wait_calls=276031158 max_calls_in_one_pin=51 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:19:46.829] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:30137 0x820C86CC:17096 0x820ECFFC:21715 0x820ED064:21715 0x821F10B0:3987 0x821F10FC:3987
+[2026-11-28 23:19:46.829] [info] [gpu] [t9388] [VP] REPLAY on=1 same=97708 more_reads=915 unseen=14 sites_max=12 | one_step=1 steps=8016 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:19:46.829] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:16032 0x827F02E8:6 0x827E61C8:4339 0x8235375C:3987 0x823A7E34:2313 0x827DA1A8:4 0x823633AC:266 0x824B39C8:1330 0x82363D38:1330 0x82103618:530
+[2026-11-28 23:19:46.829] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:16032 0x827F0E04:6 0x827F2120:4339 0x8236C34C:3721 0x823A930C:2313 0x827DDF30:2 0x827DDF38:2 0x820C4FF0:1 0x8235CFD8:1596 0x824B4218:1064 0x824B42F8:266 0x8236C970:265 0x820FA5F8:265 0x820FA8CC:265
+[2026-11-28 23:19:46.836] [info] [gpu] [t9388] [VP] FREEZE frames=16800 pinned_frames=0 clock_calls=355769166 pinned_calls=0 max_hold=10.4ms frame_end_calls=16800 no_swap_calls=0
+[2026-11-28 23:19:46.836] [info] [gpu] [t9388] [VP] frames=16800 near-viewport applies per frame: 0:16800 1:0 2:0 3:0 4:0 5:0 6:0 7+:0
+[2026-11-28 23:19:46.836] [info] [gpu] [t9388] [VP] frames=16800 camera builds per frame: 0:16800 1:0 2:0 3+:0
+[2026-11-28 23:19:46.846] [info] [gpu] [t32804] [SBS] swaps=16800 L=8015 R=8015 same_eye_twice=0 mono=0 miss=0 old_rule=0 last_serial=16033
+[2026-11-28 23:19:46.846] [info] [gpu] [t32804] [SBS] filler swaps repeated=771
+[2026-11-28 23:19:46.846] [info] [gpu] [t32804] [SBS] HOLD pairs_shown=8015 orphan_left=0 orphan_right=0 forced_right=0
+[2026-11-28 23:19:47.375] [info] [gpu] [t23696] [XR] pad calls=33000 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:19:47.825] [info] [gpu] [t32804] [XR] frames=8100 not_rendered=0 sample_hits=0 sample_misses=8100 draw_errors=0 wait_ms_mean=4.89
+[2026-11-28 23:19:48.561] [info] [gpu] [t9388] [VP] PACKETS game L=8166 R=8166 filler L=385 R=386 other=0 timeouts=0 drained L=1 R=1 played L=8550 R=8550 predict_miss=2 cam_in_packet=0 cam_outside=0 pinned_packets=0
+[2026-11-28 23:19:48.561] [info] [gpu] [t9388] [VP] SWAPS n=17100 L=8165 R=8164 no_eye=771 same_eye_twice=0 serial_gaps=1 gpu_lookup_miss=0 last_serial=17102
+[2026-11-28 23:19:48.561] [info] [gpu] [t9388] [VP] PAIRS game_swaps=16329 filler_swaps=771 pairs=8164 frame_start_dt mean=0.00ms max=0.00ms | pins=8166 capped=0 pinned_calls=106033 exempt_wait_calls=278943278 max_calls_in_one_pin=51 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:19:48.561] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:32781 0x820C86CC:17996 0x820ECFFC:23491 0x820ED064:23491 0x821F10B0:4137 0x821F10FC:4137
+[2026-11-28 23:19:48.561] [info] [gpu] [t9388] [VP] REPLAY on=1 same=105086 more_reads=933 unseen=14 sites_max=12 | one_step=1 steps=8166 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:19:48.561] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:16332 0x827F02E8:6 0x827E61C8:4789 0x8235375C:4137 0x823A7E34:2313 0x827DA1A8:4 0x823633AC:416 0x824B39C8:2080 0x82363D38:2080 0x82103618:624
+[2026-11-28 23:19:48.561] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:16332 0x827F0E04:6 0x827F2120:4789 0x8236C34C:3721 0x823A930C:2313 0x827DDF30:2 0x827DDF38:2 0x820C4FF0:1 0x8235CFD8:2496 0x824B4218:1664 0x824B42F8:416 0x8236C970:415 0x820FA5F8:312 0x820FA8CC:312
+[2026-11-28 23:19:48.568] [info] [gpu] [t9388] [VP] FREEZE frames=17100 pinned_frames=0 clock_calls=362408408 pinned_calls=0 max_hold=6.7ms frame_end_calls=17100 no_swap_calls=0
+[2026-11-28 23:19:49.130] [info] [gpu] [t23696] [XR] pad calls=33600 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:19:50.397] [info] [gpu] [t9388] [VP] PACKETS game L=8316 R=8316 filler L=385 R=386 other=0 timeouts=0 drained L=1 R=1 played L=8700 R=8700 predict_miss=2 cam_in_packet=0 cam_outside=0 pinned_packets=0
+[2026-11-28 23:19:50.397] [info] [gpu] [t9388] [VP] SWAPS n=17400 L=8315 R=8314 no_eye=771 same_eye_twice=0 serial_gaps=1 gpu_lookup_miss=0 last_serial=17402
+[2026-11-28 23:19:50.397] [info] [gpu] [t9388] [VP] PAIRS game_swaps=16629 filler_swaps=771 pairs=8314 frame_start_dt mean=0.00ms max=0.00ms | pins=8316 capped=0 pinned_calls=113353 exempt_wait_calls=281961093 max_calls_in_one_pin=51 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:19:50.397] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:35331 0x820C86CC:18896 0x820ECFFC:25276 0x820ED064:25276 0x821F10B0:4287 0x821F10FC:4287
+[2026-11-28 23:19:50.397] [info] [gpu] [t9388] [VP] REPLAY on=1 same=112394 more_reads=945 unseen=14 sites_max=12 | one_step=1 steps=8316 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:19:50.397] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:16632 0x827F02E8:6 0x827E61C8:5239 0x8235375C:4287 0x823A7E34:2313 0x827DA1A8:4 0x823633AC:566 0x824B39C8:2830 0x82363D38:2830 0x82103618:624
+[2026-11-28 23:19:50.397] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:16632 0x827F0E04:6 0x827F2120:5239 0x8236C34C:3721 0x823A930C:2313 0x827DDF30:2 0x827DDF38:2 0x820C4FF0:1 0x8235CFD8:3396 0x824B4218:2264 0x824B42F8:566 0x8236C970:565 0x820FA5F8:312 0x820FA8CC:312
+[2026-11-28 23:19:50.403] [info] [gpu] [t9388] [VP] FREEZE frames=17400 pinned_frames=0 clock_calls=369267421 pinned_calls=0 max_hold=7.7ms frame_end_calls=17400 no_swap_calls=0
+[2026-11-28 23:19:50.403] [info] [gpu] [t9388] [VP] frames=17400 near-viewport applies per frame: 0:17400 1:0 2:0 3:0 4:0 5:0 6:0 7+:0
+[2026-11-28 23:19:50.403] [info] [gpu] [t9388] [VP] frames=17400 camera builds per frame: 0:17400 1:0 2:0 3+:0
+[2026-11-28 23:19:50.415] [info] [gpu] [t32804] [SBS] swaps=17400 L=8315 R=8315 same_eye_twice=0 mono=0 miss=0 old_rule=0 last_serial=16633
+[2026-11-28 23:19:50.415] [info] [gpu] [t32804] [SBS] filler swaps repeated=771
+[2026-11-28 23:19:50.415] [info] [gpu] [t32804] [SBS] HOLD pairs_shown=8315 orphan_left=0 orphan_right=0 forced_right=0
+[2026-11-28 23:19:51.013] [info] [gpu] [t23696] [XR] pad calls=34200 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:19:51.532] [info] [gpu] [t32804] [XR] frames=8400 not_rendered=0 sample_hits=0 sample_misses=8400 draw_errors=0 wait_ms_mean=4.72
+[2026-11-28 23:19:52.369] [info] [gpu] [t9388] [VP] PACKETS game L=8466 R=8466 filler L=385 R=386 other=0 timeouts=0 drained L=1 R=1 played L=8850 R=8850 predict_miss=2 cam_in_packet=0 cam_outside=0 pinned_packets=0
+[2026-11-28 23:19:52.369] [info] [gpu] [t9388] [VP] SWAPS n=17700 L=8465 R=8464 no_eye=771 same_eye_twice=0 serial_gaps=1 gpu_lookup_miss=0 last_serial=17702
+[2026-11-28 23:19:52.369] [info] [gpu] [t9388] [VP] PAIRS game_swaps=16929 filler_swaps=771 pairs=8464 frame_start_dt mean=0.00ms max=0.00ms | pins=8466 capped=0 pinned_calls=120631 exempt_wait_calls=285289119 max_calls_in_one_pin=51 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:19:52.369] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:37881 0x820C86CC:19796 0x820ECFFC:27040 0x820ED064:27040 0x821F10B0:4437 0x821F10FC:4437
+[2026-11-28 23:19:52.369] [info] [gpu] [t9388] [VP] REPLAY on=1 same=119672 more_reads=945 unseen=14 sites_max=12 | one_step=1 steps=8466 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:19:52.369] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:16932 0x827F02E8:6 0x827E61C8:5689 0x8235375C:4437 0x823A7E34:2313 0x827DA1A8:4 0x823633AC:716 0x824B39C8:3580 0x82363D38:3580 0x82103618:624
+[2026-11-28 23:19:52.369] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:16932 0x827F0E04:6 0x827F2120:5689 0x8236C34C:3721 0x823A930C:2313 0x827DDF30:2 0x827DDF38:2 0x820C4FF0:1 0x8235CFD8:4296 0x824B4218:2864 0x824B42F8:716 0x8236C970:715 0x820FA5F8:312 0x820FA8CC:312
+[2026-11-28 23:19:52.376] [info] [gpu] [t9388] [VP] FREEZE frames=17700 pinned_frames=0 clock_calls=376846185 pinned_calls=0 max_hold=7.1ms frame_end_calls=17700 no_swap_calls=0
+[2026-11-28 23:19:52.983] [info] [gpu] [t23696] [XR] pad calls=34800 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:19:54.130] [info] [gpu] [t9388] [VP] PACKETS game L=8616 R=8616 filler L=385 R=386 other=0 timeouts=0 drained L=1 R=1 played L=9000 R=9000 predict_miss=2 cam_in_packet=0 cam_outside=0 pinned_packets=0
+[2026-11-28 23:19:54.130] [info] [gpu] [t9388] [VP] SWAPS n=18000 L=8615 R=8614 no_eye=771 same_eye_twice=0 serial_gaps=1 gpu_lookup_miss=0 last_serial=18002
+[2026-11-28 23:19:54.130] [info] [gpu] [t9388] [VP] PAIRS game_swaps=17229 filler_swaps=771 pairs=8614 frame_start_dt mean=0.00ms max=0.00ms | pins=8616 capped=0 pinned_calls=127951 exempt_wait_calls=289401040 max_calls_in_one_pin=51 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:19:54.130] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:40431 0x820C86CC:20696 0x820ECFFC:28825 0x820ED064:28825 0x821F10B0:4587 0x821F10FC:4587
+[2026-11-28 23:19:54.130] [info] [gpu] [t9388] [VP] REPLAY on=1 same=126938 more_reads=999 unseen=14 sites_max=12 | one_step=1 steps=8616 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:19:54.130] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:17232 0x827F02E8:6 0x827E61C8:6139 0x8235375C:4587 0x823A7E34:2313 0x827DA1A8:4 0x823633AC:866 0x824B39C8:4330 0x82363D38:4330 0x82103618:624
+[2026-11-28 23:19:54.130] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:17232 0x827F0E04:6 0x827F2120:6139 0x8236C34C:3721 0x823A930C:2313 0x827DDF30:2 0x827DDF38:2 0x820C4FF0:1 0x8235CFD8:5196 0x824B4218:3464 0x824B42F8:866 0x8236C970:865 0x820FA5F8:312 0x820FA8CC:312
+[2026-11-28 23:19:54.139] [info] [gpu] [t9388] [VP] FREEZE frames=18000 pinned_frames=0 clock_calls=383606223 pinned_calls=0 max_hold=10.2ms frame_end_calls=18000 no_swap_calls=0
+[2026-11-28 23:19:54.139] [info] [gpu] [t9388] [VP] frames=18000 near-viewport applies per frame: 0:18000 1:0 2:0 3:0 4:0 5:0 6:0 7+:0
+[2026-11-28 23:19:54.139] [info] [gpu] [t9388] [VP] frames=18000 camera builds per frame: 0:18000 1:0 2:0 3+:0
+[2026-11-28 23:19:54.142] [info] [gpu] [t32804] [SBS] swaps=18000 L=8615 R=8615 same_eye_twice=0 mono=0 miss=0 old_rule=0 last_serial=17233
+[2026-11-28 23:19:54.142] [info] [gpu] [t32804] [SBS] filler swaps repeated=771
+[2026-11-28 23:19:54.142] [info] [gpu] [t32804] [SBS] HOLD pairs_shown=8615 orphan_left=0 orphan_right=0 forced_right=0
+[2026-11-28 23:19:54.655] [info] [gpu] [t23696] [XR] pad calls=35400 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:19:55.094] [info] [gpu] [t32804] [XR] frames=8700 not_rendered=0 sample_hits=0 sample_misses=8700 draw_errors=0 wait_ms_mean=4.65
+[2026-11-28 23:19:55.797] [info] [gpu] [t9388] [VP] PACKETS game L=8766 R=8766 filler L=385 R=386 other=0 timeouts=0 drained L=1 R=1 played L=9150 R=9150 predict_miss=2 cam_in_packet=0 cam_outside=0 pinned_packets=0
+[2026-11-28 23:19:55.797] [info] [gpu] [t9388] [VP] SWAPS n=18300 L=8765 R=8764 no_eye=771 same_eye_twice=0 serial_gaps=1 gpu_lookup_miss=0 last_serial=18302
+[2026-11-28 23:19:55.797] [info] [gpu] [t9388] [VP] PAIRS game_swaps=17529 filler_swaps=771 pairs=8764 frame_start_dt mean=0.00ms max=0.00ms | pins=8766 capped=0 pinned_calls=135295 exempt_wait_calls=294572094 max_calls_in_one_pin=51 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:19:55.797] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:42981 0x820C86CC:21596 0x820ECFFC:30622 0x820ED064:30622 0x821F10B0:4737 0x821F10FC:4737
+[2026-11-28 23:19:55.797] [info] [gpu] [t9388] [VP] REPLAY on=1 same=134228 more_reads=1053 unseen=14 sites_max=12 | one_step=1 steps=8766 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:19:55.797] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:17532 0x827F02E8:6 0x827E61C8:6589 0x8235375C:4737 0x823A7E34:2313 0x827DA1A8:4 0x823633AC:1016 0x824B39C8:5080 0x82363D38:5080 0x82103618:624
+[2026-11-28 23:19:55.797] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:17532 0x827F0E04:6 0x827F2120:6589 0x8236C34C:3721 0x823A930C:2313 0x827DDF30:2 0x827DDF38:2 0x820C4FF0:1 0x8235CFD8:6096 0x824B4218:4064 0x824B42F8:1016 0x8236C970:1015 0x820FA5F8:312 0x820FA8CC:312
+[2026-11-28 23:19:55.805] [info] [gpu] [t9388] [VP] FREEZE frames=18300 pinned_frames=0 clock_calls=389932915 pinned_calls=0 max_hold=10.3ms frame_end_calls=18300 no_swap_calls=0
+[2026-11-28 23:19:56.322] [info] [gpu] [t23696] [XR] pad calls=36000 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:19:57.464] [info] [gpu] [t9388] [VP] PACKETS game L=8916 R=8916 filler L=385 R=386 other=0 timeouts=0 drained L=1 R=1 played L=9300 R=9300 predict_miss=2 cam_in_packet=0 cam_outside=0 pinned_packets=0
+[2026-11-28 23:19:57.464] [info] [gpu] [t9388] [VP] SWAPS n=18600 L=8915 R=8914 no_eye=771 same_eye_twice=0 serial_gaps=1 gpu_lookup_miss=0 last_serial=18602
+[2026-11-28 23:19:57.464] [info] [gpu] [t9388] [VP] PAIRS game_swaps=17829 filler_swaps=771 pairs=8914 frame_start_dt mean=0.00ms max=0.00ms | pins=8916 capped=0 pinned_calls=142639 exempt_wait_calls=299613947 max_calls_in_one_pin=51 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:19:57.464] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:45531 0x820C86CC:22496 0x820ECFFC:32419 0x820ED064:32419 0x821F10B0:4887 0x821F10FC:4887
+[2026-11-28 23:19:57.464] [info] [gpu] [t9388] [VP] REPLAY on=1 same=141512 more_reads=1113 unseen=14 sites_max=12 | one_step=1 steps=8916 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:19:57.464] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:17832 0x827F02E8:6 0x827E61C8:7039 0x8235375C:4887 0x823A7E34:2313 0x827DA1A8:4 0x823633AC:1166 0x824B39C8:5830 0x82363D38:5830 0x82103618:624
+[2026-11-28 23:19:57.464] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:17832 0x827F0E04:6 0x827F2120:7039 0x8236C34C:3721 0x823A930C:2313 0x827DDF30:2 0x827DDF38:2 0x820C4FF0:1 0x8235CFD8:6996 0x824B4218:4664 0x824B42F8:1166 0x8236C970:1165 0x820FA5F8:312 0x820FA8CC:312
+[2026-11-28 23:19:57.472] [info] [gpu] [t9388] [VP] FREEZE frames=18600 pinned_frames=0 clock_calls=396112309 pinned_calls=0 max_hold=10.9ms frame_end_calls=18600 no_swap_calls=0
+[2026-11-28 23:19:57.472] [info] [gpu] [t9388] [VP] frames=18600 near-viewport applies per frame: 0:18600 1:0 2:0 3:0 4:0 5:0 6:0 7+:0
+[2026-11-28 23:19:57.472] [info] [gpu] [t9388] [VP] frames=18600 camera builds per frame: 0:18600 1:0 2:0 3+:0
+[2026-11-28 23:19:57.476] [info] [gpu] [t32804] [SBS] swaps=18600 L=8915 R=8915 same_eye_twice=0 mono=0 miss=0 old_rule=0 last_serial=17833
+[2026-11-28 23:19:57.476] [info] [gpu] [t32804] [SBS] filler swaps repeated=771
+[2026-11-28 23:19:57.476] [info] [gpu] [t32804] [SBS] HOLD pairs_shown=8915 orphan_left=0 orphan_right=0 forced_right=0
+[2026-11-28 23:19:57.986] [info] [gpu] [t23696] [XR] pad calls=36600 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:19:58.428] [info] [gpu] [t32804] [XR] frames=9000 not_rendered=0 sample_hits=0 sample_misses=9000 draw_errors=0 wait_ms_mean=4.66
+[2026-11-28 23:19:59.131] [info] [gpu] [t9388] [VP] PACKETS game L=9066 R=9066 filler L=385 R=386 other=0 timeouts=0 drained L=1 R=1 played L=9450 R=9450 predict_miss=2 cam_in_packet=0 cam_outside=0 pinned_packets=0
+[2026-11-28 23:19:59.131] [info] [gpu] [t9388] [VP] SWAPS n=18900 L=9065 R=9064 no_eye=771 same_eye_twice=0 serial_gaps=1 gpu_lookup_miss=0 last_serial=18902
+[2026-11-28 23:19:59.131] [info] [gpu] [t9388] [VP] PAIRS game_swaps=18129 filler_swaps=771 pairs=9064 frame_start_dt mean=0.00ms max=0.00ms | pins=9066 capped=0 pinned_calls=149977 exempt_wait_calls=304758982 max_calls_in_one_pin=51 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:19:59.131] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:48081 0x820C86CC:23396 0x820ECFFC:34213 0x820ED064:34213 0x821F10B0:5037 0x821F10FC:5037
+[2026-11-28 23:19:59.131] [info] [gpu] [t9388] [VP] REPLAY on=1 same=148748 more_reads=1215 unseen=14 sites_max=12 | one_step=1 steps=9066 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:19:59.131] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:18132 0x827F02E8:6 0x827E61C8:7489 0x8235375C:5037 0x823A7E34:2313 0x827DA1A8:4 0x823633AC:1316 0x824B39C8:6580 0x82363D38:6580 0x82103618:624
+[2026-11-28 23:19:59.131] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:18132 0x827F0E04:6 0x827F2120:7489 0x8236C34C:3721 0x823A930C:2313 0x827DDF30:2 0x827DDF38:2 0x820C4FF0:1 0x8235CFD8:7896 0x824B4218:5264 0x824B42F8:1316 0x8236C970:1315 0x820FA5F8:312 0x820FA8CC:312
+[2026-11-28 23:19:59.139] [info] [gpu] [t9388] [VP] FREEZE frames=18900 pinned_frames=0 clock_calls=402281220 pinned_calls=0 max_hold=10.9ms frame_end_calls=18900 no_swap_calls=0
+[2026-11-28 23:19:59.654] [info] [gpu] [t23696] [XR] pad calls=37200 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:20:00.798] [info] [gpu] [t9388] [VP] PACKETS game L=9216 R=9216 filler L=385 R=386 other=0 timeouts=0 drained L=1 R=1 played L=9600 R=9600 predict_miss=2 cam_in_packet=0 cam_outside=0 pinned_packets=0
+[2026-11-28 23:20:00.798] [info] [gpu] [t9388] [VP] SWAPS n=19200 L=9215 R=9214 no_eye=771 same_eye_twice=0 serial_gaps=1 gpu_lookup_miss=0 last_serial=19202
+[2026-11-28 23:20:00.798] [info] [gpu] [t9388] [VP] PAIRS game_swaps=18429 filler_swaps=771 pairs=9214 frame_start_dt mean=0.00ms max=0.00ms | pins=9216 capped=0 pinned_calls=157297 exempt_wait_calls=309442565 max_calls_in_one_pin=51 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:20:00.798] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:50631 0x820C86CC:24296 0x820ECFFC:35998 0x820ED064:35998 0x821F10B0:5187 0x821F10FC:5187
+[2026-11-28 23:20:00.798] [info] [gpu] [t9388] [VP] REPLAY on=1 same=156014 more_reads=1269 unseen=14 sites_max=12 | one_step=1 steps=9216 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:20:00.798] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:18432 0x827F02E8:6 0x827E61C8:7939 0x8235375C:5187 0x823A7E34:2313 0x827DA1A8:4 0x823633AC:1466 0x824B39C8:7330 0x82363D38:7330 0x82103618:624
+[2026-11-28 23:20:00.798] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:18432 0x827F0E04:6 0x827F2120:7939 0x8236C34C:3721 0x823A930C:2313 0x827DDF30:2 0x827DDF38:2 0x820C4FF0:1 0x8235CFD8:8796 0x824B4218:5864 0x824B42F8:1466 0x8236C970:1465 0x820FA5F8:312 0x820FA8CC:312
+[2026-11-28 23:20:00.805] [info] [gpu] [t9388] [VP] FREEZE frames=19200 pinned_frames=0 clock_calls=408170742 pinned_calls=0 max_hold=19.8ms frame_end_calls=19200 no_swap_calls=0
+[2026-11-28 23:20:00.805] [info] [gpu] [t9388] [VP] frames=19200 near-viewport applies per frame: 0:19200 1:0 2:0 3:0 4:0 5:0 6:0 7+:0
+[2026-11-28 23:20:00.805] [info] [gpu] [t9388] [VP] frames=19200 camera builds per frame: 0:19200 1:0 2:0 3+:0
+[2026-11-28 23:20:00.811] [info] [gpu] [t32804] [SBS] swaps=19200 L=9215 R=9215 same_eye_twice=0 mono=0 miss=0 old_rule=0 last_serial=18433
+[2026-11-28 23:20:00.811] [info] [gpu] [t32804] [SBS] filler swaps repeated=771
+[2026-11-28 23:20:00.811] [info] [gpu] [t32804] [SBS] HOLD pairs_shown=9215 orphan_left=0 orphan_right=0 forced_right=0
+[2026-11-28 23:20:01.320] [info] [gpu] [t23696] [XR] pad calls=37800 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:20:01.761] [info] [gpu] [t32804] [XR] frames=9300 not_rendered=0 sample_hits=0 sample_misses=9300 draw_errors=0 wait_ms_mean=4.66
+[2026-11-28 23:20:02.463] [info] [gpu] [t9388] [VP] PACKETS game L=9366 R=9366 filler L=385 R=386 other=0 timeouts=0 drained L=1 R=1 played L=9750 R=9750 predict_miss=2 cam_in_packet=0 cam_outside=0 pinned_packets=0
+[2026-11-28 23:20:02.463] [info] [gpu] [t9388] [VP] SWAPS n=19500 L=9365 R=9364 no_eye=771 same_eye_twice=0 serial_gaps=1 gpu_lookup_miss=0 last_serial=19502
+[2026-11-28 23:20:02.463] [info] [gpu] [t9388] [VP] PAIRS game_swaps=18729 filler_swaps=771 pairs=9364 frame_start_dt mean=0.00ms max=0.00ms | pins=9366 capped=0 pinned_calls=164653 exempt_wait_calls=314520723 max_calls_in_one_pin=51 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:20:02.463] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:53193 0x820C86CC:25196 0x820ECFFC:37795 0x820ED064:37795 0x821F10B0:5337 0x821F10FC:5337
+[2026-11-28 23:20:02.463] [info] [gpu] [t9388] [VP] REPLAY on=1 same=163274 more_reads=1365 unseen=14 sites_max=12 | one_step=1 steps=9366 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:20:02.463] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:18732 0x827F02E8:6 0x827E61C8:8389 0x8235375C:5337 0x823A7E34:2313 0x827DA1A8:4 0x823633AC:1616 0x824B39C8:8092 0x82363D38:8080 0x82103618:624
+[2026-11-28 23:20:02.463] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:18732 0x827F0E04:6 0x827F2120:8389 0x8236C34C:3721 0x823A930C:2313 0x827DDF30:2 0x827DDF38:2 0x820C4FF0:1 0x8235CFD8:9696 0x824B4218:6470 0x824B42F8:1622 0x8236C970:1615 0x820FA5F8:312 0x820FA8CC:312
+[2026-11-28 23:20:02.472] [info] [gpu] [t9388] [VP] FREEZE frames=19500 pinned_frames=0 clock_calls=414414343 pinned_calls=0 max_hold=10.8ms frame_end_calls=19500 no_swap_calls=0
+[2026-11-28 23:20:02.986] [info] [gpu] [t23696] [XR] pad calls=38400 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:20:03.523] [info] [gpu] [t23696] [VP] camera build thread=10892772848160983793 caller=0x8249B588 in_packet=1
+[2026-11-28 23:20:03.523] [info] [gpu] [t23696] [VP] camera view rows: +0 right=(-0.0000 -1.0000 0.0000) +16 up=(0.0000 -0.0000 -1.0000) +32 fwd=(1.0000 -0.0000 0.0000) +48 pos=(-3456.12 -315.87 -930.15)
+[2026-11-28 23:20:03.523] [info] [gpu] [t23696] [XR] headset view (both eyes): tangents left 1.3764 right 1.3764 up 0.9650 down 1.3901, eyes 0.0640 m apart
+[2026-11-28 23:20:03.524] [info] [gpu] [t23696] [DKXR] controller sampling found (rex_xr_sample_hands)
+[2026-11-28 23:20:03.524] [info] [gpu] [t23696] [XR] hands calls=1 unsynced=0 left_ok=1 right_ok=1 flags=0x80000377
+[2026-11-28 23:20:03.524] [info] [gpu] [t23696] [DKXR] head samples=1 none=0 q=(0.000 0.000 0.000 1.000)
+[2026-11-28 23:20:03.524] [info] [gpu] [t23696] [VIEW] fitted to the headset: tangents 1.3764 x 1.3901 -> fov 123.30, zoom x 1.7955
+[2026-11-28 23:20:03.524] [info] [gpu] [t33676] [IK] hand IK object #11 at 0xDB1C9780, ClientData vtable 0x82061FE0, flags 0x00020000
+[2026-11-28 23:20:03.525] [info] [gpu] [t33676] [IK] the player's hands: IK object 0xDB1C9780, kind 0x82061FE0 (shoulders 42.5 units from the camera)
+[2026-11-28 23:20:03.525] [info] [gpu] [t33676] [POSE] 4 hand pose(s) loaded from dk_hand_pose.txt; slot 0 in use
+[2026-11-28 23:20:03.525] [info] [gpu] [t33676] [POSER] live skeleton read: 293 bones, hand parents match the table
+[2026-11-28 23:20:03.526] [info] [gpu] [t32804] [XR] the flat picture ended: back on the head
+[2026-11-28 23:20:03.528] [info] [gpu] [t9388] [VIEW] a perspective view built: 1280x720 fov 123.30 aspect 1.3333 -> tan_x 1.3764 tan_y 1.3901 (widened); +224 1.7955 +228 1.0000 +276 1.0000 +288 1.4531
+[2026-11-28 23:20:03.528] [info] [gpu] [t9388] [VIEW] a perspective view built: 1280x720 fov 123.30 aspect 1.3333 -> tan_x 1.3764 tan_y 1.3901 (widened); +224 1.7955 +228 1.0000 +276 1.0000 +288 1.4531
+[2026-11-28 23:20:03.529] [info] [gpu] [t23696] [VIEW] a perspective view built: 1280x720 fov 123.30 aspect 1.3333 -> tan_x 1.3764 tan_y 1.3901 (widened); +224 1.7955 +228 1.0000 +276 1.0000 +288 1.4531
+[2026-11-28 23:20:03.529] [info] [gpu] [t23696] [VIEW] a perspective view built: 1280x720 fov 123.30 aspect 1.3333 -> tan_x 1.3764 tan_y 1.3901 (widened); +224 1.7955 +228 1.0000 +276 1.0000 +288 1.4531
+[2026-11-28 23:20:03.741] [info] [gpu] [t35648] [IK] hand IK object #12 at 0xDA2932F0, ClientData vtable 0x82064FD0, flags 0x00020000
+[2026-11-28 23:20:03.741] [info] [gpu] [t9652] [IK] hand IK object #13 at 0xDA2970E0, ClientData vtable 0x82061FE0, flags 0x00020000
+[2026-11-28 23:20:03.978] [info] [gpu] [t35648] [IK] the player's hands: IK object 0xD8CA2DB0, kind 0x82061FE0 (shoulders 52.3 units from the camera)
+[2026-11-28 23:20:04.904] [info] [gpu] [t9388] [VP] PACKETS game L=9516 R=9516 filler L=385 R=386 other=0 timeouts=0 drained L=1 R=1 played L=9900 R=9900 predict_miss=2 cam_in_packet=110 cam_outside=0 pinned_packets=0
+[2026-11-28 23:20:04.904] [info] [gpu] [t9388] [VP] SWAPS n=19800 L=9515 R=9514 no_eye=771 same_eye_twice=0 serial_gaps=1 gpu_lookup_miss=0 last_serial=19802
+[2026-11-28 23:20:04.904] [info] [gpu] [t9388] [VP] PAIRS game_swaps=19029 filler_swaps=771 pairs=9514 frame_start_dt mean=0.00ms max=0.00ms | pins=9516 capped=0 pinned_calls=220815 exempt_wait_calls=319888939 max_calls_in_one_pin=1129 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:20:04.904] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:54759 0x820C86CC:26218 0x820ECFFC:64118 0x820ED064:64118 0x821F10B0:5751 0x821F10FC:5751 0x821D29F8:50 0x821D2A20:50
+[2026-11-28 23:20:04.904] [info] [gpu] [t9388] [VP] REPLAY on=1 same=172257 more_reads=48484 unseen=74 sites_max=12 | one_step=1 steps=9516 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:20:04.904] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:19032 0x827F02E8:6 0x827E61C8:8566 0x8235375C:5487 0x823A7E34:2313 0x827DA1A8:4 0x823633AC:1709 0x824B39C8:8518 0x82363D38:8500 0x82103618:624
+[2026-11-28 23:20:04.904] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:19032 0x827F0E04:6 0x827F2120:8566 0x8236C34C:3721 0x823A930C:2313 0x827DDF30:2 0x827DDF38:2 0x820C4FF0:1 0x8235CFD8:10209 0x824B4218:6809 0x824B42F8:1709 0x8236C970:1765 0x820FA5F8:312 0x820FA8CC:312
+[2026-11-28 23:20:04.912] [info] [gpu] [t9388] [VP] FREEZE frames=19800 pinned_frames=0 clock_calls=422209100 pinned_calls=0 max_hold=154.9ms frame_end_calls=19800 no_swap_calls=0
+[2026-11-28 23:20:04.912] [info] [gpu] [t9388] [VP] frames=19800 near-viewport applies per frame: 0:19800 1:0 2:0 3:0 4:0 5:0 6:0 7+:0
+[2026-11-28 23:20:04.912] [info] [gpu] [t9388] [VP] frames=19800 camera builds per frame: 0:19713 1:64 2:22 3+:1
+[2026-11-28 23:20:04.932] [info] [gpu] [t32804] [SBS] swaps=19800 L=9515 R=9515 same_eye_twice=0 mono=0 miss=0 old_rule=0 last_serial=19033
+[2026-11-28 23:20:04.932] [info] [gpu] [t32804] [SBS] filler swaps repeated=771
+[2026-11-28 23:20:04.932] [info] [gpu] [t32804] [SBS] HOLD pairs_shown=9515 orphan_left=0 orphan_right=0 forced_right=0
+[2026-11-28 23:20:06.008] [info] [gpu] [t23696] [XR] pad calls=39000 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:20:06.833] [info] [gpu] [t32804] [XR] frames=9600 not_rendered=0 sample_hits=140 sample_misses=9460 draw_errors=0 wait_ms_mean=4.60
+[2026-11-28 23:20:08.482] [info] [gpu] [t9388] [VP] PACKETS game L=9666 R=9666 filler L=385 R=386 other=0 timeouts=0 drained L=1 R=1 played L=10050 R=10050 predict_miss=2 cam_in_packet=410 cam_outside=0 pinned_packets=0
+[2026-11-28 23:20:08.482] [info] [gpu] [t9388] [VP] SWAPS n=20100 L=9665 R=9664 no_eye=771 same_eye_twice=0 serial_gaps=1 gpu_lookup_miss=0 last_serial=20102
+[2026-11-28 23:20:08.482] [info] [gpu] [t9388] [VP] PAIRS game_swaps=19329 filler_swaps=771 pairs=9664 frame_start_dt mean=0.00ms max=0.00ms | pins=9666 capped=0 pinned_calls=379894 exempt_wait_calls=323598590 max_calls_in_one_pin=1607 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:20:08.482] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:55244 0x820C86CC:27446 0x820ECFFC:141801 0x820ED064:141801 0x821F10B0:6651 0x821F10FC:6651 0x821D29F8:150 0x821D2A20:150
+[2026-11-28 23:20:08.482] [info] [gpu] [t9388] [VP] REPLAY on=1 same=185379 more_reads=194250 unseen=265 sites_max=12 | one_step=1 steps=9666 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:20:08.482] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:19332 0x827F02E8:6 0x827E61C8:8601 0x8235375C:5637 0x823A7E34:2313 0x827DA1A8:4 0x823633AC:1709 0x824B39C8:8518 0x82363D38:8500 0x82103618:624
+[2026-11-28 23:20:08.482] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:19332 0x827F0E04:6 0x827F2120:8601 0x8236C34C:3721 0x823A930C:2313 0x827DDF30:2 0x827DDF38:2 0x820C4FF0:1 0x8235CFD8:10209 0x824B4218:6809 0x824B42F8:1709 0x8236C970:1915 0x820FA5F8:312 0x820FA8CC:312
+[2026-11-28 23:20:08.492] [info] [gpu] [t9388] [VP] FREEZE frames=20100 pinned_frames=0 clock_calls=431204751 pinned_calls=0 max_hold=23.0ms frame_end_calls=20100 no_swap_calls=0
+[2026-11-28 23:20:09.805] [info] [gpu] [t23696] [XR] pad calls=39600 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:20:10.962] [info] [gpu] [t23696] [XR] hands calls=300 unsynced=0 left_ok=300 right_ok=300 flags=0x80000377
+[2026-11-28 23:20:12.318] [info] [gpu] [t9388] [VP] PACKETS game L=9816 R=9816 filler L=385 R=386 other=0 timeouts=0 drained L=1 R=1 played L=10200 R=10200 predict_miss=2 cam_in_packet=710 cam_outside=0 pinned_packets=0
+[2026-11-28 23:20:12.318] [info] [gpu] [t9388] [VP] SWAPS n=20400 L=9815 R=9814 no_eye=771 same_eye_twice=0 serial_gaps=1 gpu_lookup_miss=0 last_serial=20402
+[2026-11-28 23:20:12.318] [info] [gpu] [t9388] [VP] PAIRS game_swaps=19629 filler_swaps=771 pairs=9814 frame_start_dt mean=0.00ms max=0.00ms | pins=9816 capped=0 pinned_calls=546421 exempt_wait_calls=327535826 max_calls_in_one_pin=1607 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:20:12.318] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:55722 0x820C86CC:28653 0x820ECFFC:223202 0x820ED064:223202 0x821F10B0:7551 0x821F10FC:7551 0x821D29F8:270 0x821D2A20:270
+[2026-11-28 23:20:12.318] [info] [gpu] [t9388] [VP] REPLAY on=1 same=198462 more_reads=347452 unseen=507 sites_max=12 | one_step=1 steps=9816 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:20:12.318] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:19632 0x827F02E8:6 0x827E61C8:8629 0x8235375C:5787 0x823A7E34:2313 0x827DA1A8:4 0x823633AC:1709 0x824B39C8:8518 0x82363D38:8500 0x82103618:624
+[2026-11-28 23:20:12.318] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:19632 0x827F0E04:6 0x827F2120:8629 0x8236C34C:3721 0x823A930C:2313 0x827DDF30:2 0x827DDF38:2 0x820C4FF0:1 0x8235CFD8:10209 0x824B4218:6809 0x824B42F8:1709 0x8236C970:2065 0x820FA5F8:312 0x820FA8CC:312
+[2026-11-28 23:20:12.326] [info] [gpu] [t9388] [VP] FREEZE frames=20400 pinned_frames=0 clock_calls=440773165 pinned_calls=0 max_hold=25.1ms frame_end_calls=20400 no_swap_calls=0
+[2026-11-28 23:20:12.326] [info] [gpu] [t9388] [VP] frames=20400 near-viewport applies per frame: 0:20400 1:0 2:0 3:0 4:0 5:0 6:0 7+:0
+[2026-11-28 23:20:12.326] [info] [gpu] [t9388] [VP] frames=20400 camera builds per frame: 0:19801 1:488 2:110 3+:1
+[2026-11-28 23:20:12.348] [info] [gpu] [t32804] [SBS] swaps=20400 L=9815 R=9815 same_eye_twice=0 mono=0 miss=0 old_rule=0 last_serial=19633
+[2026-11-28 23:20:12.348] [info] [gpu] [t32804] [SBS] filler swaps repeated=771
+[2026-11-28 23:20:12.348] [info] [gpu] [t32804] [SBS] HOLD pairs_shown=9815 orphan_left=0 orphan_right=0 forced_right=0
+[2026-11-28 23:20:13.488] [info] [gpu] [t23696] [XR] pad calls=40200 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:20:14.476] [info] [gpu] [t32804] [XR] frames=9900 not_rendered=0 sample_hits=440 sample_misses=9460 draw_errors=0 wait_ms_mean=4.46
+[2026-11-28 23:20:15.978] [info] [gpu] [t9388] [VP] PACKETS game L=9966 R=9966 filler L=385 R=386 other=0 timeouts=0 drained L=1 R=1 played L=10350 R=10350 predict_miss=2 cam_in_packet=1010 cam_outside=0 pinned_packets=0
+[2026-11-28 23:20:15.978] [info] [gpu] [t9388] [VP] SWAPS n=20700 L=9965 R=9964 no_eye=771 same_eye_twice=0 serial_gaps=1 gpu_lookup_miss=0 last_serial=20702
+[2026-11-28 23:20:15.978] [info] [gpu] [t9388] [VP] PAIRS game_swaps=19929 filler_swaps=771 pairs=9964 frame_start_dt mean=0.00ms max=0.00ms | pins=9966 capped=0 pinned_calls=692744 exempt_wait_calls=331038486 max_calls_in_one_pin=1607 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:20:15.978] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:56195 0x820C86CC:29853 0x820ECFFC:294532 0x820ED064:294532 0x821F10B0:8451 0x821F10FC:8451 0x821D29F8:365 0x821D2A20:365
+[2026-11-28 23:20:15.978] [info] [gpu] [t9388] [VP] REPLAY on=1 same=211524 more_reads=480512 unseen=708 sites_max=12 | one_step=1 steps=9966 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:20:15.978] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:19932 0x827F02E8:6 0x827E61C8:8652 0x8235375C:5937 0x823A7E34:2313 0x827DA1A8:4 0x823633AC:1709 0x824B39C8:8518 0x82363D38:8500 0x82103618:624
+[2026-11-28 23:20:15.978] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:19932 0x827F0E04:6 0x827F2120:8652 0x8236C34C:3721 0x823A930C:2313 0x827DDF30:2 0x827DDF38:2 0x820C4FF0:1 0x8235CFD8:10209 0x824B4218:6809 0x824B42F8:1709 0x8236C970:2215 0x820FA5F8:312 0x820FA8CC:312
+[2026-11-28 23:20:15.988] [info] [gpu] [t9388] [VP] FREEZE frames=20700 pinned_frames=0 clock_calls=449234488 pinned_calls=0 max_hold=16.0ms frame_end_calls=20700 no_swap_calls=0
+[2026-11-28 23:20:16.279] [info] [gpu] [t35648] [IK] calls=3000 set=1422 no_hands=0 src=1 last: L(-3568.1 -180.4 -1006.1) R(-3568.6 -196.2 -1006.1) flags=0x80000377 n=518 | head(0.000 1.700 0.000) gripL(-0.200 1.400 -0.400) gripR(0.200 1.400 -0.400) cam(-3584.1 -187.8 -994.3)
+[2026-11-28 23:20:17.047] [info] [gpu] [t23696] [XR] pad calls=40800 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:20:18.140] [info] [gpu] [t23696] [XR] hands calls=600 unsynced=0 left_ok=600 right_ok=600 flags=0x80000377
+[2026-11-28 23:20:18.163] [info] [gpu] [t23696] [DKXR] head samples=601 none=0 q=(0.000 0.000 0.000 1.000)
+[2026-11-28 23:20:18.617] [info] [gpu] [t23696] [IK] the player's hands: IK object 0xDAD43170, kind 0x82061FE0 (shoulders 42.5 units from the camera)
+[2026-11-28 23:20:18.955] [info] [gpu] [t23696] [IK] the player's hands: nobody near the camera, no hand is fed
+[2026-11-28 23:20:19.584] [info] [gpu] [t9388] [VP] PACKETS game L=10116 R=10116 filler L=385 R=386 other=0 timeouts=0 drained L=1 R=1 played L=10500 R=10500 predict_miss=2 cam_in_packet=1310 cam_outside=0 pinned_packets=0
+[2026-11-28 23:20:19.584] [info] [gpu] [t9388] [VP] SWAPS n=21000 L=10115 R=10114 no_eye=771 same_eye_twice=0 serial_gaps=1 gpu_lookup_miss=0 last_serial=21002
+[2026-11-28 23:20:19.584] [info] [gpu] [t9388] [VP] PAIRS game_swaps=20229 filler_swaps=771 pairs=10114 frame_start_dt mean=0.00ms max=0.00ms | pins=10116 capped=0 pinned_calls=829413 exempt_wait_calls=334720194 max_calls_in_one_pin=1607 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:20:19.584] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:56696 0x820C86CC:31053 0x820ECFFC:360976 0x820ED064:360976 0x821F10B0:9351 0x821F10FC:9351 0x821D29F8:505 0x821D2A20:505
+[2026-11-28 23:20:19.584] [info] [gpu] [t9388] [VP] REPLAY on=1 same=224656 more_reads=603800 unseen=957 sites_max=12 | one_step=1 steps=10116 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:20:19.584] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:20232 0x827F02E8:6 0x827E61C8:8703 0x8235375C:6087 0x823A7E34:2313 0x827DA1A8:4 0x823633AC:1709 0x824B39C8:8518 0x82363D38:8500 0x82103618:624
+[2026-11-28 23:20:19.584] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:20232 0x827F0E04:6 0x827F2120:8703 0x8236C34C:3721 0x823A930C:2313 0x827DDF30:2 0x827DDF38:2 0x820C4FF0:1 0x8235CFD8:10209 0x824B4218:6809 0x824B42F8:1709 0x8236C970:2365 0x820FA5F8:312 0x820FA8CC:312
+[2026-11-28 23:20:19.594] [info] [gpu] [t9388] [VP] FREEZE frames=21000 pinned_frames=0 clock_calls=458031680 pinned_calls=0 max_hold=17.9ms frame_end_calls=21000 no_swap_calls=0
+[2026-11-28 23:20:19.594] [info] [gpu] [t9388] [VP] frames=21000 near-viewport applies per frame: 0:21000 1:0 2:0 3:0 4:0 5:0 6:0 7+:0
+[2026-11-28 23:20:19.594] [info] [gpu] [t9388] [VP] frames=21000 camera builds per frame: 0:19876 1:938 2:185 3+:1
+[2026-11-28 23:20:19.617] [info] [gpu] [t32804] [SBS] swaps=21000 L=10115 R=10115 same_eye_twice=0 mono=0 miss=0 old_rule=0 last_serial=20233
+[2026-11-28 23:20:19.618] [info] [gpu] [t32804] [SBS] filler swaps repeated=771
+[2026-11-28 23:20:19.618] [info] [gpu] [t32804] [SBS] HOLD pairs_shown=10115 orphan_left=0 orphan_right=0 forced_right=0
+[2026-11-28 23:20:20.889] [info] [gpu] [t23696] [XR] pad calls=41400 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:20:21.498] [info] [gpu] [t23696] [IK] the player's hands: IK object 0xDB1C9780, kind 0x82061FE0 (shoulders 42.6 units from the camera)
+[2026-11-28 23:20:21.847] [info] [gpu] [t32804] [XR] frames=10200 not_rendered=0 sample_hits=740 sample_misses=9460 draw_errors=0 wait_ms_mean=4.33
+[2026-11-28 23:20:23.155] [info] [gpu] [t9388] [VP] PACKETS game L=10266 R=10266 filler L=385 R=386 other=0 timeouts=0 drained L=1 R=1 played L=10650 R=10650 predict_miss=2 cam_in_packet=1610 cam_outside=0 pinned_packets=0
+[2026-11-28 23:20:23.155] [info] [gpu] [t9388] [VP] SWAPS n=21300 L=10265 R=10264 no_eye=771 same_eye_twice=0 serial_gaps=1 gpu_lookup_miss=0 last_serial=21302
+[2026-11-28 23:20:23.155] [info] [gpu] [t9388] [VP] PAIRS game_swaps=20529 filler_swaps=771 pairs=10264 frame_start_dt mean=0.00ms max=0.00ms | pins=10266 capped=0 pinned_calls=945845 exempt_wait_calls=338488810 max_calls_in_one_pin=1607 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:20:23.155] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:57330 0x820C86CC:32252 0x820ECFFC:417151 0x820ED064:417150 0x821F10B0:10251 0x821F10FC:10251 0x821D29F8:730 0x821D2A20:730
+[2026-11-28 23:20:23.155] [info] [gpu] [t9388] [VP] REPLAY on=1 same=238006 more_reads=706549 unseen=1290 sites_max=12 | one_step=1 steps=10265 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:20:23.155] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:20532 0x827F02E8:6 0x827E61C8:8734 0x8235375C:6236 0x823A7E34:2313 0x827DA1A8:4 0x823633AC:1709 0x824B39C8:8518 0x82363D38:8500 0x82103618:778
+[2026-11-28 23:20:23.155] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:20532 0x827F0E04:6 0x827F2120:8734 0x8236C34C:3721 0x823A930C:2313 0x827DDF30:2 0x827DDF38:2 0x820C4FF0:1 0x8235CFD8:10209 0x824B4218:6809 0x824B42F8:1709 0x8236C970:2514 0x820FA5F8:389 0x820FA8CC:389
+[2026-11-28 23:20:23.164] [info] [gpu] [t9388] [VP] FREEZE frames=21300 pinned_frames=0 clock_calls=466553863 pinned_calls=0 max_hold=17.9ms frame_end_calls=21300 no_swap_calls=0
+[2026-11-28 23:20:24.161] [info] [gpu] [t23696] [XR] pad calls=42000 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:20:25.132] [info] [gpu] [t23696] [XR] hands calls=900 unsynced=0 left_ok=900 right_ok=900 flags=0x80000377
+[2026-11-28 23:20:26.238] [info] [gpu] [t9388] [VP] PACKETS game L=10416 R=10416 filler L=385 R=386 other=0 timeouts=0 drained L=1 R=1 played L=10800 R=10800 predict_miss=2 cam_in_packet=1910 cam_outside=0 pinned_packets=0
+[2026-11-28 23:20:26.238] [info] [gpu] [t9388] [VP] SWAPS n=21600 L=10415 R=10414 no_eye=771 same_eye_twice=0 serial_gaps=1 gpu_lookup_miss=0 last_serial=21602
+[2026-11-28 23:20:26.238] [info] [gpu] [t9388] [VP] PAIRS game_swaps=20829 filler_swaps=771 pairs=10414 frame_start_dt mean=0.00ms max=0.00ms | pins=10416 capped=0 pinned_calls=1005012 exempt_wait_calls=341155042 max_calls_in_one_pin=1607 exact=1 cap=250ms skip_fillers=1
+[2026-11-28 23:20:26.238] [info] [gpu] [t9388] [VP] PINCALLERS 0x820CB6F0:57965 0x820C86CC:33453 0x820ECFFC:444541 0x820ED064:444541 0x821F10B0:11151 0x821F10FC:11151 0x821D29F8:1105 0x821D2A20:1105
+[2026-11-28 23:20:26.238] [info] [gpu] [t9388] [VP] REPLAY on=1 same=251492 more_reads=751730 unseen=1790 sites_max=12 | one_step=1 steps=10416 no_first=0 no_second=0 realigned=1
+[2026-11-28 23:20:26.238] [info] [gpu] [t9388] [VP] PINWRAP1 0x82796368:20832 0x827F02E8:6 0x827E61C8:8734 0x8235375C:6387 0x823A7E34:2313 0x827DA1A8:4 0x823633AC:1709 0x824B39C8:8518 0x82363D38:8500 0x82103618:962
+[2026-11-28 23:20:26.238] [info] [gpu] [t9388] [VP] PINWRAP2 0x8277D1E8:20832 0x827F0E04:6 0x827F2120:8734 0x8236C34C:3721 0x823A930C:2313 0x827DDF30:2 0x827DDF38:2 0x820C4FF0:1 0x8235CFD8:10209 0x824B4218:6809 0x824B42F8:1709 0x8236C970:2665 0x820FA5F8:481 0x820FA8CC:481
+[2026-11-28 23:20:26.245] [info] [gpu] [t9388] [VP] FREEZE frames=21600 pinned_frames=0 clock_calls=472780710 pinned_calls=0 max_hold=14.7ms frame_end_calls=21600 no_swap_calls=0
+[2026-11-28 23:20:26.245] [info] [gpu] [t9388] [VP] frames=21600 near-viewport applies per frame: 0:21600 1:0 2:0 3:0 4:0 5:0 6:0 7+:0
+[2026-11-28 23:20:26.245] [info] [gpu] [t9388] [VP] frames=21600 camera builds per frame: 0:19933 1:1425 2:240 3+:2
+[2026-11-28 23:20:26.261] [info] [gpu] [t32804] [SBS] swaps=21600 L=10415 R=10415 same_eye_twice=0 mono=0 miss=0 old_rule=0 last_serial=20833
+[2026-11-28 23:20:26.261] [info] [gpu] [t32804] [SBS] filler swaps repeated=771
+[2026-11-28 23:20:26.261] [info] [gpu] [t32804] [SBS] HOLD pairs_shown=10415 orphan_left=0 orphan_right=0 forced_right=0
+[2026-11-28 23:20:27.196] [info] [gpu] [t23696] [XR] pad calls=42600 buttons=0x0000 lt=0.00 rt=0.00
+[2026-11-28 23:20:27.981] [info] [gpu] [t32804] [XR] frames=10500 not_rendered=0 sample_hits=1040 sample_misses=9460 draw_errors=0 wait_ms_mean=4.21
+[2026-11-28 23:20:29.155] [info] [core] [t35448] Window closing, shutting down...
+[2026-11-28 23:20:29.163] [info] [core] [t39868] Execution complete
+[2026-11-28 23:20:29.195] [info] [core] [t35448] Title terminated; hard-exiting process.
