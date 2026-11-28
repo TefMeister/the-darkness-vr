@@ -25,6 +25,14 @@ PAIR_LINE = re.compile(r"^\[(.{23})\].*\[XR\] frames=(\d+)")
 _KEPT = {}
 
 
+def _bench_off():
+    """2026-11-28: the run switched VR Bench on and never off, so Tefa's next real headset start had no controls."""
+    subprocess.run([sys.executable, VRBENCH, "stop"], capture_output=True, text=True)
+
+
+atexit.register(_bench_off)
+
+
 def _put_back():
     for path, text in _KEPT.items():
         open(path, "w", encoding="utf-8", newline="\n").write(text)
