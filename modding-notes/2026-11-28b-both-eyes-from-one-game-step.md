@@ -338,3 +338,26 @@ at the first eye's angle (0.0000-0.0005 degrees).
 
 NOT established: a shot (does the shot take the output angles the camera takes? `[hypothesis]`); the trims (0);
 everything in the headset. Leftovers of designs one to four are still in `vr_bridge.cpp` (tidy next sitting).
+
+## Port b042 worn: turning the game's view angles turns Jackie's whole body; the approach is a dead end (2026-11-28 ~20:10)
+
+Tefa, verbatim (mod-ideas `inbox/2026-11-28-darkness-vr-test-port-b042.md`): "game still on, Jackies body is visible
+and right motion stick, just moving it causes havoc. less than before, but still picture jitters around and cannot
+test aiming" `[reported 2026-11-28, headset, n=1]`. Aiming switched off live (`aim.gun=0`).
+
+What it means `[inferred from his report + the design; not measured]`: the angles the view is made with are also the
+angles the first-person BODY is posed with. With the gun's angles in them the body (and the camera's place on it,
+and the arms the hand IK works from) turns with every movement of the right controller while the drawn view is
+turned back: so the body comes into view and the picture shifts with the hand. The simulator did not show it
+because its controller stands still between jumps and nobody looked at the picture for the body.
+`[disproved 2026-11-28: "write the gun's direction into the player's view angles" as a way to aim, designs 1-5]`.
+
+**Do not repeat:** any design that changes the player's view angles (+1032 / +1036 / +1044 / +1048 of the client
+record) to aim. The view angles must stay the body's.
+
+**Next (MODEL: FABLE, a fresh session):** aim the SHOT, not the view. Find where a shot's start and direction are
+taken (the fire path: from the weapon's fire call to the trace / projectile spawn; candidates are readers of the
+record's +1032 / +1036 or of the camera matrix outside the draw step), and replace the direction there with the right
+controller's (and the left controller's for the left gun), leaving everything else alone. The gun's direction in
+the world is already available (`dkctl::NoteGunDir`, from `vr_hand_ik.cpp`). Port b042's aiming stays in the exe
+behind `aim.gun`; the next build must set it to 0 in the start scripts.
