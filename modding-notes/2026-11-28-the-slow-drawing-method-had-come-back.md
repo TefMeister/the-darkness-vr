@@ -136,3 +136,33 @@ drop, not 90.
 - Game speed with the freeze on in the headset (2026-10-29: "Jackie still moves at super speeds", the reason it was
   switched off; whether the freeze caused that was never written down). To ask after the wear.
 - The busy places with the freeze on: expect them lower than port b035's 39-55.
+
+## Port b036 worn: the eyes agree, and the freeze breaks the movement (the same afternoon)
+
+Tefa, verbatim (mod-ideas `inbox/2026-11-28-darkness-vr-test-port-b036.md`): "the eye thing does seem to be gone! even
+though the game is back at Jackie moving at super speeds in segments and the controls respond in a lot of lag and it is
+jittery and unplayable ... the game itself seems to run well, just the movement is messed up".
+`[reported 2026-11-28, headset, n=1]`
+
+- **The cause of the eyes' disagreement is settled**: the two eyes were two game moments. With one moment for both it
+  is gone `[verified-live 2026-11-28, headset, n=1 wear, with the off / on pair of the same day]`.
+- **The freeze as built is not the way to ship it**: super speed in segments, laggy controls, jitter, the same as on
+  2026-10-29 (so the freeze caused it then too) `[reported, n=2 wears a month apart]`. Why is not measured. Leads: the
+  second frame of a pair runs with a time step of a few ticks, which a game may clamp up to a smallest step (extra
+  game time each pair = faster); input is read in both frames but only one of them moves anything.
+- **Port b036 is taken out of the icon's reach**: its folder is now `build-held-xr-b036` (kept, nothing deleted); the
+  Desktop icon starts port b035 again, and the app folder is back on saved build b036 (port b035).
+- **Hands of other characters, again** (Tefa, same message): in the dialogue with Frankie (not a film: the talk view
+  where the speaker is in focus and Jackie is seen from outside) Jackie's hands followed the controllers when the
+  camera was near him, Frankie's when it was near Frankie, both when near both. So the b027 pick ("the player's
+  shoulders within 8 units of Jackie's distance from the camera") lets anyone through who stands where the camera
+  expects Jackie, and the hands should not be driven at all when the view is not Jackie's own eyes. `[ID DRK-002]`.
+
+### Next (MODEL: FABLE)
+
+Both eyes need one game moment WITHOUT touching the game's clock. Two ways, in this order:
+1. Measure what the freeze does to the game's time step and input (simulator: the player's position over 5 s of a held
+   stick, freeze off against on; the time step the game's tick sees in each frame of a pair). If it is a clamp on the
+   smallest step or one reader of the clock, pin only what needs it.
+2. Else: both eyes from one game frame (the second eye drawn from the same frame's draw list with the camera moved),
+   the board's parked row.
