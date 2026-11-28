@@ -131,3 +131,36 @@ moments (a fall, a death) is not seen. Shots go where the GAME's camera looks: n
 
 A test spoiled on the way: a second `dk_try.py` run started while the first one's script was still ending; the
 first one's exit switched VR Bench off under the second, which never reached the level. One at a time.
+
+## Port b039: the hands follow the controllers only in the player's own view (DRK-002, the same evening)
+
+Tefa, port b036 worn: in the talk view with Frankie "i could move hands of Jackie ... when camera was close to him,
+Frankie's when camera was close to him, and both moved when camera was close to both". The pick went by nearness and
+kind (the player's ClientData vtable), and in that view the others pass both.
+
+- Measured in the player's own view (simulator, the street) `[measured 2026-11-28, n=2 runs]`: the player's two IK
+  objects' shoulders are 42.7 units from the camera = 41.5 BELOW it and 10.2 away on the ground plan (9.7 behind, 3.2
+  to the side). The five other characters in the street (660-907 units away) have their shoulders 1.8 to 6.7 units
+  ABOVE the camera's height. So an outside camera at about head height sees shoulders near its own height, and the
+  player's own view has them straight below.
+- The rule (`vr_hand_ik.cpp`, `ik.own_view`, default 1): an object is picked or fed only when its shoulders are at
+  most `ik.own_flat` (25) units away on the ground plan AND at least `ik.own_drop` (20) below the camera, in the
+  world's axes (up is the third), so it does not depend on where the head looks. Refusals are counted
+  (`ik.own_refused`) and logged with their numbers (`[IK] own view: ...`, at most one per 4,000 calls), so a wear's
+  log says what the talk view and the car ride look like. `ik.dist` now shows plan and below for every object.
+- Simulator `[measured 2026-11-28, n=1]`: fed with the head level and with it 65 degrees down and 40 to the side;
+  with `ik.own_flat=5` the player was refused (`ik.player=0`, `ik.set` stood still, refusals counted), back at 25 fed
+  again.
+
+**Port b039** (saved build b040) = port b038 + the new exe (97d72665b5093822...). The Desktop icon starts it.
+
+NOT established: the talk view itself (not reached on the simulator), so that Frankie's and Jackie's hands stay still
+there is `[hypothesis]` from the numbers above. The opening car ride: on 2026-11-12 the camera was 53-70 units from
+Jackie there; if that is not straight above his shoulders the hands are no longer fed in the car, and the log line
+will say with what numbers. Jackie's hands "crossed" in cutscenes: they are no longer driven there at all, which
+should end it; not seen.
+
+The BeG0nE rider did file the recordings (it needed a few minutes): Camera Jitter and Ghost Hand reports exist for
+three simulator runs. The first Ghost Hand lines: "the game's left hand trails the controller by 7 frames (77.9 ms)",
+both hands, and "a controller jumped 230 / 652 times" (the pretend controllers; and the `game` point's meaning is
+still `[hypothesis]`). The 78 ms is worth a look: the hand IK's blend time is 0.25 (`ik.time`).

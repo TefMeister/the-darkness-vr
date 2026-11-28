@@ -101,12 +101,32 @@ uint32_t g_vtable = 0;            // ik.vtable
 uint32_t g_calls = 0, g_set = 0, g_no_hands = 0;  // ik.calls / ik.set / ik.no_hands
 uint32_t g_seen[kSeenMax], g_seen_vt[kSeenMax], g_seen_call[kSeenMax], g_seen_si[kSeenMax];
 float g_seen_dist[kSeenMax];
+// 2026-11-28 (Tefa, port b036 worn: in the talk view with Frankie "i could move hands of Jackie ... when camera was close
+// to him, Frankie's when camera was close to him, and both moved when camera was close to both"): nearness alone lets
+// anyone through whom an outside camera stands close to, and in that view the others are the player's kind too. What
+// tells the player's own eyes from an outside camera is WHERE the shoulders are: seen from outside they are in FRONT
+// of the camera at about its own height; in the player's own view they are straight below it. Measured in the player's
+// own view (simulator, the street, 2026-11-28, n=1): 42.7 units away = 41.5 below, 9.7 behind, 3.2 to the side. The
+// camera's own axes cannot be used for the test (they turn with the head: looking down at your hands would put the
+// shoulders "in front"), so it is made in the world's axes, where up is the third: with ik.own_view=1 only an object
+// whose shoulders are at most ik.own_flat units away on the ground plan AND at least ik.own_drop below the camera is
+// picked or fed. Every refusal is counted and one a second is logged with its numbers, so a wear's log says what the
+// talk view and the car ride look like.
+float g_seen_right[kSeenMax], g_seen_down[kSeenMax], g_seen_fwd[kSeenMax];
+int32_t g_own_view = [] { const char* e = std::getenv("DK_HANDS_OWN_VIEW"); return e ? std::atoi(e) : 1; }();
+float g_seen_flat[kSeenMax], g_seen_drop[kSeenMax];
+float g_own_flat = [] { const char* e = std::getenv("DK_HANDS_OWN_FLAT"); return e ? float(std::atof(e)) : 25.0f; }();
+float g_own_drop = [] { const char* e = std::getenv("DK_HANDS_OWN_DROP"); return e ? float(std::atof(e)) : 20.0f; }();
+uint32_t g_own_refused = 0;       // ik.own_refused: picks or feeds refused because the shoulders were in front
+bool OwnView(int i) {
+  return g_own_view != 1 || (g_seen_flat[i] <= g_own_flat && g_seen_drop[i] >= g_own_drop);
+}
 int g_seen_n = 0;
 uint32_t g_player = 0;            // ik.player: the IK object picked as the player's, 0 = none
 uint32_t g_player_si = 0;         // its skeleton instance: every IK object on it is the player's
 uint32_t g_player_vt = 0;         // its ClientData vtable: only objects of this kind are fed (2026-11-12)
 float g_player_dist = 0.f;        // its shoulders' distance from the camera
-char g_dist_text[kSeenMax * 28 + 8] = "none yet";
+char g_dist_text[kSeenMax * 60 + 8] = "none yet";
 char g_seen_text[kSeenMax * 22 + 8] = "none yet";
 char g_last_text[400] = "none yet";              // ik.last: the newest controller points written
 
@@ -146,7 +166,11 @@ void RegisterVars() {
   bridge_var("ik.vtable", BRIDGE_U32, &g_vtable, 1, "feed only IK objects whose ClientData vtable is this; 0 = all");
   bridge_var("ik.pick", BRIDGE_I32, &g_pick, 1, "1 = feed only the character nearest the camera (the player); 0 = all");
   bridge_var("ik.player", BRIDGE_U32, &g_player, 0, "the IK object picked as the player's (0 = nobody near the camera)");
-  bridge_var_str("ik.dist", g_dist_text, sizeof(g_dist_text), 0, "each IK object met: address, shoulders to camera (units)");
+  bridge_var_str("ik.dist", g_dist_text, sizeof(g_dist_text), 0, "each IK object met: address, shoulders to camera (units), then on the ground plan and how far below the camera");
+  bridge_var("ik.own_view", BRIDGE_I32, &g_own_view, 1, "1 = hands are fed only in the player's own view (shoulders straight below the camera)");
+  bridge_var("ik.own_flat", BRIDGE_F32, &g_own_flat, 1, "own view: the shoulders may be at most this far from the camera on the ground plan (units)");
+  bridge_var("ik.own_drop", BRIDGE_F32, &g_own_drop, 1, "own view: the shoulders must be at least this far below the camera (units)");
+  bridge_var("ik.own_refused", BRIDGE_U32, &g_own_refused, 0, "picks refused because the camera was not in that character's head");
   bridge_var("ik.calls", BRIDGE_U32, &g_calls, 0, "calls of the explicit-target hand IK (sub_821BF988)");
   bridge_var("ik.set", BRIDGE_U32, &g_set, 0, "calls where a target of ours was written");
   bridge_var("ik.no_hands", BRIDGE_U32, &g_no_hands, 0, "src 1: calls with no controller position to feed");
@@ -171,6 +195,8 @@ int NoteObject(uint8_t* base, uint32_t ik) {
   g_seen_vt[slot] = vt;
   g_seen_call[slot] = g_calls;
   g_seen_dist[slot] = 1e9f;
+  g_seen_right[slot] = 0.f; g_seen_down[slot] = 0.f; g_seen_fwd[slot] = 1e9f;
+  g_seen_flat[slot] = 1e9f; g_seen_drop[slot] = 0.f;
   g_seen_si[slot] = 0u;
   int p = 0;
   for (int i = 0; i < g_seen_n && p < static_cast<int>(sizeof(g_seen_text)) - 22; ++i)
@@ -189,9 +215,19 @@ void UpdatePick(uint8_t* base, int slot, uint32_t si) {
     float mid[3] = {0, 0, 0};
     for (uint32_t b : kShoulderBone)
       for (int i = 0; i < 3; ++i) mid[i] += 0.5f * GuestFloat(base, bones + kBoneBytes * b + kBonePos + 4u * i);
-    float s = 0;
-    for (int i = 0; i < 3; ++i) s += (mid[i] - rows[kRowPos / 4 + i]) * (mid[i] - rows[kRowPos / 4 + i]);
+    float s = 0, r = 0, dn = 0, f = 0;
+    for (int i = 0; i < 3; ++i) {
+      const float v = mid[i] - rows[kRowPos / 4 + i];
+      s += v * v;
+      r += v * rows[kRowRight / 4 + i];
+      dn += v * rows[kRowDown / 4 + i];
+      f += v * rows[kRowFwd / 4 + i];
+    }
     d = std::sqrt(s);
+    g_seen_right[slot] = r; g_seen_down[slot] = dn; g_seen_fwd[slot] = f;
+    const float vx = mid[0] - rows[kRowPos / 4], vy = mid[1] - rows[kRowPos / 4 + 1];
+    g_seen_flat[slot] = std::sqrt(vx * vx + vy * vy);
+    g_seen_drop[slot] = rows[kRowPos / 4 + 2] - mid[2];
   }
   g_seen_dist[slot] = d;
   g_seen_call[slot] = g_calls;
@@ -201,9 +237,19 @@ void UpdatePick(uint8_t* base, int slot, uint32_t si) {
   // car ride, with the camera 53-70 units from Jackie, it then picked a passenger 15 units away [verified-live
   // 2026-11-12, simulator]. The player is this kind in New York and in the otherworld alike [measured, logs of 11-11].)
   for (int i = 0; i < g_seen_n; ++i)
-    if (g_calls - g_seen_call[i] <= kPickFresh && g_seen_dist[i] < kPlayerNear && g_seen_vt[i] == kPlayerVtable &&
-        (best < 0 || g_seen_dist[i] < g_seen_dist[best]))
-      best = i;
+    if (g_calls - g_seen_call[i] <= kPickFresh && g_seen_dist[i] < kPlayerNear && g_seen_vt[i] == kPlayerVtable) {
+      if (!OwnView(i)) {   // an outside camera standing close to someone
+        ++g_own_refused;
+        static uint32_t last_logged = 0;
+        if (g_calls - last_logged > 4000u) {
+          last_logged = g_calls;
+          REXGPU_INFO("[IK] own view: 0x{:08X} is {:.1f} units from the camera but not under it (ground plan {:.1f}, "
+                      "below {:.1f}): its hands are not fed", g_seen[i], g_seen_dist[i], g_seen_flat[i], g_seen_drop[i]);
+        }
+        continue;
+      }
+      if (best < 0 || g_seen_dist[i] < g_seen_dist[best]) best = i;
+    }
   const uint32_t player = best < 0 ? 0u : g_seen[best];
   const uint32_t player_si = best < 0 ? 0u : g_seen_si[best];
   // Logged when the player changes CHARACTER (not between the player's two tied objects) or goes.
@@ -223,9 +269,9 @@ void UpdatePick(uint8_t* base, int slot, uint32_t si) {
   if (best >= 0) g_player_dist = g_seen_dist[best];
   if (g_calls % kPickFresh == 0) {
     int p = 0;
-    for (int i = 0; i < g_seen_n && p < static_cast<int>(sizeof(g_dist_text)) - 28; ++i)
-      p += std::snprintf(g_dist_text + p, sizeof(g_dist_text) - p, "%s%08X:%.1f", i ? " " : "", g_seen[i],
-                         g_seen_dist[i] > 1e8f ? -1.f : g_seen_dist[i]);
+    for (int i = 0; i < g_seen_n && p < static_cast<int>(sizeof(g_dist_text)) - 60; ++i)
+      p += std::snprintf(g_dist_text + p, sizeof(g_dist_text) - p, "%s%08X:%.1f(plan %.1f below %.1f)", i ? " " : "", g_seen[i],
+                         g_seen_dist[i] > 1e8f ? -1.f : g_seen_dist[i], g_seen_flat[i], g_seen_drop[i]);
   }
 }
 
@@ -237,7 +283,7 @@ bool Fed(uint8_t* base, uint32_t ik) {
   if (g_player == 0u) return false;
   for (int i = 0; i < g_seen_n; ++i)
     if (g_seen[i] == ik)
-      return g_calls - g_seen_call[i] <= kPickFresh && g_seen_vt[i] == g_player_vt &&
+      return g_calls - g_seen_call[i] <= kPickFresh && g_seen_vt[i] == g_player_vt && OwnView(i) &&
              ((g_player_si != 0u && g_seen_si[i] == g_player_si) || g_seen_dist[i] <= g_player_dist + kSameCharacter);
   return false;
 }
