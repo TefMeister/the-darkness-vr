@@ -9,7 +9,9 @@ video_mode_height = 720
 video_mode_refresh_rate = 60.0
 
 # ===== Video Settings =====
-render_target_path_d3d12 = "rov"
+# 2026-11-10 (b025): "rtv" = the card's own depth and stencil, the fast method; "rov" = the exact, slow one.
+# 2026-11-28: this file said "rov" again and ports b033 / b034 shipped it (53 eye pairs against 90 in the alley).
+render_target_path_d3d12 = "rtv"
 resolution_scale = 1
 native_2x_msaa = false
 vsync = false

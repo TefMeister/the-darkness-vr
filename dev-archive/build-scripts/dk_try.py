@@ -9,7 +9,7 @@ to the results table.
 
 Refuses a folder whose name has no "test" in it, so the installed build's settings are never touched.
 """
-import argparse, ctypes, ctypes.wintypes as wt, datetime as dt, glob, os, re, subprocess, sys, time
+import argparse, atexit, ctypes, ctypes.wintypes as wt, datetime as dt, glob, os, re, subprocess, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 VRBENCH = os.path.expanduser("~/github-backups/_lanes-next-wt/plugins/lanes/tools/vrbench/vrbench.py")
@@ -22,7 +22,23 @@ FRAME_LINE = re.compile(r"^\[(.{23})\].*\[VP\] FREEZE frames=(\d+)")
 PAIR_LINE = re.compile(r"^\[(.{23})\].*\[XR\] frames=(\d+)")
 
 
+_KEPT = {}
+
+
+def _put_back():
+    for path, text in _KEPT.items():
+        open(path, "w", encoding="utf-8", newline="\n").write(text)
+
+
 def set_toml(path, pairs):
+    """Set the keys for this run only: the file is put back as it was when the script ends (2026-11-28: a picture
+    run left a test copy on "rov", ports b033 and b034 were made from that copy and shipped the slow method)."""
+    if not pairs:
+        return
+    if path not in _KEPT:
+        if not _KEPT:
+            atexit.register(_put_back)
+        _KEPT[path] = open(path, encoding="utf-8").read()
     lines = open(path, encoding="utf-8").read().splitlines()
     for key, value in pairs:
         lines = [l for l in lines if not re.match(r"\s*%s\s*=" % re.escape(key), l)]
