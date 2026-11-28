@@ -243,6 +243,17 @@ REX_HOOK_RAW(sub_823F9B00) {
   // level the drawn rows are rebuilt level, so only the head tilts the view. The world's up is its third axis. The
   // rebuilt basis keeps the handedness of the game's own (the stencil's winding test depends on it).
   {
+    // Aiming by the gun (2026-11-28): the game's yaw was turned away from the body's so shots follow the gun; the
+    // drawn view is turned back by the same angle about the world's up, so the picture stays body + head.
+    const float aim_off = dkctl::AimYawOffsetTurns();
+    if (aim_off != 0.0f) {
+      const float co = std::cos(aim_off * 6.2831853f), so = std::sin(aim_off * 6.2831853f);
+      for (uint32_t row : {kRowRight, kRowUp, kRowFwd}) {
+        const float x = LoadGuestFloat(base, out + row), y = LoadGuestFloat(base, out + row + 4u);
+        StoreGuestFloat(base, out + row, x * co - y * so);
+        StoreGuestFloat(base, out + row + 4u, x * so + y * co);
+      }
+    }
     float r[3], d[3], f[3];
     for (uint32_t i = 0; i < 3u; ++i) {
       r[i] = LoadGuestFloat(base, out + kRowRight + 4u * i);
@@ -251,6 +262,7 @@ REX_HOOK_RAW(sub_823F9B00) {
     }
     const float fz = f[2] > 1.0f ? 1.0f : (f[2] < -1.0f ? -1.0f : f[2]);
     dkctl::NoteGamePitch(std::asin(fz) * 57.29578f);
+    dkctl::GuestTick(base);
     const float flat = std::sqrt(f[0] * f[0] + f[1] * f[1]);
     if (flat > 0.2f && dkctl::LevelViewNow()) {
       const float cx = d[1] * f[2] - d[2] * f[1], cy = d[2] * f[0] - d[0] * f[2], cz = d[0] * f[1] - d[1] * f[0];

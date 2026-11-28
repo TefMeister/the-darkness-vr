@@ -41,6 +41,7 @@ extern "C" {
 #include "vr_hand_poser_link.h"
 #include "vr_xr_head.h"
 #include "vr_begone.h"
+#include "vr_ctl.h"
 
 namespace {
 
@@ -452,6 +453,7 @@ REX_HOOK_RAW(sub_821EE4E0) {
       if (picked && dkxr::LastHands(&h) && dkxr::LastView(rows) && (h.flags & (hand ? 0x10u : 0x01u))) {
         float c[3][3];
         ControllerAxes(h, hand, rows, c);
+        if (hand == 1 && ik == g_player) dkctl::NoteGunDir(c[2]);   // aiming by the gun: where the right controller points
         if (ik == g_player) { dkpose::NoteHeld(REX_LOAD_U32(ik - kClientDataBack + kHeldGun)); dkposer::NoteGun(REX_LOAD_U32(ik - kClientDataBack + kHeldGun)); }   // 2026-11-10: the slot follows the gun (the player's own data only)
         if (ik == g_player) dkpose::NoteDarkness(REX_LOAD_U32(ik - kClientDataBack + kDarknessWord));   // 2026-11-14: the left trigger's gate
         if (g_calib == 1) { dkpose::RequestLineUp(3u); g_calib = 0; }

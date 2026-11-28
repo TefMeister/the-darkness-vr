@@ -22,6 +22,10 @@
 // bridge_frame_mark is called once per shown frame from the swap hook (vr_probe_frame.inc, 2026-11-05),
 // so `frames` / `fps` count real frames.
 
+#include "generated/default/darknessrecomp_pch.h"
+
+#include <rex/hook.h>
+
 #include "vr_bridge.h"
 #include "vr_ctl.h"
 #include "vr_wide_view.h"
@@ -289,6 +293,9 @@ XrButtonsFn XrButtons() {
 int32_t g_no_pitch = [] { const char* e = std::getenv("DK_VR_NO_PITCH"); return e ? std::atoi(e) : 1; }();
 int32_t g_head_walk = [] { const char* e = std::getenv("DK_VR_HEAD_WALK"); return e ? std::atoi(e) : 1; }();
 float g_head_yaw_deg = 0.0f;   // ctl.head_yaw: the head's turn the left stick was last given
+// aiming by the gun (see the stick step's hook further down): used by the walking code above it
+float g_aim_right_sign = [] { const char* e = std::getenv("DK_VR_AIM_RIGHT_SIGN"); return e ? float(std::atof(e)) : 1.0f; }();
+std::atomic<float> g_aim_off_yaw{0.0f};        // turns added to the body's yaw at the last step
 // THE GAME'S OWN UP / DOWN IS KEPT LEVEL (2026-11-28, port b038). Tefa 2026-11-28: "the beginning still needs the right
 // stick up" and "camera must only take control of left and right, never up or down camera movement, as up and down
 // cause the worst nausea". Two halves, both only in a level with ctl.no_pitch on:
@@ -444,6 +451,7 @@ class BridgePadDriver final : public rex::input::InputDriver {
             if (std::fabs(p.lx) > kXrStickDead || std::fabs(p.ly) > kXrStickDead) {
               float lx = p.lx, ly = p.ly, yaw = 0.0f;
               if (in_level && g_head_walk == 1 && HeadYaw(&yaw)) {
+                yaw -= g_aim_right_sign * g_aim_off_yaw.load(std::memory_order_relaxed) * 6.2831853f;   // the gun's turn is not the body's
                 const float c = std::cos(yaw), sn = std::sin(yaw);
                 const float nx = lx * c + ly * sn, ny = -lx * sn + ly * c;
                 lx = nx; ly = ny;
@@ -464,6 +472,7 @@ class BridgePadDriver final : public rex::input::InputDriver {
           if (std::fabs(ax[2]) > kXrStickDead || std::fabs(ax[3]) > kXrStickDead) {
             float lx = ax[2], ly = ax[3], yaw = 0.0f;
             if (in_level && g_head_walk == 1 && HeadYaw(&yaw)) {
+                yaw -= g_aim_right_sign * g_aim_off_yaw.load(std::memory_order_relaxed) * 6.2831853f;   // the gun's turn is not the body's
               const float c = std::cos(yaw), sn = std::sin(yaw);
               const float nx = lx * c + ly * sn, ny = -lx * sn + ly * c;
               lx = nx; ly = ny;
@@ -723,6 +732,46 @@ void GetPad(char* out, size_t room, void* ctx) {
   std::snprintf(out, room, "%s", g_pad.Describe().c_str());
 }
 
+// ---- test only (DK_BRIDGE_POKE=1, 2026-11-28): read, write and hold 32-bit floats in the GUEST's memory ----------
+// For finding which copy of a value the game reads back (the player's view angles). Never on in a worn build.
+std::atomic<unsigned char*> g_guest{nullptr};
+struct Hold { std::atomic<uint32_t> addr{0}; std::atomic<float> value{0.0f}; };
+Hold g_holds[8];
+bool PokeOn() {
+  static const bool v = [] { const char* e = std::getenv("DK_BRIDGE_POKE"); return e != nullptr && e[0] == '1'; }();
+  return v;
+}
+float GuestF(unsigned char* b, uint32_t a) {
+  const uint32_t w = (uint32_t(b[a]) << 24) | (uint32_t(b[a + 1]) << 16) | (uint32_t(b[a + 2]) << 8) | uint32_t(b[a + 3]);
+  float f; std::memcpy(&f, &w, 4); return f;
+}
+void GuestSetF(unsigned char* b, uint32_t a, float f) {
+  uint32_t w; std::memcpy(&w, &f, 4);
+  b[a] = uint8_t(w >> 24); b[a + 1] = uint8_t(w >> 16); b[a + 2] = uint8_t(w >> 8); b[a + 3] = uint8_t(w);
+}
+// peekf <hex addr> [n]   pokef <hex addr> <float>   holdf <slot 0-7> <hex addr> <float> (addr 0 = let go)
+void CmdMem(int argc, const char** argv, bridge_reply* r, void* ctx) {
+  const intptr_t what = reinterpret_cast<intptr_t>(ctx);
+  unsigned char* b = g_guest.load();
+  if (!PokeOn() || b == nullptr) { bridge_reply_err(r, "off (DK_BRIDGE_POKE=1 and a level running)"); return; }
+  if (what == 0 && argc >= 2) {
+    const uint32_t a = uint32_t(std::strtoul(argv[1], nullptr, 16));
+    const int n = argc >= 3 ? std::atoi(argv[2]) : 1;
+    for (int i = 0; i < n && i < 64; ++i) bridge_reply_line(r, "%08X %g", a + 4u * i, GuestF(b, a + 4u * i));
+  } else if (what == 1 && argc >= 3) {
+    const uint32_t a = uint32_t(std::strtoul(argv[1], nullptr, 16));
+    GuestSetF(b, a, float(std::atof(argv[2])));
+    bridge_reply_line(r, "%08X %g", a, GuestF(b, a));
+  } else if (what == 2 && argc >= 4) {
+    const int slot = std::atoi(argv[1]) & 7;
+    g_holds[slot].value.store(float(std::atof(argv[3])));
+    g_holds[slot].addr.store(uint32_t(std::strtoul(argv[2], nullptr, 16)));
+    bridge_reply_line(r, "slot %d holds %s at %s", slot, argv[3], argv[2]);
+  } else {
+    bridge_reply_err(r, "peekf <hex> [n] | pokef <hex> <float> | holdf <slot> <hex> <float>");
+  }
+}
+
 void CmdQuit(int argc, const char** argv, bridge_reply* r, void* ctx) {
   (void)argc;
   (void)argv;
@@ -759,6 +808,11 @@ void DkBridgeStart(rex::Runtime* runtime) {
   bridge_var_fn("switches", GetSwitches, nullptr, nullptr, "every DK_ switch this run started with");
   bridge_var_fn("pad", GetPad, nullptr, nullptr, "the bridge's virtual pad right now");
   bridge_cmd("quit", CmdQuit, nullptr, 0, "close the game the way its window's close button does");
+  if (PokeOn()) {
+    bridge_cmd("peekf", CmdMem, reinterpret_cast<void*>(intptr_t(0)), 0, "test: read floats at a guest address: peekf <hex> [n]");
+    bridge_cmd("pokef", CmdMem, reinterpret_cast<void*>(intptr_t(1)), 0, "test: write a float at a guest address: pokef <hex> <float>");
+    bridge_cmd("holdf", CmdMem, reinterpret_cast<void*>(intptr_t(2)), 0, "test: write a float there at every camera build: holdf <slot> <hex> <float>");
+  }
   // 2026-11-06 (Tefa: "light is too bright"): the headset picture's brightness dial (SDK patch 13), turned live.
   using DialFn = float* (*)();
   HMODULE gpu = GetModuleHandleW(L"rexgpu-xenos.dll");
@@ -777,13 +831,169 @@ void DkBridgeStop() {
   bridge_stop();
 }
 
+// ---- the player's view angles (2026-11-28) -----------------------------------------------------------------------
+// sub_82125EA8(r3, r4 = the player's client record, r5; f1) turns the sticks into the view angles. In the record
+// (angles in TURNS, pitch up positive): +1032 / +1036 the pitch / yaw the view is drawn with, +1044 / +1048 the pitch /
+// yaw it works on, +2108 +2112 / +2096 +2100 the pitch / yaw of the last two steps (it blends between them at its
+// start and stores both at its end). The aim-assist (sub_82126568) writes +1048 and +1036 together the same way.
+// This hook only watches and, for tests, overrides: aim.on=1 writes aim.yaw / aim.pitch into all of them after the
+// game's own work, each step.
+DECLARE_REX_FUNC(sub_82125EA8);
+
+namespace {
+// AIMING BY THE GUN (aim.gun = 1, DK_VR_AIM_GUN; 2026-11-28). Shots go where the GAME's view angles point. So after
+// the game's own stick step the angles are set to where the right controller points in the world, and the difference
+// to the body's own yaw is remembered: the next step's result minus that difference is the body again (the right
+// stick still turns the body), the camera hook turns the drawn view back by it (the picture stays body + head), and
+// the left stick is turned by it too (walking stays where the head looks). Pitch the same way; the drawn view is
+// level anyway (ctl.flat_view).
+int32_t g_aim_gun = [] { const char* e = std::getenv("DK_VR_AIM_GUN"); return e ? std::atoi(e) : 0; }();
+float g_aim_trim_yaw = [] { const char* e = std::getenv("DK_VR_AIM_TRIM_YAW"); return e ? float(std::atof(e)) : 0.0f; }();
+float g_aim_trim_pitch = [] { const char* e = std::getenv("DK_VR_AIM_TRIM_PITCH"); return e ? float(std::atof(e)) : 0.0f; }();
+std::atomic<float> g_gun_dir[3];
+std::atomic<int64_t> g_gun_ms{0};
+float g_aim_off_yaw_shown = 0.0f, g_aim_off_pitch_shown = 0.0f, g_aim_body_yaw = 0.0f;
+struct AimRec { uint32_t rec = 0; float off_yaw = 0.0f, off_pitch = 0.0f; };
+// The stick step is called for many records in turn (first try, 2026-11-28: a table of 4 lost its entries, each loss
+// folded the gun's offset into the body, and the view spun). The records are copies of one another handed on from
+// step to step, so the offset last written is ONE value for all of them; the table only counts how many there are.
+AimRec g_aim_last;
+int32_t g_aim_inherit = 1;
+int32_t g_aim_trace = 0, g_aim_who = 0;
+uint32_t g_aim_only = 0;
+uint32_t g_aim_tab[32];
+uint32_t g_aim_distinct = 0;
+AimRec* AimRecFor(uint32_t rec) {
+  bool known = false;
+  for (uint32_t i = 0; i < g_aim_distinct && i < 32u; ++i) known = known || g_aim_tab[i] == rec;
+  if (!known && g_aim_distinct < 32u) g_aim_tab[g_aim_distinct++] = rec;
+  return &g_aim_last;
+}
+float Wrap01(float t) { t -= std::floor(t); return t; }
+float WrapHalf(float t) { t -= std::floor(t + 0.5f); return t; }   // into -0.5 .. 0.5
+int32_t g_aim_on = 0;
+float g_aim_yaw = 0.0f, g_aim_pitch = 0.0f, g_aim_seen_yaw = 0.0f, g_aim_seen_pitch = 0.0f;
+uint32_t g_aim_rec = 0, g_aim_calls = 0, g_aim_recs = 0;
+void AimVars() {
+  static bool done = false;
+  if (done) return;
+  done = true;
+  bridge_var("aim.gun", BRIDGE_I32, &g_aim_gun, 1, "1 = in a level shots go where the right-hand gun points (the game's view angles follow the controller)");
+  bridge_var("aim.trim_yaw", BRIDGE_F32, &g_aim_trim_yaw, 1, "degrees added to the gun's direction, to the right");
+  bridge_var("aim.trim_pitch", BRIDGE_F32, &g_aim_trim_pitch, 1, "degrees added to the gun's direction, upward");
+  bridge_var("aim.right_sign", BRIDGE_F32, &g_aim_right_sign, 1, "+1 if a growing game yaw is a turn to the right, -1 if to the left");
+  bridge_var("aim.off_yaw", BRIDGE_F32, &g_aim_off_yaw_shown, 0, "turns the game's yaw is held away from the body's for the gun");
+  bridge_var("aim.off_pitch", BRIDGE_F32, &g_aim_off_pitch_shown, 0, "turns the game's pitch is held away from the body's for the gun");
+  bridge_var("aim.who", BRIDGE_I32, &g_aim_who, 1, "test: this many [AIM] who lines (every stick step, with its caller and record)");
+  bridge_var("aim.only", BRIDGE_U32, &g_aim_only, 1, "test: only this record is watched and written (0 = all)");
+  bridge_var("aim.trace", BRIDGE_I32, &g_aim_trace, 1, "test: this many [AIM] lines go into the log (every 7th stick step)");
+  bridge_var("aim.inherit", BRIDGE_I32, &g_aim_inherit, 1, "test: 1 = the step's result is taken to carry the offset written the step before");
+  bridge_var("aim.distinct", BRIDGE_U32, &g_aim_distinct, 0, "how many different records the stick step has worked on (32 = or more)");
+  bridge_var("aim.body_yaw", BRIDGE_F32, &g_aim_body_yaw, 0, "the body's own yaw, turns");
+  bridge_var("aim.on", BRIDGE_I32, &g_aim_on, 1, "test: 1 = aim.yaw / aim.pitch are written into the player's view angles every step");
+  bridge_var("aim.yaw", BRIDGE_F32, &g_aim_yaw, 1, "test: the yaw to write, in turns");
+  bridge_var("aim.pitch", BRIDGE_F32, &g_aim_pitch, 1, "test: the pitch to write, in turns (up positive)");
+  bridge_var("aim.seen_yaw", BRIDGE_F32, &g_aim_seen_yaw, 0, "the yaw the game's own stick step left (turns)");
+  bridge_var("aim.seen_pitch", BRIDGE_F32, &g_aim_seen_pitch, 0, "the pitch the game's own stick step left (turns)");
+  bridge_var("aim.rec", BRIDGE_U32, &g_aim_rec, 0, "the client record the stick step last worked on");
+  bridge_var("aim.recs", BRIDGE_U32, &g_aim_recs, 0, "how often that record changed");
+  bridge_var("aim.calls", BRIDGE_U32, &g_aim_calls, 0, "stick steps seen");
+}
+float LoadF(uint8_t* base, uint32_t a) { const uint32_t w = REX_LOAD_U32(a); float f; std::memcpy(&f, &w, 4); return f; }
+void StoreF(uint8_t* base, uint32_t a, float f) { uint32_t w; std::memcpy(&w, &f, 4); REX_STORE_U32(a, w); }
+}  // namespace
+
+REX_HOOK_RAW(sub_82125EA8) {
+  const uint32_t rec = ctx.r4.u32, who = ctx.r3.u32, third = ctx.r5.u32;
+  const float step_f1 = float(ctx.f1.f64);
+  __imp__sub_82125EA8(ctx, base);
+  AimVars();
+  ++g_aim_calls;
+  if (rec == 0u) return;
+  // The step runs for EVERY character's record, not only the player's (third try, 2026-11-28: the gun's direction was
+  // being written into everybody). aim.who: one trace line per call with who called it for which record.
+  if (g_aim_who > 0) {
+    --g_aim_who;
+    REXGPU_INFO("[AIM] who r3={:08X} rec={:08X} r5={:08X} f1={:.4f} rec.vt={:08X} r3.vt={:08X} r3+420={:08X} yaw={:.4f} "
+                "stick1020={:.4f} flags388={:08X}", who, rec, third, step_f1, REX_LOAD_U32(rec), who ? REX_LOAD_U32(who) : 0u,
+                who ? REX_LOAD_U32(who + 420u) : 0u, LoadF(base, rec + 1048u), LoadF(base, rec + 1020u), REX_LOAD_U32(rec + 388u));
+  }
+  if (g_aim_only != 0u && rec != g_aim_only) return;
+  if (rec != g_aim_rec) { g_aim_rec = rec; ++g_aim_recs; }
+  g_aim_seen_yaw = LoadF(base, rec + 1048u);
+  g_aim_seen_pitch = LoadF(base, rec + 1044u);
+  if (g_aim_on == 1) {
+    for (uint32_t off : {1036u, 1048u, 2096u, 2100u}) StoreF(base, rec + off, g_aim_yaw);
+    for (uint32_t off : {1032u, 1044u, 2108u, 2112u}) StoreF(base, rec + off, g_aim_pitch);
+    return;
+  }
+  AimRec* a = AimRecFor(rec);
+  // Second try, 2026-11-28: what the step leaves does NOT carry what was written into the record the step before
+  // (seen stayed 0.52697 while 0.053 was being added every step: the record is made afresh from somewhere else each
+  // time), so the step's own result IS the body. aim.inherit=1 brings the subtraction back for a test.
+  const float body_yaw = g_aim_inherit == 1 ? Wrap01(g_aim_seen_yaw - a->off_yaw) : g_aim_seen_yaw;
+  const float body_pitch = g_aim_inherit == 1 ? g_aim_seen_pitch - a->off_pitch : g_aim_seen_pitch;
+  float off_yaw = 0.0f, off_pitch = 0.0f;
+  const bool fresh = NowMs() - g_gun_ms.load(std::memory_order_relaxed) < 200;
+  if (g_aim_gun == 1 && fresh && dkview::InLevelNow()) {
+    const float fx = g_gun_dir[0].load(std::memory_order_relaxed), fy = g_gun_dir[1].load(std::memory_order_relaxed);
+    float fz = g_gun_dir[2].load(std::memory_order_relaxed);
+    fz = fz > 1.0f ? 1.0f : (fz < -1.0f ? -1.0f : fz);
+    if (fx * fx + fy * fy > 0.01f) {
+      const float yaw_t = (270.0f + std::atan2(fx, fy) * 57.29578f + g_aim_trim_yaw * g_aim_right_sign) / 360.0f;
+      float pitch_t = (std::asin(fz) * 57.29578f + g_aim_trim_pitch) / 360.0f;
+      pitch_t = pitch_t > 0.2f ? 0.2f : (pitch_t < -0.24f ? -0.24f : pitch_t);   // the game's own limits
+      off_yaw = WrapHalf(yaw_t - body_yaw);
+      off_pitch = pitch_t - body_pitch;
+    }
+  }
+  if (g_aim_gun == 1 || a->off_yaw != 0.0f || a->off_pitch != 0.0f) {
+    const float yaw = Wrap01(body_yaw + off_yaw), pitch = body_pitch + off_pitch;
+    for (uint32_t off : {1036u, 1048u, 2096u, 2100u}) StoreF(base, rec + off, yaw);
+    for (uint32_t off : {1032u, 1044u, 2108u, 2112u}) StoreF(base, rec + off, pitch);
+    // the level push works on the BODY's pitch, not on where the gun points
+    g_game_pitch_deg.store(body_pitch * 360.0f, std::memory_order_relaxed);
+    g_game_pitch_ms.store(NowMs(), std::memory_order_relaxed);
+  }
+  if (g_aim_gun == 1 && (g_aim_calls % 7u) == 0u && g_aim_trace > 0) {
+    --g_aim_trace;
+    REXGPU_INFO("[AIM] rec={:08X} seen=({:.4f} {:.4f}) prev_off=({:.4f} {:.4f}) body=({:.4f} {:.4f}) off=({:.4f} {:.4f}) "
+                "gun=({:.3f} {:.3f} {:.3f}) fresh={}", rec, g_aim_seen_yaw, g_aim_seen_pitch, a->off_yaw, a->off_pitch,
+                body_yaw, body_pitch, off_yaw, off_pitch, g_gun_dir[0].load(), g_gun_dir[1].load(), g_gun_dir[2].load(),
+                fresh ? 1 : 0);
+  }
+  a->off_yaw = off_yaw;
+  a->off_pitch = off_pitch;
+  g_aim_off_yaw.store(off_yaw, std::memory_order_relaxed);
+  g_aim_off_yaw_shown = off_yaw;
+  g_aim_off_pitch_shown = off_pitch;
+  g_aim_body_yaw = body_yaw;
+}
+
 namespace dkctl {
 
+void NoteGunDir(const float fwd[3]) {
+  for (int i = 0; i < 3; ++i) g_gun_dir[i].store(fwd[i], std::memory_order_relaxed);
+  g_gun_ms.store(NowMs(), std::memory_order_relaxed);
+}
+
+float AimYawOffsetTurns() { return g_aim_off_yaw.load(std::memory_order_relaxed); }
+
 void NoteGamePitch(float degrees) {
+  if (g_aim_gun == 1) return;   // with the gun aiming, the stick step itself reports the body's pitch
   g_game_pitch_deg.store(degrees, std::memory_order_relaxed);
   g_game_pitch_ms.store(NowMs(), std::memory_order_relaxed);
 }
 
 bool LevelViewNow() { return g_no_pitch == 1 && g_flat_view == 1 && dkview::InLevelNow(); }
+
+void GuestTick(unsigned char* base) {
+  if (!PokeOn()) return;
+  g_guest.store(base);
+  for (Hold& h : g_holds) {
+    const uint32_t a = h.addr.load();
+    if (a != 0u) GuestSetF(base, a, h.value.load());
+  }
+}
 
 }  // namespace dkctl

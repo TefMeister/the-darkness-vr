@@ -17,7 +17,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import dk_memfind as M
 
-TOL = 0.0008         # as a share of a full turn in each form
+TOL = 0.00002         # as a share of a full turn in each form
 CHUNK = 32 * 1024 * 1024
 
 

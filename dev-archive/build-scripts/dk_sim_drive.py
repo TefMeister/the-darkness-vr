@@ -36,6 +36,15 @@ else:
     p = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script],
                        capture_output=True, text=True)
     print(time.strftime("%H:%M:%S"), "launched", script, p.stdout.strip(), flush=True)
+    # 2026-11-28 (Tefa: "when you drive the game, do it in the background, with the game window still visible but not
+    # in focus", as with RE8): a watcher hands the front window back to Tefa whenever the game takes it; the game stays
+    # on the screen. It ends by itself a little after this run (never left running: it would fight a game Tefa starts).
+    away = os.path.expanduser("~/github-backups/visceral-re8-vr/dev-archive/native/tools/sim/bgaway.py")
+    if os.path.isfile(away) and os.environ.get("DK_DRIVE_FRONT") != "1":
+        watch_s = int(TITLE_WAIT_S + START_HOLD_S + A_PRESSES * (A_EVERY_S + A_HOLD_S) + idle + 20)
+        subprocess.Popen([sys.executable, away, "watch", "darknessrecomp.exe", str(watch_s), "--on-screen"],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        print(time.strftime("%H:%M:%S"), "focus watcher on for", watch_s, "s", flush=True)
 time.sleep(TITLE_WAIT_S)
 press("menu", START_HOLD_S)   # START = the menu button held
 for k in range(A_PRESSES):

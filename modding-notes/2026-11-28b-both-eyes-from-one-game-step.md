@@ -210,3 +210,53 @@ that, so to make shots follow the gun the game's own view angles must be written
   the block from the player's ClientData (the hand IK hook has it: IK object - 4384) so it is found by itself.
   Then: game yaw and pitch = the right hand's gun direction while the drawn view stays body + head.
 - `dk_memfind.py` now only runs its command line when started by itself (it ran on import).
+
+## Aiming by the gun: what was found, and why it is NOT in a port yet (2026-11-28 evening, simulator)
+
+Tefa, port b039 worn: "need to fix others stuff first, mainly aiming". Shots go where the GAME's view angles point;
+the head's turn and the hands are not part of them. The plan: write the right controller's direction into the game's
+view angles, turn the drawn view back by the difference, turn the left stick by it too.
+
+**Found** `[measured 2026-11-28, simulator, unless said]`:
+- The view angles live in a character's client record, in turns: +1032 / +1036 pitch / yaw the view is drawn with,
+  +1044 / +1048 the pitch / yaw the step works on, +2108 +2112 / +2096 +2100 the last two steps' pitch / yaw (blended
+  at the step's start, both stored at its end) `[inferred-static from sub_82125EA8 + measured]`. The hand IK's
+  ClientData (IK object - 4384) is such a record: its +0x408 / +0x40C were the pitch / yaw in three runs.
+- `sub_82125EA8(r3, r4 = record, r5; f1)` is the step that turns the sticks into the angles. `sub_82126568` is the
+  aim assist (it writes +1048 and +1036 together, with 0.2 strength, inside 384 / 768 units).
+- **The step runs for EVERY character**, not only the player: in one street, records of the player's kind (vtable
+  0x82061FE0) AND of everyone else's (0x82064FD0). Of the player's kind there were five records at once; four are
+  called with r3's vtable 0x82073750 and r5 = 0xCFFFD250, ONE with r3's vtable **0x82062030** and r5 = 0xD2B05920
+  (the r5 the other characters' steps have too). So one is the real one and four are copies (prediction or the
+  client side) `[hypothesis on measured, n=1 run]`.
+- A stick turn to the right makes the yaw GROW (0.527 -> 0.859).
+- Writing a fixed yaw into ALL records after every step turned the drawn view exactly (0.60 turns -> forward row
+  at -54.0 degrees; yaw in turns = (270 + atan2(fwd x, fwd y)) / 360) `[measured, n=1]`. Writing one field, or the
+  ClientData's fields alone from the camera hook, did nothing: they are overwritten each step.
+
+**Tried and not working** (source: `vr_bridge.cpp`, the hook on `sub_82125EA8`; `aim.gun`, default 0):
+1. Per-record bookkeeping in a table of 4: the table thrashed (32+ records), the offset folded into the body, the
+   view spun.
+2. One shared offset, "the step's result carries what was written": spun, because the gun's direction was being
+   written into every character's record.
+3. Limited by hand to the one record with r3's vtable 0x82062030 (`aim.only`): with the controller straight it was
+   stable (offset 0); with the controller 30 degrees right the record's yaw read back UNCHANGED each step (0.52697,
+   so its yaw is set from somewhere else before or in the step and what is written into +1048 does not carry), the
+   drawn view turned 30 degrees the wrong way (it was turned back for an offset the drawn record never had), and
+   the pitch DID carry (read back exactly 10 / 360), so the two angles behave differently.
+
+**So, open:** where the real player's yaw comes from at the start of its step (the +2096 / +2100 pair was written
+too; look at the record's owner r3, vtable 0x82062030, and at what the step copies in at its top), which record the
+camera and which the shot take their angles from, and whether writing the copies (vtable 0x82073750 callers) is
+what moved the camera in the all-records test. Next sitting: trace one step of the real record field by field
+(before / after), then a shot (where the bullet decal lands against the two angles). `MODEL: FABLE`.
+
+**State of the source:** the hook, the bridge test variables (`aim.*`), the test commands `peekf` / `pokef` /
+`holdf` (only with `DK_BRIDGE_POKE=1`) and the camera hook's turn-back are in the tree and compile; with `aim.gun=0`
+(the default) nothing is written and the turn-back is 0. NOT in any port: port b040 has none of it.
+
+Also from this sitting:
+- `dk_sim_drive.py` now starts a watcher that hands the front window back whenever the game takes it, the game
+  staying on the screen (Tefa: "do it in the background, with the game window still visible but not in focus", as
+  with RE8; the watcher is visceral-re8-vr's `bgaway.py watch <exe> <s> --on-screen`). `DK_DRIVE_FRONT=1` = off.
+- The test runs load the newest save, which is Tefa's own progress now.
