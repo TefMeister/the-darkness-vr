@@ -28,6 +28,7 @@ set(DARKNESSRECOMP_SOURCES
     src/vr_no_velocity.cpp
     src/vr_mem_probe.cpp
     src/vr_menu_quit.cpp
+    src/vr_begone.cpp
 )
 
 if(WIN32)

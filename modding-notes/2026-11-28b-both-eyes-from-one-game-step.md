@@ -1,0 +1,99 @@
+# Both eyes from one game step: the eye lag cure that leaves movement alone (2026-11-28, Fable, Build PC, simulator)
+
+Follows `2026-11-28-the-slow-drawing-method-had-come-back.md`. Tefa had worn the freeze (port b036): "the eye thing
+does seem to be gone! even though the game is back at Jackie moving at super speeds in segments and the controls
+respond in a lot of lag and it is jittery and unplayable". The job: one game moment for both eyes WITHOUT that.
+
+## A test that shows the broken movement with nobody in the headset
+
+`build-scripts/dk_try.py --walk`: after the idle measurement the pretend sticks (VR Bench) walk forward 3 s, back 3 s
+and turn right 3 s, and the game's own camera log (`[VP] CAMPOS`, 20 a second, switched on by `DK_CAM_LOG=1`; `=2`
+logs every camera build as `[VP] CAMALL`) gives the speeds. Results are appended to `gputrace/walks.txt` in the build
+tree. Simulator, 2 x 3, `rtv`, test folder `build-test-b037` `[measured 2026-11-28, n=1 each unless said]`:
+
+| How the second eye is made | Walk forward | Walk back | Turn | Eyes' frames apart |
+| --- | --- | --- | --- | --- |
+| freeze off (port b035) | 103.5 units/s (n=2: 103.5, 89.6) | 99.7 | 211.9 degrees/s (n=2: 211.9, 211.3) | 3 ms mean (earlier today) |
+| the freeze as worn (port b036's rule) | 0.5, in bursts up to 24 | 0.2 | 70, answered after 0.64 s | 0.00 |
+| the freeze with the replay (below) | 0.4 and 0.6 (n=2) | 475 in one run, 0.6 in the other | 137, answered 0.27-0.53 s | 0.00 |
+| **one game step, drawn twice** | 105 until a wall (see below) | 98.8, 98.5 (n=2) | 211.3, 211.8 (n=2) | 0.00 |
+
+So the simulator reproduces what Tefa wore: with the whole-frame freeze the walk is lost almost completely and comes
+in bursts, the turn is slow and late. That is the "super speeds in segments ... a lot of lag ... jittery".
+The walks of different rows are not all from the same spot (the level's start point moved between runs, most likely
+a checkpoint the walk itself reached `[hypothesis]`); in the one-step runs a wall stands 125 units ahead, so the
+forward figure there is the first 1.2 s (105 units/s from the every-0.1-s readings), then sliding along the wall.
+
+## What did not work: making the held clock consistent (the replay)
+
+Hypothesis: the exact freeze hands every reader the first eye's FRAME START, which is earlier than what most readers
+got during the first eye's frame, so their clocks step back every pair. Built `DK_FREEZE_REPLAY` (default 1): during a
+first eye's frame the values each call site of the clock got are written down in order, and in the second eye's frame
+the same site gets the same values in the same order; a site that reads more often carries on at the real pace.
+Result: the walk is as broken as before (table). `[disproved 2026-11-28: the stepping-back clock is not the cause, or
+not the only one]`. Frame by frame (`CAMALL`): with the freeze off the camera moves every frame; with any whole-frame
+freeze it moves only every 30-70 ms and the walk hardly at all. Why exactly was not found and no longer matters.
+
+## What works: the game step once, the draw step twice (`DK_EYES_ONE_STEP=1`)
+
+- The game thread's draw function is `sub_820E2058`: it asks the packet queue for a free packet (`sub_825A3FD8`,
+  called from 0x820E21A4), builds the camera (`sub_823F9B00`; `cam_in_packet` = all of them, `cam_outside` = 0),
+  fills the packet and hands it in (`sub_825A45A8`, from 0x820E2834) `[inferred-static + measured 2026-11-28]`.
+- The game loop does NOT draw every step: the draw function asks for a packet with a waiting time of 0 and skips the
+  picture when none is free (`lfd f1` = 0 at 0x820E219C; the retry with 0.5 s is behind a flag bit) `[inferred-static]`.
+  So game steps and pictures were never one to one.
+- The hook on `sub_820E2058` (`vr_probe_queue.inc`) runs it twice per game step with the same arguments: the first run
+  is the first eye on the real clock, every clock read written down; the second run is the other eye, with the
+  replay answering every clock read as in the first run. Input, movement and simulation run once per pair on the
+  real clock; nothing outside the draw function ever sees a held clock. `DK_FREEZE` is not looked at in this mode.
+- The second run's request for a packet is given a waiting time of 0.25 s (the acquire hook sets `f1`), otherwise the
+  second eye was skipped 42,439 times of 42,821 `[measured, the first try]`. After: `no_second=0` of 11,707 pairs.
+- A lost run cannot swap the eyes: before the first run the game sequence number is made even (`realigned`, 1 a run).
+- New log line `[VP] REPLAY on= same= more_reads= unseen= sites_max= | one_step= steps= no_first= no_second=
+  realigned=` every 300 swaps.
+
+Measured, simulator `[measured 2026-11-28, n=3 runs]`: 180.0 game frames = 90.0 eye pairs a second (the simulator's
+cap), the eyes' frame starts 0.00 ms apart (mean and max), 11 call sites replayed, 6 log errors (the usual number).
+The left eye's picture from the simulator shows the world, the light and both arms as before; the simulator's stereo
+check passes (-17 px) `[measured, n=1]`. The right eye's picture was not looked at by itself (the preview holds the
+left eye only).
+
+## The BeG0nE recorders are in (`vr_begone.cpp`, new)
+
+Copies of the plugin's `jitterlog.h` and `ghosthand.h` in `src/begone/`. They start at the first head sample of a
+headset session (a flat run writes nothing) and stop when the game ends; `DK_BEGONE=0` switches them off. The place
+is named `openxr-sim` when `XR_RUNTIME_JSON` names the simulator, else `openxr-headset`.
+- Camera jitter: the head sample (`vr_xr_head.cpp`), the game camera of each first eye (the camera hook), one line
+  per controller read, a present line per pair (the second eye's swap).
+- Ghost hand: `real` = the controller's point in world units (what `vr_hand_ik.cpp` asks the hand solver for),
+  `game` = the position row of the solver's hand matrix at `sub_821EE4E0` `[hypothesis: that row is the solved grip
+  position; not checked against a picture]`.
+First run: a 1.0 MB jitter file and a 0.7 MB ghost hand file for one 2.5 minute simulator run; the jitter checker
+reads the file ("the head hardly turned", which is true on the simulator) `[measured, n=1]`. NOT seen yet: the rider
+filing them as reports for the-darkness-vr (`begone.py report ... --game the-darkness-vr` said none a few minutes
+after the run).
+
+## Port b037 (saved build b038)
+
+`C:/NonSteam/the-darkness/build-home-xr-b037` = port b035 + the new exe (7e6d86d53c43141d...) + `DK_EYES_ONE_STEP = "1"`
+in the three start scripts. The Desktop icon starts it. Back to port b035: its own folder's script, or the switch to 0.
+Port b036 (the freeze) stays in `build-held-xr-b036`. Not worn.
+
+## NOT established
+
+- Anything in the headset. To hear from Tefa: is the eye lag gone as with port b036; does walking, turning and
+  shooting feel as in port b035; is anything in ONE eye only (the HUD, the weapon icons, muzzle flashes, blood,
+  sparks, subtitles: anything the game queues once per game step would be drawn by the first run and missing in the
+  second); the frame rate in the busy places.
+- The game's animation and effects at 72 pairs: the game now steps once per pair instead of once per eye.
+- Why a whole-frame freeze loses the walk.
+
+## Things that went wrong on the way
+
+- The compiler on this PC changed while this session was building (the full scan's installs were still running; its
+  own "no full scan is running" answer came before they ended). A CMake re-run then failed on the SDK's precompiled
+  headers ("built from a different branch"); the SDK's *.pch in the port's build tree were cleared and it built
+  (520 steps). The generated code's own precompiled header (`darknessrecomp_recomp`, 2026-11-10) is still from the
+  older compiler: the next change that recompiles generated code will need it cleared (`home_stale_pch.bat`).
+- `dk_try.py --shot` gave pure black pictures (every pixel 0) in three runs, the freeze-off one too: the window grab,
+  not the game. The simulator's own picture (`capture_screenshot`) worked. Not looked into.

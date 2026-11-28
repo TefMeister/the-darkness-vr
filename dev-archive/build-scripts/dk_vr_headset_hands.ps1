@@ -11,6 +11,9 @@ $env:DK_STEREO_PERIOD = "1"
 $env:DK_CAM_EYE = "1.25"
 # 2026-10-29: the freeze off for the speed test (Tefa: "Jackie still moves at super speeds"); dk_vr_headset_hands_freeze.ps1 keeps it on
 $env:DK_FREEZE = "0"
+# 2026-11-28 (port b037): BOTH EYES FROM ONE GAME STEP. The game's draw step runs twice per game step, once per eye, so both eyes
+# show the same game moment (the cure for "eye lag") while movement, input and the game's clock are left alone. 0 = off (port b035).
+$env:DK_EYES_ONE_STEP = "1"
 # 2026-10-29: the screen effects off (Tefa: "motion blur is so blurry")
 $env:DK_VR_SCREEN_FX_OFF = "1"
 $env:DK_EYE_BY_PACKET = "1"

@@ -29,6 +29,13 @@ DECLARE_REX_FUNC(sub_825A3FD8);
 REX_HOOK_RAW(sub_825A3FD8) {
   const uint32_t caller = static_cast<uint32_t>(ctx.lr);
 
+  // One step, second eye (2026-11-28): the game asks with no waiting time and skips the picture when no packet is
+  // free. That is right for a first eye; the second eye of a pair must not be skipped, so it waits (the main thread
+  // frees a packet as soon as it has played one). First try: 42,439 of 42,821 second eyes were skipped.
+  if (t_one_second && caller == kAcquireLrGame) {
+    ctx.f1.f64 = 0.25;
+  }
+
   ++t_in_queue_wait;  // fx2: its clock polls (the wait for a free packet) are never pinned
   __imp__sub_825A3FD8(ctx, base);
   --t_in_queue_wait;
@@ -123,7 +130,26 @@ REX_HOOK_RAW(sub_825A45A8) {
     const uint64_t this_frame_start = t_gc.frame_start;
     t_gc.first_pending = true;
     t_gc.pin = false;
-    if (ByPacket() && Stereo().freeze) {
+    // The replay (2026-11-28): after a second eye's submit the next frame is a first eye, so its reads are written
+    // down afresh; after a first eye's submit the table is kept and played from its start.
+    if (t_rp.used > g_rp_sites_max.load(std::memory_order_relaxed)) {
+      g_rp_sites_max.store(t_rp.used, std::memory_order_relaxed);
+    }
+    if (!EyesOneStep()) {
+      g_rp_record = false;
+    }
+    if (ByPacket() && Stereo().freeze && FreezeReplay() && !EyesOneStep()) {
+      if (SecondEye(g_game_seq.load(std::memory_order_relaxed) + 1u)) {
+        for (int i = 0; i < t_rp.used; ++i) {
+          t_rp.site[i].n_play = 0;
+        }
+        t_rp.pin_real = 0;
+      } else {
+        t_rp.used = 0;
+        g_rp_record = true;
+      }
+    }
+    if (ByPacket() && Stereo().freeze && !EyesOneStep()) {
       const uint32_t next_seq = g_game_seq.load(std::memory_order_relaxed) + 1u;
       if (SecondEye(next_seq)) {
         // The next frame is a second eye: give it this (first-eye) frame's start time.
@@ -136,6 +162,64 @@ REX_HOOK_RAW(sub_825A45A8) {
         g_pinned_packets.fetch_add(1, std::memory_order_relaxed);
       }
     }
+  }
+}
+
+// The game thread's draw function: one call takes a packet, builds the camera, fills the packet and hands it in.
+// With DK_EYES_ONE_STEP=1 it is run twice per game step, once per eye (see EyesOneStep above).
+DECLARE_REX_FUNC(sub_820E2058);
+
+REX_HOOK_RAW(sub_820E2058) {
+  if (!ByPacket() || !EyesOneStep() || Stereo().period != 1) {
+    __imp__sub_820E2058(ctx, base);
+    return;
+  }
+  const auto r3 = ctx.r3, r4 = ctx.r4, r5 = ctx.r5, r6 = ctx.r6, r7 = ctx.r7, r8 = ctx.r8, r9 = ctx.r9, r10 = ctx.r10;
+  const auto lr = ctx.lr;
+
+  // The first run must be a first eye (an even game sequence number): put the count right if a run was lost.
+  if (SecondEye(g_game_seq.load(std::memory_order_relaxed) + 1u)) {
+    g_game_seq.fetch_add(1, std::memory_order_relaxed);
+    g_one_realigned.fetch_add(1, std::memory_order_relaxed);
+  }
+  const uint32_t seq_before = g_game_seq.load(std::memory_order_relaxed);
+
+  // First eye: the real clock, every read written down.
+  t_gc.pin = false;
+  t_gc.first_pending = true;
+  t_rp.used = 0;
+  g_rp_record = true;
+  __imp__sub_820E2058(ctx, base);
+  g_rp_record = false;
+  if (t_rp.used > g_rp_sites_max.load(std::memory_order_relaxed)) {
+    g_rp_sites_max.store(t_rp.used, std::memory_order_relaxed);
+  }
+  const uint32_t seq_first = g_game_seq.load(std::memory_order_relaxed);
+  if (seq_first == seq_before) {
+    g_one_no_first.fetch_add(1, std::memory_order_relaxed);  // no packet was taken: nothing was drawn
+    return;
+  }
+
+  // Second eye: the same call again, every clock read answered as in the first run.
+  ctx.r3 = r3; ctx.r4 = r4; ctx.r5 = r5; ctx.r6 = r6; ctx.r7 = r7; ctx.r8 = r8; ctx.r9 = r9; ctx.r10 = r10;
+  ctx.lr = lr;
+  for (int i = 0; i < t_rp.used; ++i) {
+    t_rp.site[i].n_play = 0;
+  }
+  t_rp.pin_real = 0;
+  t_gc.pin = true;
+  t_gc.k = 0;
+  t_gc.pin_calls = 0;
+  t_gc.pin_since = std::chrono::steady_clock::now();
+  t_gc.first_pending = true;
+  g_fx2_pins.fetch_add(1, std::memory_order_relaxed);
+  t_one_second = true;
+  __imp__sub_820E2058(ctx, base);
+  t_one_second = false;
+  t_gc.pin = false;
+  g_one_steps.fetch_add(1, std::memory_order_relaxed);
+  if (g_game_seq.load(std::memory_order_relaxed) == seq_first) {
+    g_one_no_second.fetch_add(1, std::memory_order_relaxed);
   }
 }
 

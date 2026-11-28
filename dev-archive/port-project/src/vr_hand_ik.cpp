@@ -40,6 +40,7 @@ extern "C" {
 #include "vr_hand_pose.h"
 #include "vr_hand_poser_link.h"
 #include "vr_xr_head.h"
+#include "vr_begone.h"
 
 namespace {
 
@@ -294,6 +295,7 @@ void Feed(uint8_t* base, uint32_t ik) {
     for (int hand = 0; hand < 2; ++hand) {   // 0 left, 1 right
       if (!(h.flags & kPosValid[hand])) continue;
       ControllerPoint(h, hand, rows, pts[hand]);
+      if (ik == g_player) dkbg::HandReal(hand, true, pts[hand]);   // BeG0nE: where the controller says the hand is
       const int chain = hand == 1 ? (g_right_chain & 1) : 1 - (g_right_chain & 1);
       WriteChain(base, ik, chain, pts[hand], flags);
       wrote = true;
@@ -410,6 +412,10 @@ REX_HOOK_RAW(sub_821EE4E0) {
         float hm[3][3], out[3][3];
         for (int k = 0; k < 3; ++k)
           for (int i = 0; i < 3; ++i) hm[k][i] = GuestFloat(base, target + 16u * k + 4u * i);
+        if (ik == g_player) {   // BeG0nE: where the game's hand solver puts the hand (the matrix's position row)
+          const float gp[3] = {GuestFloat(base, target + 48u), GuestFloat(base, target + 52u), GuestFloat(base, target + 56u)};
+          dkbg::HandGame(hand, gp);
+        }
         if (dkpose::HandRows(hand, hm, c, out)) {
           for (int k = 0; k < 3; ++k)
             for (int i = 0; i < 3; ++i) StoreGuestFloat(base, target + 16u * k + 4u * i, out[k][i]);

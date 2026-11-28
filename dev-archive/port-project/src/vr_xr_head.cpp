@@ -31,6 +31,7 @@
 
 #include "vr_xr_head.h"
 #include "vr_wide_view.h"
+#include "vr_begone.h"
 
 namespace {
 
@@ -119,6 +120,8 @@ void SampleHands(const float o[4], const float p[3]) {
   dkxr::HandSample h;
   uint32_t id = 0;
   fn(&id, h.grip[0], h.grip[1], &h.flags);
+  dkbg::Hand(0, (h.flags & 0x02u) != 0u, h.grip[0]);   // BeG0nE: one line per controller read
+  dkbg::Hand(1, (h.flags & 0x20u) != 0u, h.grip[1]);
   for (int i = 0; i < 4; ++i) h.head_q[i] = o[i];
   for (int i = 0; i < 3; ++i) h.head_p[i] = p[i];
   std::lock_guard<std::mutex> lock(g_hands_mu);
@@ -133,6 +136,7 @@ uint32_t Sample() {
   const SampleFn fn = Sampler();
   const bool ok = fn && fn(&id, o, p);
   ++(ok ? g_samples : g_none);
+  if (ok) dkbg::Head(o, p);   // BeG0nE: the head pose was just read
   if (ok) SampleHands(o, p);
   if (ok) {
     float x = o[0], y = o[1], z = o[2];

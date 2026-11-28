@@ -123,6 +123,7 @@
 
 #include "vr_xr_head.h"
 #include "vr_wide_view.h"
+#include "vr_begone.h"
 
 extern "C" {
 #include "bridge/bridge.h"   // bridge_frame_mark(), once per shown frame (vr_probe_frame.inc)
@@ -431,6 +432,79 @@ double FreezeCapMs() {
   }();
   return v;
 }
+
+// DK_FREEZE_REPLAY (default 1; 2026-11-28). The exact freeze handed every reader the first eye's FRAME START plus a
+// tick, which is EARLIER than what most readers got during the first eye's frame: for them the clock stepped back by
+// up to a frame, every pair. Worn twice (2026-10-29, 2026-11-28): the eyes agree, but "Jackie moving at super speeds
+// in segments and the controls respond in a lot of lag and it is jittery". With the replay nobody's clock ever steps
+// back: during a first eye's frame the values each call site got are written down in order, and in the second eye's
+// frame the same call site gets the same values in the same order (elapsed time zero for every reader). A site that
+// reads more often than it did (or was not seen) carries on from its last value at the real clock's pace, so a wait
+// loop still ends. 0 = the old rule (DK_FREEZE_EXACT decides which).
+bool FreezeReplay() {
+  static const bool v = EnvFlag("DK_FREEZE_REPLAY", true);
+  return v;
+}
+// DK_CAM_LOG=1: the camera's place and heading into the log 20 times a second ([VP] CAMPOS), for the speed test
+// (dk_try.py --walk). Off by default.
+bool CamLog() {
+  static const bool v = [] {
+    const char* e = std::getenv("DK_CAM_LOG");  // 1 = 20 times a second, 2 = every camera build as well
+    return e != nullptr && (e[0] == '1' || e[0] == '2');
+  }();
+  return v;
+}
+
+// DK_EYES_ONE_STEP=1 (2026-11-28): BOTH EYES FROM ONE GAME STEP. The whole-frame freeze ran a full game step for the
+// second eye with the clock held; measured on the simulator the same day (dk_try.py --walk), that loses the walk
+// almost completely (0.5 units a second against 103, then bursts of 475) with the old rule AND with the replay, and
+// it is what Tefa wore twice as "super speeds in segments ... a lot of lag ... jittery". So the game step is left
+// alone: only the game thread's DRAW function (sub_820E2058, which takes the packet, builds the camera, fills the
+// packet and hands it in) is run a second time for the other eye, and only inside that second run are the clock reads
+// of the first run replayed. Input, movement and simulation run once per pair, on the real clock. With this on,
+// DK_FREEZE is not looked at.
+bool EyesOneStep() {
+  static const bool v = EnvFlag("DK_EYES_ONE_STEP", false);
+  return v;
+}
+std::atomic<uint64_t> g_one_steps{0}, g_one_no_first{0}, g_one_no_second{0}, g_one_realigned{0};
+thread_local bool t_one_second = false;  // the game thread is inside the second eye's run of the draw function
+
+constexpr int kReplaySites = 96;
+constexpr int kReplayPerSite = 32;
+struct ReplaySite {
+  uint32_t key = 0;
+  uint16_t n_rec = 0, n_play = 0;
+  uint64_t last_v = 0, last_real = 0;
+  uint64_t v[kReplayPerSite];
+};
+struct Replay {
+  ReplaySite site[kReplaySites];
+  int used = 0;
+  uint64_t frame_last_v = 0;  // the last value anyone got in the first eye's frame
+  uint64_t pin_real = 0;      // the real clock at the first pinned read
+};
+thread_local Replay t_rp;
+ReplaySite* ReplaySiteFor(uint32_t key, bool create) {
+  for (int i = 0; i < t_rp.used; ++i) {
+    if (t_rp.site[i].key == key) {
+      return &t_rp.site[i];
+    }
+  }
+  if (!create || t_rp.used >= kReplaySites) {
+    return nullptr;
+  }
+  ReplaySite& n = t_rp.site[t_rp.used++];
+  n.key = key;
+  n.n_rec = 0;
+  n.n_play = 0;
+  n.last_v = 0;
+  n.last_real = 0;
+  return &n;
+}
+std::atomic<uint64_t> g_rp_same{0}, g_rp_more{0}, g_rp_unseen{0};
+std::atomic<int> g_rp_sites_max{0};
+thread_local bool g_rp_record = false;  // true while the game thread is in a first eye's frame with the replay on
 
 // The game thread's own clock state. Only the game thread touches it, so it is thread_local.
 struct GameClock {

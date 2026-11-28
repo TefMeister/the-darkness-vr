@@ -59,6 +59,9 @@ REX_HOOK_RAW(sub_82867620) {
     slot.tag.store(((g_swap_index + 1u) << 8) | static_cast<uint64_t>(eye + 8), std::memory_order_release);
     ++g_swap_index;
 
+    if (eye == 1) {
+      dkbg::Present();  // BeG0nE: the second eye's swap completes a pair
+    }
     if (eye >= 0) {
       ++g_sw_eye[eye];
       if (eye == g_sw_last_eye) {
@@ -102,6 +105,10 @@ REX_HOOK_RAW(sub_82867620) {
         }
       }
       REXGPU_INFO("[VP] PINCALLERS{}", callers.empty() ? std::string(" none") : callers);
+      REXGPU_INFO("[VP] REPLAY on={} same={} more_reads={} unseen={} sites_max={} | one_step={} steps={} "
+                  "no_first={} no_second={} realigned={}", FreezeReplay() ? 1 : 0,
+                  ld(g_rp_same), ld(g_rp_more), ld(g_rp_unseen), g_rp_sites_max.load(std::memory_order_relaxed),
+                  EyesOneStep() ? 1 : 0, ld(g_one_steps), ld(g_one_no_first), ld(g_one_no_second), ld(g_one_realigned));
       for (int which = 0; which < 2; ++which) {
         std::string w;
         for (const CallerCount& c : (which == 0 ? g_pin_wrap1 : g_pin_wrap2)) {
@@ -261,6 +268,41 @@ REX_HOOK_RAW(sub_823F9B00) {
 
   dkxr::NoteView(base, out);  // the hand hooks read the newest camera from here (2026-10-28)
 
+  if (sign > 0.0f) {  // BeG0nE: the game camera was just written (once per pair, at its first eye)
+    float r[3], d[3], f[3], pp[3];
+    for (uint32_t i = 0; i < 3u; ++i) {
+      r[i] = LoadGuestFloat(base, out + kRowRight + 4u * i);
+      d[i] = LoadGuestFloat(base, out + kRowUp + 4u * i);
+      f[i] = LoadGuestFloat(base, out + kRowFwd + 4u * i);
+      pp[i] = LoadGuestFloat(base, out + kPos + 4u * i);
+    }
+    dkbg::Camera(r, d, f, pp);
+  }
+
+  if (CamLog()) {
+    static std::atomic<int64_t> next_ms{0};
+    const int64_t now_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+                               std::chrono::steady_clock::now().time_since_epoch()).count();
+    int64_t due = next_ms.load(std::memory_order_relaxed);
+    static const bool every = [] { const char* e = std::getenv("DK_CAM_LOG"); return e != nullptr && e[0] == '2'; }();
+    if (every) {
+      // DK_CAM_LOG=2: every camera build, with the frame it belongs to and the clock that frame started with.
+      const int64_t us = std::chrono::duration_cast<std::chrono::microseconds>(
+                             std::chrono::steady_clock::now().time_since_epoch()).count();
+      REXGPU_INFO("[VP] CAMALL us={} out=0x{:08X} seq={} pin={} start={} pos=({:.3f} {:.3f} {:.3f}) fwd=({:.5f} {:.5f} {:.5f})",
+                  us, out, t_packet.has ? t_packet.game_seq : 0u, t_gc.pin ? 1 : 0, t_gc.frame_start,
+                  LoadGuestFloat(base, out + kPos), LoadGuestFloat(base, out + kPos + 4u),
+                  LoadGuestFloat(base, out + kPos + 8u), LoadGuestFloat(base, out + kRowFwd),
+                  LoadGuestFloat(base, out + kRowFwd + 4u), LoadGuestFloat(base, out + kRowFwd + 8u));
+    }
+    if (now_ms >= due && next_ms.compare_exchange_strong(due, now_ms + 50)) {
+      REXGPU_INFO("[VP] CAMPOS ms={} out=0x{:08X} pos=({:.3f} {:.3f} {:.3f}) fwd=({:.5f} {:.5f} {:.5f})", now_ms, out,
+                  LoadGuestFloat(base, out + kPos), LoadGuestFloat(base, out + kPos + 4u),
+                  LoadGuestFloat(base, out + kPos + 8u), LoadGuestFloat(base, out + kRowFwd),
+                  LoadGuestFloat(base, out + kRowFwd + 4u), LoadGuestFloat(base, out + kRowFwd + 8u));
+    }
+  }
+
   const StereoSettings& stereo = Stereo();
   if (stereo.cam_eye == 0.0f) {
     return;
@@ -318,6 +360,8 @@ REX_HOOK_RAW(sub_828A7DB8) {
       return;
     }
     uint64_t v = real;
+    // Who reads: the caller, or for the seconds wrapper (everyone's return address is the same) the wrapper's caller.
+    const uint32_t site_key = (caller_lr == 0x820CB6F0u) ? t_wrap_lr1 : caller_lr;
     if (t_gc.pin && t_in_queue_wait > 0) {
       g_fx2_exempt_calls.fetch_add(1, std::memory_order_relaxed);
     } else if (t_gc.pin) {
@@ -327,7 +371,31 @@ REX_HOOK_RAW(sub_828A7DB8) {
         t_gc.pin = false;  // never stall: let go, and count it
         g_fx2_capped.fetch_add(1, std::memory_order_relaxed);
       } else {
-        v = FreezeExact() ? t_gc.hold + (++t_gc.k) : t_gc.last_returned + 1u;
+        if (FreezeReplay()) {
+          if (t_rp.pin_real == 0u) {
+            t_rp.pin_real = real;
+          }
+          ReplaySite* site = ReplaySiteFor(site_key, false);
+          if (site != nullptr && site->n_play < site->n_rec) {
+            v = site->v[site->n_play++];  // what this reader got at the same point of the first eye's frame
+            g_rp_same.fetch_add(1, std::memory_order_relaxed);
+          } else if (site != nullptr && site->n_rec > 0u) {
+            v = site->last_v + (real - site->last_real);  // reads more often than it did: on at the real pace
+            g_rp_more.fetch_add(1, std::memory_order_relaxed);
+          } else {
+            v = t_rp.frame_last_v + (real - t_rp.pin_real);  // not seen in the first eye's frame
+            g_rp_unseen.fetch_add(1, std::memory_order_relaxed);
+          }
+          if (v > real) {
+            v = real;
+          }
+          if (site != nullptr) {
+            site->last_v = v;
+            site->last_real = real;
+          }
+        } else {
+          v = FreezeExact() ? t_gc.hold + (++t_gc.k) : t_gc.last_returned + 1u;
+        }
         ++t_gc.pin_calls;
         g_fx2_pinned_calls.fetch_add(1, std::memory_order_relaxed);
         CountPinCaller(caller_lr);
@@ -343,6 +411,15 @@ REX_HOOK_RAW(sub_828A7DB8) {
     }
     if (!t_gc.pin && v <= t_gc.last_returned) {
       v = t_gc.last_returned + 1u;  // after a hold ends the real clock is far ahead; this is a guard
+    }
+    if (!t_gc.pin && t_in_queue_wait == 0 && g_rp_record) {
+      // A first eye's frame: write down what each reader gets, for the second eye's frame to get again.
+      if (ReplaySite* site = ReplaySiteFor(site_key, true)) {
+        if (site->n_rec < kReplayPerSite) {
+          site->v[site->n_rec++] = v;
+        }
+      }
+      t_rp.frame_last_v = v;
     }
     if (t_gc.first_pending && t_in_queue_wait == 0) {
       t_gc.first_pending = false;
