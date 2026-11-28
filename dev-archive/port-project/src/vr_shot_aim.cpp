@@ -18,6 +18,9 @@
 //                  own (row shot.barrel_row), so the shot leaves along the barrel that is seen.
 //   sub_82325530   the matrix the projectile is made with: logged (shot.final_off), nothing changed unless the
 //                  test switch shot.pos is 1.
+//   sub_8231DF38   a projectile hit something (r5 = the hit point): for the player's last shot, how far the hit
+//                  lies off the line the projectile was started on (shot.hit_off, degrees) and how far away
+//                  (shot.hit_dist). Read only. [compile-verified 2026-11-28, not run]
 //   shot.log > 0   that many [SHOT] lines go into the log.
 
 #include "generated/default/darknessrecomp_pch.h"
@@ -53,6 +56,9 @@ constexpr int kLastRow = 2;                // a matrix has direction rows 0..2
 constexpr uint32_t kItemGunAttach = 392u;  // the attach point on the gun model (the muzzle), -1 = none
 constexpr uint32_t kItemBodyAttach = 474u; // the attach point on the body model (a byte)
 constexpr uint32_t kItemHandBone = 483u;   // the hand's bone (a byte)
+constexpr uint32_t kClusterOwner = 626u;   // the projectile cluster's shooter: u16, the object number times 8
+constexpr uint32_t kOwnerShift = 3u;
+constexpr float kMinHitDist = 1.0f;        // a hit nearer the muzzle than this gives no angle
 constexpr uint32_t kItemFlags = 580u;      // bit 0x10000000: the shot's direction comes from the muzzle matrix too
 
 int EnvInt(const char* name, int fallback) { const char* e = std::getenv(name); return e ? std::atoi(e) : fallback; }
@@ -69,7 +75,12 @@ float g_trim_yaw = EnvFloat("DK_VR_SHOT_TRIM_YAW", 0.0f);
 float g_trim_pitch = EnvFloat("DK_VR_SHOT_TRIM_PITCH", 0.0f);
 float g_muzzle = EnvFloat("DK_VR_SHOT_MUZZLE", 0.0f);
 uint32_t g_obj = 0, g_calls = 0, g_set = 0, g_last_obj = 0, g_last_self = 0;
-float g_last_off_deg = 0.0f, g_barrel_off_deg = 0.0f, g_final_off_deg = 0.0f;
+float g_last_off_deg = 0.0f, g_barrel_off_deg = 0.0f, g_final_off_deg = 0.0f, g_hit_off_deg = 0.0f, g_hit_dist = 0.0f;
+uint32_t g_hits = 0;
+// The line the player's last projectile was started on (written at the spawn, read at the hit; another thread may
+// run the hit, so each float is its own atomic: a torn read costs one wrong test line, never the game).
+std::atomic<float> g_line_start[3], g_line_dir[3];
+std::atomic<bool> g_have_line{false};
 
 struct HandNote {
   std::atomic<float> fwd[3], pos[3];
@@ -110,6 +121,9 @@ void Vars() {
   bridge_var("shot.last_self", BRIDGE_U32, &g_last_self, 0, "the weapon item of the last shot");
   bridge_var("shot.last_off", BRIDGE_F32, &g_last_off_deg, 0, "degrees between the game's direction and the controller's at the last re-aimed shot");
   bridge_var("shot.barrel_off", BRIDGE_F32, &g_barrel_off_deg, 0, "degrees between the gun model's barrel and the controller's direction at the last shot");
+  bridge_var("shot.hits", BRIDGE_U32, &g_hits, 0, "projectile hits of the player's seen");
+  bridge_var("shot.hit_off", BRIDGE_F32, &g_hit_off_deg, 0, "degrees between the last hit (seen from the muzzle) and the line the shot was started on");
+  bridge_var("shot.hit_dist", BRIDGE_F32, &g_hit_dist, 0, "world units from the muzzle to the last hit");
   bridge_var("shot.final_off", BRIDGE_F32, &g_final_off_deg, 0, "degrees between the projectile's direction and the controller's at the last shot (the spread is in it)");
 }
 
@@ -277,9 +291,42 @@ REX_HOOK_RAW(sub_82325530) {
     if (g_pos == 1 && Hand(t_live.hand, hf, hp))   // test: the start from the controller too
       for (uint32_t i = 0; i < 3u; ++i) StoreF(base, fin + kMatPos + 4u * i, hp[i] + g_muzzle * f[i]);
     if (t_live.have_gun) g_final_off_deg = AngleDeg(f, t_live.gun);
+    for (int i = 0; i < 3; ++i) {
+      g_line_dir[i].store(f[i], std::memory_order_relaxed);
+      g_line_start[i].store(LoadF(base, fin + kMatPos + 4u * uint32_t(i)), std::memory_order_relaxed);
+    }
+    g_have_line.store(true, std::memory_order_relaxed);
     if (g_log > 0)
       REXGPU_INFO("[SHOT] final fwd=({:.3f} {:.3f} {:.3f}) start=({:.1f} {:.1f} {:.1f}) controller=({:.3f} {:.3f} {:.3f}) off={:.2f}", f[0], f[1],
                   f[2], f[12], f[13], f[14], t_live.gun[0], t_live.gun[1], t_live.gun[2], g_final_off_deg);
   }
   __imp__sub_82325530(ctx, base);
+}
+
+// A projectile hit something: r3 = the cluster, r4 = the projectile's index, r5 = the hit point (3 floats), r6 = the
+// hit object's number (dossier 6k). For the player's shots only, and nothing is changed.
+DECLARE_REX_FUNC(sub_8231DF38);
+
+REX_HOOK_RAW(sub_8231DF38) {
+  const uint32_t cluster = ctx.r3.u32, at = ctx.r5.u32;
+  if (cluster != 0u && at != 0u && g_obj != 0u && g_have_line.load(std::memory_order_relaxed) &&
+      (uint32_t(REX_LOAD_U16(cluster + kClusterOwner)) >> kOwnerShift) == g_obj) {
+    float hit[3], start[3], dir[3], to[3];
+    for (int i = 0; i < 3; ++i) {
+      hit[i] = LoadF(base, at + 4u * uint32_t(i));
+      start[i] = g_line_start[i].load(std::memory_order_relaxed);
+      dir[i] = g_line_dir[i].load(std::memory_order_relaxed);
+    }
+    const float dist = Dist(hit, start);
+    ++g_hits;
+    g_hit_dist = dist;
+    if (dist > kMinHitDist) {
+      for (int i = 0; i < 3; ++i) to[i] = (hit[i] - start[i]) / dist;
+      g_hit_off_deg = AngleDeg(to, dir);
+    }
+    if (g_log > 0)
+      REXGPU_INFO("[SHOT] hit at=({:.1f} {:.1f} {:.1f}) object={} dist={:.1f} off_line={:.2f} index={}", hit[0], hit[1], hit[2], ctx.r6.u32,
+                  dist, g_hit_off_deg, ctx.r4.u32);
+  }
+  __imp__sub_8231DF38(ctx, base);
 }

@@ -1816,3 +1816,202 @@ a pure MODEL matrix, nothing from the camera.
 - Crosshair / aim point source (question 5): not looked at.
 - The left trigger's press path; the meaning of inputs 2, 3, 5; the 0x10000000 flag's source; the
   projectile flight code; which template uses which class.
+
+## 6k. The projectile's flight and hit, the `weapontargeting` flag, the aim assist's target (2026-11-28, `/pd`, static; the game was not launched)
+
+What matters for aiming, in short (all `[inferred-static 2026-11-28]` unless said; nothing here has been run):
+
+- **Correction to 6j:** `sub_8231DF38` is the projectile's HIT handler, not its flight. The flight step is
+  `sub_8231CD90`, once per projectile per tick: a straight line trace from the old to the new position. **No homing,
+  no aim correction**: nothing in the flight reads a target, the owner, the camera or the view angles. So the matrix
+  the projectile is started with decides where it lands (plus gravity where a class has it, and a random ricochet).
+- **The hit point** is in r5 (3 floats) at the entry of `sub_8231DF38`; the shooter is u16 [cluster + 626] >> 3.
+  `vr_shot_aim.cpp` now hooks it, read only: `shot.hits`, `shot.hit_off` (degrees between the hit, seen from the
+  muzzle, and the line the shot was started on), `shot.hit_dist` `[compile-verified 2026-11-28, not run]`.
+- **Item flag 0x10000000 (item + 580, bit 28) is `weapontargeting`**, template data. For the PLAYER the test beside
+  it in `sub_8232C670` always passes (the character data's vtable + 60 is `return 0` in all five vtables
+  `[measured: the bytes]`), so with the flag set the player's shot ALWAYS takes its direction from the gun model's
+  muzzle matrix. That agrees with the 7 simulator shots of 6j. Only an AI's shot can fall back to the handed-in
+  direction (when no animation is playing).
+- The two fire buttons: bit 0 of the buttons word (CD + 1064) drives item slot 0, bit 1 drives slot 2
+  (`sub_8211C540`: the releases call `sub_82323EA8` with slot 0 and slot 2) `[inferred-static]`; slot 2 = the left
+  gun `[hypothesis]`.
+- The aim assist keeps a target OBJECT (CD + 8302), picked inside a cone around the view; it only nudges the yaw
+  while the turn stick moves. It does not touch a shot. The crosshair's own source was not found.
+- Tool: `dev-archive/tools/img.py` fixed the same day (the image is flat); `.data` constants printed by `fn.py`
+  before 2026-11-28 may be wrong, `.rdata` ones were right.
+
+The static read as handed over (inbox file `2026-11-28-pd-projectile-flight-and-crosshair.md`, folded in whole):
+
+#### The Darkness: projectile flight and hit, the "weapontargeting" flag, the aim-assist target (2026-11-28)
+
+From: a static reader working for the `/pd` session of 2026-11-28. Code reading only, no game run.
+Tools: `dev-archive/tools` (`fn.py`, `callers.py`, `xref.py`, `g.py`, `img.py` after today's flat-mapping fix).
+Follows dossier section 6j. Every claim is `[inferred-static]` unless tagged otherwise; `[measured]` is used only
+for bytes read out of the image.
+
+##### 0. Corrections to section 6j
+
+- `sub_8231DF38` is NOT the flight. It is the cluster's "a projectile hit something" handler (vtable 0x8206B6A0
+  slot +144 `[measured]`). The flight step is `sub_8231CD90`, called once per projectile per tick from
+  `sub_8231D348` (slot +92 `[measured]`, the cluster's per-tick refresh).
+- `sub_822DF300` and `sub_822DFAA8` do NOT set the item flag: their `oris ...,4096` is on field +364 of another
+  object type. No code that sets bit 0x10000000 in item+580 at run time was found; it comes from the template.
+
+##### 1. Flight and hit
+
+### The instance record
+`E = [cluster+1044] + 16 + index*112` (count of records at `[cluster+1044]+0`).
+
+| Field | Meaning |
+| --- | --- |
+| E+0..63 | the start matrix (copied by `sub_8231C5A8`) |
+| E+48..56 | current position (the matrix position, moved each tick) |
+| E+64..72 | velocity, in units PER TICK |
+| E+76 | life: -1 = flying, 0 = finished, >0 = ticks left before removal |
+| E+88 | distance travelled so far, in units of 100 (adds speed * 0.01 per tick) |
+| E+92 | flags (bit 0x100 = in use; 0x20 = does damage; 0x08, 0x1000, 0x200 take part in the ricochet test) |
+| E+96 (u16) | object number of what it hit |
+
+### Per tick: `sub_8231D348(cluster)`
+For every record in use with life == -1: `sub_8231CD90(cluster, index)`, then `E+72 -= [cluster+1036]`
+(gravity on the Z part of the velocity; the default is 0, set in `sub_8231AB60`). Records with life > 0 count
+down. Then it rebuilds the cluster's bounding box from the positions. Nothing else touches the velocity.
+
+### One step: `sub_8231CD90(cluster, index)`
+- start = E+48, end = start + velocity (E+64). If the cluster flag `[cluster+1002] & 0x40` is set, end = start +
+  normalised velocity * 32000 instead, and the projectile is ended after this one step: that flag makes the class an
+  instant-hit ("hitscan") shot.
+- One line trace start -> end: `sub_8231F200(cluster, start, end, r8 = result record)` which calls the server trace
+  `sub_824329D0(server = [cluster+636], &start, &end, 64, 3, 75, result, ignore = u16[cluster+626] >> 3)`. A hit is
+  `result+80 & 0x40000000`.
+- No hit: position = end; `E+88 += speed * 0.01`; when `E+88 >= 200` the projectile ends (range limit, about
+  20000 units).
+- Hit: position = the hit point; message 4310 goes to the hit object; then the cluster's vtable +144
+  (`sub_8231DF38`) is called.
+- It reads only the record, the cluster's constants and a random table. **No target object, no owner, no camera,
+  no view angles, no steering term anywhere in `sub_8231CD90`, `sub_8231D348`, `sub_8231F200`.**
+
+**Verdict: a straight line from the start matrix along row 0 at a fixed speed per tick, one line trace per tick
+from the old to the new position, optional gravity (Z only), optional instant-hit flag. No homing, no magnetism,
+no correction toward the camera's aim point.** Whether the pistols' projectile class has the instant-hit flag or
+gravity set is template data and was NOT read (one live read of `[cluster+1002]`, `[cluster+1024]` speed,
+`[cluster+1036]` gravity would say).
+
+Speed and gravity keys (`sub_8231BA30`, the cluster's key reader): value * 32 * tick length (`[server+412]`), so
+they are stored per tick. Key name hashes: speed 0x9D2A1AF3, gravity 0xDDB90B8A, instant-hit 0xEE04EC39; the
+readable names were not recovered.
+
+### Where the hit point is known (the log point)
+**Hook the entry of `sub_8231DF38` (guest 0x8231DF38).** Registers on entry:
+- r3 = cluster object, r4 = projectile index,
+- **r5 = pointer to three floats: the hit position X Y Z** (it is `result+96`),
+- r6 = object number of what was hit (low 16 bits of `result+80`; 0 for the world `[hypothesis]`),
+- r7 = pointer to the trace result record: +96 hit position again, +64 three floats used as the surface normal for
+  the ricochet `[hypothesis: normal]`, +88 fraction along the segment, +140 / +144 surface and material,
+- r8 = 1 when the hit object answered message 4310 with bit 0x08000000 (a special "deflect and spawn" case).
+The two derived classes go through the same function (`sub_822D0510` and `sub_82320AD0` are thin wrappers that
+call it), so one hook sees every projectile hit. The shooter: `u16[cluster+626] >> 3` is the object number passed
+as "ignore" to the trace and as the attacker to the damage call.
+A miss (nothing hit before the range limit) never reaches this function. To log every flight segment instead,
+hook `sub_8231F200`: r4 = start X,Y packed as two floats in one 64-bit register, r5 = start Z in the high half,
+r6 / r7 = the end the same way, r8 = result record (filled on return).
+
+### What the hit handler does (`sub_8231DF38`)
+Damage through `sub_823364D8` (damage record at cluster+672, falloff by distance from `sub_8231F290` fed with
+E+88, force = velocity / 30), impact effects `sub_8231EB78`, impact sounds, and a random RICOCHET: with certain
+record flags and a random number under a constant, it builds a new direction from the old velocity mirrored on the
+surface plus a random part and starts a new projectile there with `sub_8231C5A8`. So a second "hit" log line from
+the same shot is a ricochet, not a bent bullet.
+
+### One trace at set-up (`sub_8231C5A8`)
+When pellet spread is on (cluster+724 or +728 > 0) it traces from the start along row 0 for `[cluster+720]` units
+(default 512); if the first thing hit is an object of one particular class (class hash 0x70EF3870) the pellet
+spread is skipped. It does not change the aim.
+
+##### 2. The item flag 0x10000000 = "weapontargeting"
+
+- Item+580 is filled by `sub_822BF848` (the item's key reader): key hash 0x0F7191CD (the same hash is the flags key
+  of about twenty other classes, so the key is the common flags key; the readable name, likely `FLAGS`, is
+  `[hypothesis]`). Value text is translated by `sub_821F5660` -> `sub_821F5438` against the name table at
+  0x82A3FCB0 and OR-ed into item+580. Item+584 is a second flag word, key `flags2`, table at 0x82A3FD48.
+- Bit order = table order `[inferred-static]`, cross-checked: bit 13 is `__activated__` and `sub_82323DB8` sets
+  0x2000 on activation.
+
+Table at 0x82A3FCB0 (item+580) `[measured]`:
+
+| Bit | Name | Bit | Name | Bit | Name | Bit | Name |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 0 | wallcollision | 8 | unselectable | 16 | needequippedlink | 24 | consume |
+| 1 | noviewmodel | 9 | autoaim | 17 | keepaftermission | 25 | `__usable__` |
+| 2 | playerlaserbeam | 10 | autoequip | 18 | droponunequip | 26 | nopickup |
+| 3 | `__equipped__` | 11 | autoactivate | 19 | `__removed__` | 27 | mergeonly |
+| 4 | rpgmodelflags | 12 | useless | 20 | renderquantity | 28 | **weapontargeting** |
+| 5 | aiming | 13 | `__activated__` | 21 | questitem | 29 | singleshot |
+| 6 | playerflashlight | 14 | needammo | 22 | forceselected | 30 | removeinstant |
+| 7 | forcewalk | 15 | needlink | 23 | twohanded | 31 | nomerge |
+
+Table at 0x82A3FD48 (item+584, `flags2`) `[measured]`, bits 0..21: unique, throwawayonempty, nolastthrowaway,
+notselectable, cloneattachitem, nomuzzle, noammodraw, `__internal_use_0x80__`, forceshellemit, grabbableobject,
+forceequipright, forceequipleft, permanent, drainsdarkness, autofjuff, transcendinventory, autopickup,
+nopickupflash, nocivzone, forcesave, collectible_numbers, collectible_letters.
+
+The live value 0xB2202629 decodes to: wallcollision, `__equipped__`, aiming, autoaim, autoequip, `__activated__`,
+questitem, `__usable__`, weapontargeting, singleshot, nomerge. (`needammo` is not in it, and `questitem` on a
+pistol looks odd: the decode follows the table mechanically, the meaning of those two was not checked.)
+
+### The test beside it in `sub_8232C670` (at loc_8232C76C)
+The whole muzzle matrix (direction too) is used when ALL of these hold:
+1. r10 ("use the matrix as it is") is 0;
+2. item+580 has weapontargeting;
+3. the owner object has bit 0x20 in the u16 at owner+328 (otherwise the default: camera rotation, muzzle position);
+4. and then, by who the owner is:
+   - **player-controlled** (s16 at CD+10386 is not -1): the code calls the character data's vtable +60. In all five
+     character-data classes that slot is `sub_825B75B8`, which is `return 0` `[measured: five vtables read]`, and 0
+     means "use the muzzle matrix". **So for the player there is no animation test at all: with the flag set, the
+     shot always takes the gun model's direction.**
+   - **not player-controlled (AI)**: the object at CD+64, vtable +48 (`sub_821B0860`), returns the record at
+     `[CD+452]`. The muzzle matrix is used only when u16 record+44 is not 0 AND u16 record+46 is below 0x8000.
+     The reset code (`sub_8243A8C0`, `sub_821A0538`) writes +44 = 0, +46 = 0xFFFF and a start time of -1 at +72, and
+     the network reader (`sub_82439B48`) fills the three together: it is an animation reference (resource number,
+     sequence number, start time). So for AI the test is "an animation of that slot is playing"; when none is, the
+     AI's shot uses the handed-in matrix's rotation with the muzzle position. Which animation slot it is (the
+     overlay animation of the animation graph is the likely one) is `[hypothesis]`.
+- The second use of the flag in the same function: AI owners with it get a fixed random spread of 0.1.
+
+##### 3. Aim assist and its target (crosshair not established)
+
+- There is no "trace from the camera to an aim point" in the aim assist. It works on a TARGET OBJECT kept in
+  **CD+8302 (s16 object number, 0 = none)**.
+- `sub_82198138(char, server)` (called from `sub_8211EAE0` every tick) keeps it: validates the current target with
+  `sub_82197790`, drops it after a short timeout (CD+8308 tick, CD+8312 "lost" flag), or picks a new one with
+  `sub_82197F68`.
+- `sub_82197F68` (chooser): all objects with flag 0x8020 at +328 inside a sphere of 768 units around the
+  character's position + 54 up (`sub_8242D690`); each is scored by `sub_82197790`; the highest score wins,
+  characters (0x20) before the other kind.
+- `sub_82197790(char, server, object, out score)` (the test): eye point = **CD+5760** (three floats), view
+  direction = **CD+5712** (three floats); score = the dot product of the view direction with the direction to the
+  target's aim point. It passes when the distance is within range (768, or 384 for a new target of some kinds), the
+  dot is above a limit that slides from 0.977 (near) to 0.998 (far) and is tightened by the float at CD+9700, and a
+  line trace `sub_824329D0` from eye + 10 * direction to the target's point hits nothing. So the "aim point" is a
+  cone around the VIEW direction, not a traced point. When CD+10300 & 2 and CD+10302 is set, the eye and direction
+  come from another object (message 32 to it) instead `[hypothesis: a controlled creature]`.
+- `sub_82126568(char, server, f1)` (the assist): only for the player, only while the turn input CD+1020 is above
+  0.01 and turning toward the target. It nudges the yaw CD+1048 (and CD+1036) toward the target's direction by
+  ((range - distance) / range)^2 * |turn input| * 0.2; range 768 for a character target, 384 otherwise. Yaw only,
+  no pitch. With no stick turning it does nothing.
+- Also in `sub_82198138`: when the byte at CD+10096 is 1 the yaw (CD+1048) and pitch (CD+1044) are SET outright
+  to face a point (from CD+5760 toward a point at CD+5796 or CD+5820). What turns that mode on was not read.
+- In VR terms: the assist steers the view angles toward a target chosen by the view direction (CD+5712), so it
+  follows the head or camera, never the gun; the projectile itself is never steered.
+
+##### 4. Not established
+
+- The crosshair: where it is drawn and whether it reads CD+8302 or makes its own trace. Not read
+  (`sub_821570E8` and `sub_8211FC10` read CD+8302 and are the places to start; `sub_821570E8` also calls the trace
+  and the camera function).
+- Who writes CD+5712 / CD+5760 (assumed the camera's direction and position; not traced).
+- The projectile class values of the pistols (instant-hit flag, speed, gravity, spread): template data.
+- The readable names of the hashed keys; the name of the item flags key.
+- Whether object number 0 in r6 of `sub_8231DF38` always means the world.
+- What the special class with hash 0x70EF3870 is (it is also treated specially by the target test).
