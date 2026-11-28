@@ -17,6 +17,7 @@ import dk_clash
 
 TITLE_WAIT_S = 54        # logos and films before the title takes START
 START_HOLD_S = 1.2
+A_HOLD_S = 0.2           # a tapped A (KNOWN.md: 150 ms registers on every menu)
 A_EVERY_S = 5.0
 A_TRIES = 5
 MENU_MARK = "cg_rootmenu('MainMenu"   # the game's own command when the main menu opens (seen in the log 2026-11-19)
@@ -64,7 +65,7 @@ def main():
         if menu_seen(folder, started):
             print(time.strftime("%H:%M:%S"), "on the main menu after", k, "press(es) of A", flush=True)
             return
-        press("a", 0.2)
+        press("a", A_HOLD_S)
     time.sleep(A_EVERY_S)
     if menu_seen(folder, started):
         print(time.strftime("%H:%M:%S"), "on the main menu", flush=True)

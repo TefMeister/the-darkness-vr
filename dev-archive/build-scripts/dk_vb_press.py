@@ -8,12 +8,14 @@ import os, sys, time
 sys.path.insert(0, os.path.expanduser("~/github-backups/_lanes-next-wt/plugins/lanes/tools/vrbench"))
 import vb_input as I, vb_settings as S
 
+TAP_HOLD_S = 0.2      # how long a press is held when no time is given (KNOWN.md: 150 ms registers on every menu)
+AFTER_S = 0.15        # a short rest after letting go, so two presses in a row stay two
 BUTTONS = ("a", "b", "x", "y", "menu", "trigger", "squeeze", "stick_click")
 STICK = {"up": (0.0, 1.0), "down": (0.0, -1.0), "left": (-1.0, 0.0), "right": (1.0, 0.0)}
 if len(sys.argv) < 2 or sys.argv[1] not in BUTTONS + tuple(STICK):
     sys.exit(__doc__)
 what = sys.argv[1]
-secs = float(sys.argv[2]) if len(sys.argv) > 2 else 0.2
+secs = float(sys.argv[2]) if len(sys.argv) > 2 else TAP_HOLD_S
 side = sys.argv[3] if len(sys.argv) > 3 else ("l" if what in ("x", "y") else "r")
 hand = S.HAND_LEFT if side == "l" else S.HAND_RIGHT
 
@@ -29,5 +31,5 @@ def put(on):
     I.write(I.Input().mode(poses="pass", buttons="set").hand(hand, **kw))
 
 
-put(True); time.sleep(secs); put(False); time.sleep(0.15)
+put(True); time.sleep(secs); put(False); time.sleep(AFTER_S)
 print(time.strftime("%H:%M:%S"), "pressed", what, "hand", side, "for", secs, "s", flush=True)

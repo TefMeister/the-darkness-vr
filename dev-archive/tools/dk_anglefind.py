@@ -19,6 +19,7 @@ import dk_memfind as M
 
 TOL = 0.00002         # as a share of a full turn in each form
 CHUNK = 32 * 1024 * 1024
+SHOW_DEFAULT = 40     # places printed by "show" when no count is given
 
 
 def forms(deg):
@@ -88,7 +89,7 @@ def narrow(name, deg):
     print("after", st["history"], "places per form:", {k: len(v) for k, v in st["hits"].items() if v})
 
 
-def show(name, n=40):
+def show(name, n=SHOW_DEFAULT):
     h, base = open_game()
     st = json.load(open(store(name)))
     print("angles seen:", st["history"])
@@ -105,4 +106,4 @@ if __name__ == "__main__":
     elif sys.argv[1] == "narrow":
         narrow(sys.argv[2], float(sys.argv[3]))
     else:
-        show(sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else 40)
+        show(sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else SHOW_DEFAULT)

@@ -20,6 +20,11 @@ PAGE_GUARD, PAGE_NOACCESS = 0x100, 0x01
 CHUNK = 16 * 1024 * 1024
 GUEST_SIZE = 0x100000000
 BASE_TRIES = [0x100000000 * k for k in range(1, 9)]
+BEFORE_BYTES = 16               # bytes shown before a found text
+AFTER_BYTES = 24                # bytes shown after it
+HEX_BEFORE = 8                  # bytes shown before found bytes
+HEX_AFTER = 16                  # and after them
+WORD_CONTEXT = 48               # bytes shown around a found word, starting BEFORE_BYTES before it
 GUEST_IMAGE = 0x82000000        # the game program's first page in the guest
 
 k32 = ctypes.WinDLL("kernel32", use_last_error=True)
@@ -110,16 +115,16 @@ def main():
     print("guest base 0x%X" % base)
     if sys.argv[1] == "text":
         for g, _ in find(h, base, [sys.argv[2].encode("latin-1")]):
-            around = read(h, base + g - 16, 16 + len(sys.argv[2]) + 24)
-            print("guest 0x%08X  before: %s  after: %r" % (g, around[:16].hex(" "), around[16 + len(sys.argv[2]):]))
+            around = read(h, base + g - BEFORE_BYTES, BEFORE_BYTES + len(sys.argv[2]) + AFTER_BYTES)
+            print("guest 0x%08X  before: %s  after: %r" % (g, around[:BEFORE_BYTES].hex(" "), around[BEFORE_BYTES + len(sys.argv[2]):]))
     elif sys.argv[1] == "hex":
         for g, needle in find(h, base, [bytes.fromhex(sys.argv[2])]):
-            ctx = read(h, base + g - 8, 8 + len(needle) + 16)
+            ctx = read(h, base + g - HEX_BEFORE, HEX_BEFORE + len(needle) + HEX_AFTER)
             print("guest 0x%08X  %s" % (g, ctx.hex(" ")))
     elif sys.argv[1] == "word":
         values = [int(v, 16) for v in sys.argv[2:]]
         for g, needle in find(h, base, [struct.pack(">I", v) for v in values], align=4):
-            ctx = read(h, base + g - 16, 48)
+            ctx = read(h, base + g - BEFORE_BYTES, WORD_CONTEXT)
             print("0x%08X is at guest 0x%08X  words around: %s" % (
                 struct.unpack(">I", needle)[0], g, " ".join("%08X" % w for w in struct.unpack(">12I", ctx))))
     else:

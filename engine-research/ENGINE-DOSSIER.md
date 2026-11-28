@@ -1633,3 +1633,186 @@ themselves. No parent table is needed in the port for the carrying; the table ab
    57 and 58 carried along. The axis that curls it is the poser's "bend" axis. Repeat once on 41 for the left hand.
 3. If step 2's bend snaps back or flickers, something re-composes after the hook: log which caller of
    `sub_82420678` runs after it in the frame and move the hook there.
+
+## 6j. The fire path: where a shot gets its start and direction (2026-11-28, `/lm`, static read + simulator)
+
+Live results first (modding note `2026-11-28c-the-shot-already-follows-the-barrel.md`):
+
+- Every shot of every character goes through `sub_82325770`(item, r4 = matrix, r5 root, r6 = owner's object number)
+  `[verified-live 2026-11-28, n=3 runs]`. For the player the matrix handed in is the camera's (start = the camera's
+  place, row 0 = the view's forward) `[measured, n=8 shots]`.
+- The pistols are `CRPG_Object_Gun` (vtable 0x8206F578); their item + 580 holds flag 0x10000000 and their shots took
+  BOTH start and direction from the gun model's muzzle matrix (`sub_822C3778`), never the camera's direction
+  `[measured 2026-11-28, simulator, n=7 shots]`. Row 0 of that matrix is the barrel.
+- Replacing rows 0..2 of the muzzle matrix (and of the handed-down one) inside the shot decides the projectile's
+  direction: the final matrix at `sub_82325530` (r6) followed to 0.03 degrees `[measured, n=1]`.
+- `ControllerAxes`' third row (what `dkctl::NoteGunDir` gets) is the controller's HANDLE axis (OpenXR grip, minus Z),
+  89.76 degrees from the barrel `[measured, 4 angles]`: not a gun direction.
+- Dead end kept: any design that writes the player's view angles to aim (note 2026-11-28b) `[disproved]`.
+- Tool fault found by the reader, OPEN: `dev-archive/tools/img.py` maps `.text` and `.data` through the section
+  table and reads the wrong bytes there (the image is flat); `fn.py`'s `@0x82A... = value` notes for `.data` are
+  wrong until it is fixed. `.rdata` is right.
+
+The static read, as the reader handed it over (inbox file `2026-11-28-pd-fire-path-static.md`, folded in whole):
+
+### The Darkness: the player's fire path, read statically (2026-11-28)
+
+From: the background reader of the live session of 2026-11-28. Static analysis only (no game run).
+Tools: `dev-archive/tools` (`fn.py`, `callers.py`, `xref.py`, `g.py`) plus flat reads of the decrypted image.
+Every claim below is `[inferred-static]` unless tagged otherwise.
+
+#### 0. Tool fault found on the way (affects earlier reads)
+
+`img.py` maps guest addresses through the PE section table. For `.rdata` and `.pdata` that is right; for
+`.text` and `.data` it is WRONG: the image file is flat (file offset = address - 0x82000000). `[measured]`
+(the prologue of `sub_82181A00` sits at file offset 0x181A00; `img.u32(0x82181A00)` returns other bytes;
+the identity matrix at 0x82A47240 and the constant 0x82A48A80 = 0.25 read correctly only flat).
+Consequences:
+- `fn.py` annotations `@0x82Axxxxx = ...` for `.data` constants are garbage (e.g. it prints -9.86e-38 for
+  0x82A48A80, the real value is 0.25; 0x82A2CAD4 is 6.2831855 = 2 pi).
+- Jump tables inside `.text` must be read flat.
+- `va_of_off()` results for hits in `.data` are 0x8400 too high.
+- The "third vtable ending near 0x820A6CD0" is not a vtable: it is the `.pdata` function table.
+
+#### 1. Classes and vtables
+
+Class registry records in `.data` are `{name ptr, create function, parent record}`. Create function ->
+constructor -> vtable:
+
+| Class | create | vtable | +60 Activate | +68 per-tick | +272 Summon |
+| --- | --- | --- | --- | --- | --- |
+| CRPG_Object_Summon | sub_82327920 | 0x8206BD28 | sub_82325E70 | sub_82325A30 | sub_82325530 |
+| CRPG_Object_Weapon (also Drill) | sub_8232DAA0 | 0x8206BE48 | sub_8232D030 | sub_8232D4D8 | sub_8232C670 |
+| CRPG_Object_Gun (pistols) | sub_82327D80 | 0x8206F578 | sub_8232D030 | sub_82327A68 | sub_8232C670 |
+| CRPG_Object_ShotGun | sub_82303558 | 0x8206DFF0 | sub_8232D030 | sub_822DD1C8 | sub_8232C670 |
+| CRPG_Object_ShotGun_Pit | sub_823035D8 | 0x8206E110 | sub_8232D030 | sub_82303250 | sub_8232C670 |
+| CRPG_Object_Rifle | sub_822DD9E8 | 0x8206C490 | sub_822DD230 | sub_822DD1C8 | sub_8232C670 |
+| CRPG_Object_Ancient | sub_822DDA70 | 0x8206C5B0 | sub_822DD700 | sub_822DD1C8 | sub_8232C670 |
+| CRPG_Object_MiniGun | sub_822DBC70 | 0x8206BF68 | sub_822DAC98 | sub_82327A68 | sub_8232C670 |
+| CRPG_Object_PhysControl | sub_822F9C08 | 0x8206D9A8 | sub_822F92A0 | sub_822F9758 | sub_8232C670 |
+| CRPG_Object_Flashbang | sub_823285A8 | 0x8206F6B0 | sub_82328510 | sub_8232D4D8 | sub_8232C670 |
+| CRPG_Object_AngelusChain | sub_82336368 | 0x820701C8 | sub_8232D030 | sub_82336098 | sub_8232C670 |
+| CRPG_Object_Throw | sub_82327988 | 0x8206F448 | sub_82327490 | sub_82327820 | sub_82325530 |
+
+So the "derived class at 0x8206F448" is **CRPG_Object_Throw** (thrown items), not a gun. Pistols are
+CRPG_Object_Gun; which class a given in-game weapon's template names was NOT checked (templates are data
+files). Vtable slot +32 = OnEvalKey, +100 = deactivate (called by `sub_82323EA8`), +280 = `sub_823264D8`
+(line trace, shared by all).
+
+#### 2. The call chain for the player
+
+1. `sub_8211C540` = the character's button handling (r3 = character object, r24 = [char+396] = its client
+   data "CD"; CD+1064 = buttons now, CD+1068 = buttons before). Fire bit = bit 0. On press it calls
+   `sub_82181A00(char, out matrix, 0, 0)` and then `sub_82323DB8(rpgchar, slot 0, matrix, object index
+   = s16 at char+368, input 1, force 1)`. Release of bit 0 -> `sub_82323EA8` slot 0; release of bit 1
+   (mask 2) -> `sub_82323EA8` slot 2.
+2. `sub_82323DB8` = CRPG_Object_Char::ActivateItem(this, slot, matrix, object index, input, force):
+   `sub_82324460(this, slot)` gives the equipped item of that slot; sets item+572 = object index,
+   item+580 |= 0x2000; calls the item's vtable +60 with the SAME matrix.
+3. Gun/ShotGun: `sub_8232D030` (Weapon activate; r7 = input). Input 1 = "trigger pulled": ammo check, starts
+   the fire animation through `sub_822C26C8` (item+308 = animation) and returns WITHOUT shooting.
+4. The fire animation's event comes back through `sub_8215DE18` (animation-event handler of the
+   character), which sends message **4152** to the character with slot at msg+4 (0 or 2) and input at
+   msg+8 (0, 2, 3 or 5 seen). Message 4152 is handled in the character message handler `sub_8214D938`
+   -> `sub_82162060(char, msg, CD)`: builds the matrix AGAIN with `sub_82181A00`, then
+   `sub_82323DB8(rpgchar, slot = msg+4, matrix, index, input = msg+8 (0 becomes 4 when CD+10240 & 0x200),
+   force = (s16 msg+14 != 0))`. Message 4334 = deactivate (slot msg+4, input msg+8).
+5. `sub_8232D030` with input 0/2/4 -> `sub_82325E70(item, matrix, root, index, input)` ->
+   `sub_82325770(item, r4 = matrix, r5 = root, r6 = owner object index, r7 = ammo use (item+552; 0 for
+   input 4), r8 = 1, r9 = delay ticks item+800)` -> item vtable +272.
+   - `sub_82325770`: if item+804 > 0 it returns (a delayed shot is pending); if r9 > 0 it stores the
+     delay in item+804 and returns; the per-tick function `sub_82325A30` (+68 chain) later asks the owner
+     for a fresh matrix with message 26113 (64 bytes) and calls `sub_82325770` again.
+   - It picks the projectile class: item+760 (SUMMON_PROJECTILECLASS) or, when the owner has flag 0x10 at
+     +328 (player) and [item+772] does not forbid it, item+768 (SUMMON_PROJECTILECLASS_PLAYER).
+6. `sub_8232C670` (Weapon summon; r4 = class, r5 = owner index, r6 = matrix, r10 = "use matrix as is"
+   flag, always 0 from `sub_82325770`) -> `sub_82325530` (base summon).
+
+**Slot 0 vs slot 2**: slot 0 is the primary item, slot 2 the secondary (left-hand gun) `[hypothesis]` for
+which hand; that there are exactly two slots, 0 and 2, with their own CD state (CD+9996/9998 for slot 0,
+CD+10012/10014 for slot 2) is read from code. Where the LEFT trigger's first press (input 1 for slot 2) is
+raised was NOT found; only slot 0 is pressed directly in `sub_8211C540`.
+
+#### 3. Who builds the matrix: `sub_82181A00` = the character's "activate position"
+
+- Cache: the result is kept at **char+992 (64 bytes)**, stamped with the tick at char+1056; if the stamp
+  equals CD+32 and char+1064 == 0 and char+1060 == 0 the cached copy is returned.
+- AI (s16 CD+10386 == -1, or char+696 & 0x10): the matrix comes from [char+1472] vtable +344.
+- Player: start from the character's own matrix (char+80), or from the object in u16 CD+10346 when set
+  (messages 573/569 to it); then `sub_821DC078(server, matrix, char, 0)` = the engine CAMERA function (it
+  is also called by the render camera path `sub_821DC6F8`); then two axis turns of a quarter turn
+  (`sub_8211A968(m, -0.25)`, `sub_8211A8A0(m, 0.25)`) that convert the camera's axes to "row 0 = forward".
+- So the matrix handed down the whole chain is **the camera matrix: camera position, camera direction**.
+  Aim assist changes the view angles before this, so it is already inside.
+- Seven callers share this function (use/interaction traces too): changing its output or the cache moves
+  more than the shot.
+
+#### 4. What `sub_822C3778` returns
+
+`sub_822C3778(out, item, owner index, r6 = byte item+483, r7 = byte item+474, r8 = item+392)`:
+a pure MODEL matrix, nothing from the camera.
+- Gets the owner object; sends it message 37 (88-byte answer; +64 of the answer = skeleton instance); gets
+  the owner's model (u16 owner+440) and its skeleton.
+- No owner -> identity. No skeleton instance -> the owner's own matrix (owner+80).
+- r8 == -1: `sub_822C3058`: attach point number r7 of the CHARACTER model (`sub_82422580(skeleton, r7)`;
+  record: u16 bone at +0, local matrix at +16) times that bone's matrix ([skelinst+36] + bone*64). If the
+  attach point names bone 0, bone r6 is used instead. Special case r6 == 22 with attach bone 0: rotation
+  of bone 22, position from the attach's vector through bone 16.
+- r8 != -1: `sub_822C3508`: the same hand matrix, then the ITEM model's attach point number r8 (item model
+  = u16 item+466) on top of it: the muzzle.
+- So: item+483 = hand bone, item+474 = hand attach point on the body, item+392 = muzzle attach point on the
+  gun model. These three are per item, so they also tell a left-hand gun from a right-hand gun
+  `[hypothesis]` (values not read; needs one live read of both pistols).
+
+#### 5. What the Weapon summon does with the two matrices (`sub_8232C670`)
+
+- M = `sub_822C3778(...)` (muzzle). The muzzle position is also stored at owner+1068..1076 with the tick
+  at owner+1080 (effects).
+- Default: **rotation from the incoming (camera) matrix, position from the muzzle** (loc_8232C854).
+- Exception, the whole muzzle matrix (direction too) is used when item+580 & 0x10000000 is set AND
+  (player: CD vtable +60 returns 0) or (the animation object at CD+64, vtable +48, returns a record with
+  u16 +44 != 0 and u16 +46 < 0x8000). Who sets 0x10000000 and what those states mean: NOT established
+  (`sub_822DF300`, `sub_822DFAA8` set that bit somewhere in the 0x822Dxxxx item code).
+- Player only (owner+328 & 0x10): **spread**. Row 0 += row 1 * a + row 2 * b with a, b = products of two
+  centred random numbers * item+860 (current spread, grows by item+856 per shot, decays with time since
+  item+848, clamped 0..1) * item+844; then row 0 is normalised and rows 1, 2 rebuilt by cross products.
+  If item+692 > 0 it also sends message 4122 to the owner with a random entry of item+668[] (recoil kick
+  `[hypothesis]`).
+- AI with the 0x10000000 flag: a fixed random spread of 0.1.
+- Then `sub_82325530(item, class, owner index, final matrix, ...)`.
+
+#### 6. After the summon: a projectile object, no re-aim seen
+
+- `sub_82325530`: position += row 0 * item+796; if the item already owns a projectile object (item+792)
+  it sends it message 28684 with the matrix; otherwise the server creates the object (server vtable +588)
+  at that matrix and the handle is kept in item+792.
+- The class in the exe is `CWObject_ProjectileCluster` (vtable 0x8206B6A0; keys `PCLU_...`,
+  `DAMAGERANGE_...`). Message 28684 -> `sub_8231D930` -> `sub_8231CAC8(cluster, matrix)`: for each of
+  (s8 cluster+732) projectiles `sub_8231C5A8` copies the matrix into a 112-byte instance and sets velocity
+  = row 0 * speed (cluster+1024, random part cluster+1028), plus pellet spread along rows 1 and 2
+  (cluster+724, cluster+728). Nothing in these three functions reads the owner's camera, view angles or a
+  target.
+- The per-tick flight and hit code (`sub_8231DF38`, `sub_8231D348`) was NOT read; "no homing" is
+  established only for the set-up, not for the flight.
+- So the shot is a projectile instance travelling along row 0 of the final matrix, not an instant trace
+  in the weapon code.
+
+#### 7. What this means for a hook
+
+- A hook on `sub_82325770` (r3 = item, r4 = matrix, r5 = root, r6 = owner index) that rewrites rows 0..2
+  decides the shot's DIRECTION for guns (before the game's own spread). It does NOT decide the position:
+  `sub_8232C670` overwrites it with the muzzle attach point. Keep rows 1 and 2 square to row 0, the
+  spread uses them.
+- To own position as well: hook `sub_82325530` (r6 = the final matrix, after spread; r3 = item, r5 =
+  owner index), or hook `sub_822C3778`'s result for the position.
+- Player test: object from the owner index, u16 at +328 & 0x10.
+- Which gun: compare r3 with `sub_82324460(rpgchar, 0)` and `sub_82324460(rpgchar, 2)` (rpgchar =
+  [char+656]), or read item+474 / item+483.
+- If the flag 0x10000000 case is live for a weapon, direction comes from the gun model already and the
+  camera matrix is ignored.
+
+#### 8. Not done
+
+- Crosshair / aim point source (question 5): not looked at.
+- The left trigger's press path; the meaning of inputs 2, 3, 5; the 0x10000000 flag's source; the
+  projectile flight code; which template uses which class.
