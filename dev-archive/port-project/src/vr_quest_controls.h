@@ -17,6 +17,9 @@ struct QuestIn {
   // The Darkness: 1 out, 0 put away, -1 not known (no fresh reading). From the player's ClientData + 0x1DF0, bits
   // 0x00300000 (found live 2026-11-14, vr_hand_pose.cpp NoteDarkness).
   int darkness;
+  // 2026-11-29 (DRK-004): one gun. The left-hand gun is not drawn, so the left grip + left trigger fires nothing
+  // (the grip docks the left hand on the right-hand gun instead, vr_one_gun.cpp).
+  bool one_gun;
 };
 
 // buttons: XInput bits. Sticks -1..1, triggers 0..1. The left stick is handed through untouched (the caller turns it

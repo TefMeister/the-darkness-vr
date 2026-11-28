@@ -43,6 +43,7 @@ extern "C" {
 #include "vr_xr_head.h"
 #include "vr_begone.h"
 #include "vr_ctl.h"
+#include "vr_one_gun.h"
 
 namespace {
 
@@ -58,6 +59,7 @@ constexpr uint32_t kHeldGun = 0x1BE8u;              // ClientData + this: 0 = em
 constexpr uint32_t kClientDataBack = 4384u;          // IK object = ClientData + 4384; ClientData+0 = its vtable
 constexpr uint32_t kRowRight = 0u, kRowDown = 16u, kRowFwd = 32u, kRowPos = 48u;   // dossier 6d
 constexpr uint32_t kPosValid[2] = {0x02u, 0x20u};    // DK_XR_HAND_L_POS, DK_XR_HAND_R_POS (SDK patch 10)
+constexpr uint32_t kRotValid[2] = {0x01u, 0x10u};    // the same hands' rotation valid
 constexpr float kUnitsPerMetre = 39.37f;             // 1 world unit ~ 1 inch [inferred-static]
 constexpr int kSeenMax = 32;   // 2026-11-12: 8 -> 32 (a street scene has more hand IK objects than 8: 16,020 "new object" lines in one 10 min wear)
 // 2026-11-12 (Tefa, b025 worn: "when i get close to npc's, their hands copy mine, but crossed"): the pick's fallback fed
@@ -322,6 +324,8 @@ void ControllerPoint(const dkxr::HandSample& h, int hand, const float rows[16], 
                                                 dh[2] * rows[kRowFwd / 4 + i]);
 }
 
+void ControllerAxes(const dkxr::HandSample& h, int hand, const float rows[16], float out[3][3]);   // below, with the rotation hook
+
 void Feed(uint8_t* base, uint32_t ik) {
   float rows[16];
   if (!dkxr::LastView(rows)) return;
@@ -339,11 +343,27 @@ void Feed(uint8_t* base, uint32_t ik) {
   } else {
     dkxr::HandSample h;
     if (!dkxr::LastHands(&h)) { ++g_no_hands; return; }
-    float pts[2][3];
+    float pts[2][3] = {};
+    bool have[2] = {false, false};
     for (int hand = 0; hand < 2; ++hand) {   // 0 left, 1 right
       if (!(h.flags & kPosValid[hand])) continue;
       ControllerPoint(h, hand, rows, pts[hand]);
-      if (ik == g_player) dkbg::HandReal(hand, true, pts[hand]);   // BeG0nE: where the controller says the hand is
+      have[hand] = true;
+    }
+    {   // 2026-11-29 (DRK-004): the left grip docks the left hand on the gun in the right hand (vr_one_gun.cpp)
+      float ax[2][3][3] = {};
+      const bool both = have[0] && have[1] && (h.flags & kRotValid[0]) && (h.flags & kRotValid[1]);
+      if (both) {
+        ControllerAxes(h, 0, rows, ax[0]);
+        ControllerAxes(h, 1, rows, ax[1]);
+      }
+      // a controller lost = no gun for the dock: the hand is let go, never left on a stale spot
+      dkgun::DockStep(both && REX_LOAD_U32(ik - kClientDataBack + kHeldGun) != 0u, pts[1], ax[1], ax[0], pts[0]);
+    }
+    for (int hand = 0; hand < 2; ++hand) {
+      if (!have[hand]) continue;
+      // BeG0nE: where the hand is meant to be: the controller, or for a docked left hand the dock spot on the gun
+      if (ik == g_player) dkbg::HandReal(hand, true, pts[hand]);
       const int chain = hand == 1 ? (g_right_chain & 1) : 1 - (g_right_chain & 1);
       WriteChain(base, ik, chain, pts[hand], flags);
       wrote = true;
@@ -375,6 +395,7 @@ REX_HOOK_RAW(sub_821BF988) {
     std::lock_guard<std::mutex> lock(g_mu);
     ++g_calls;
     UpdatePick(base, NoteObject(base, ik), ctx.r5.u32);
+    if (REX_LOAD_U32(ik - kClientDataBack) == kPlayerVtable) dkgun::NotePlayerKind(ik - kClientDataBack);   // one gun: whose left-hand gun is not drawn
     if (g_on == 1 && Fed(base, ik)) Feed(base, ik);
     if (g_on == 1 && g_calls % kReportEvery == 0)
       REXGPU_INFO("[IK] calls={} set={} no_hands={} src={} last: {}", g_calls, g_set, g_no_hands, g_src, g_last_text);
@@ -463,6 +484,10 @@ REX_HOOK_RAW(sub_821EE4E0) {
         if (ik == g_player) { dkpose::NoteHeld(REX_LOAD_U32(ik - kClientDataBack + kHeldGun)); dkposer::NoteGun(REX_LOAD_U32(ik - kClientDataBack + kHeldGun)); }   // 2026-11-10: the slot follows the gun (the player's own data only)
         if (ik == g_player) dkpose::NoteDarkness(REX_LOAD_U32(ik - kClientDataBack + kDarknessWord));   // 2026-11-14: the left trigger's gate
         if (g_calib == 1) { dkpose::RequestLineUp(3u); g_calib = 0; }
+        if (hand == 0) {   // 2026-11-29 (DRK-004): a docked left hand turns with the gun, not with its own controller
+          float dock_ax[3][3];
+          if (dkgun::DockAxes(dock_ax)) std::memcpy(c, dock_ax, sizeof(dock_ax));
+        }
         float hm[3][3], out[3][3];
         for (int k = 0; k < 3; ++k)
           for (int i = 0; i < 3; ++i) hm[k][i] = GuestFloat(base, target + 16u * k + 4u * i);

@@ -76,7 +76,8 @@ PadOut QuestControls::Step(const QuestIn& in) {
   if (b & qX) o.buttons |= pX;
   if (b & qY) o.buttons |= pLB;
   // Left grip + left trigger = the left gun (the game's secondary fire, LT), never the power (Tefa 2026-11-14).
-  if (b & qLGrip) o.lt = in.ax[0];
+  // 2026-11-29 (DRK-004): with one gun there is no left gun to fire; the grip only docks the hand.
+  if (b & qLGrip) { if (!in.one_gun) o.lt = in.ax[0]; }
   // The power only while the Darkness is out (Tefa 2026-11-14); not known (no reading) = as before.
   else if (in.ax[0] > kTriggerAsButton && in.darkness != 0) o.buttons |= pRB;
   o.rt = in.ax[1];

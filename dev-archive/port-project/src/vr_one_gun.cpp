@@ -1,0 +1,214 @@
+// vr_one_gun.cpp -- one gun held in the right hand, the left hand free to dock on it (2026-11-29, /pd, static;
+// Tefa: "just getting one gun to be held in hand, and the left hand to dock on it with LG"). `[ID DRK-004]`.
+// Nothing here has been run. [compile-verified 2026-11-29]
+//
+// 1. THE LEFT PISTOL IS NOT DRAWN.
+//    What was known: the two pistols are one weapon in the data; the character flag `dualwieldsupported` is not what
+//    puts the second one in the hand [disproved 2026-11-14, live]. Found now [inferred-static 2026-11-29]: both
+//    character renderers (sub_82165D20 and sub_82129D90) draw the held items from "attach model" records in the
+//    character's ClientData: record A at CD + 9760 (model number u16 at CD + 9802, flags byte CD + 10064) and record B
+//    at CD + 9872 (model CD + 9914, flags CD + 10104); a third at CD + 10128. In a record: + 42 the model number,
+//    + 50 the attach point on the body, + 59 the bone (the item's + 474 and + 483, dossier 6j). For each they call
+//    sub_821D4BC8(r3 = the record, ...) and skip the drawing when it answers 0, which is what it answers by itself
+//    when the record's model number names no model (an empty hand): it stores 0 through the pointer its caller left
+//    at 84(r1) and returns 0. This hook gives that same answer for record B of a ClientData of the player's kind, when
+//    record A holds a model too. So to every caller the left hand is simply empty; nothing in the game's data is
+//    changed. Record A is drawn first and tested with the first hide bit, record B second: B = the second, left-hand
+//    item [inferred-static]; gun.entry switches to A if a run shows otherwise (the [GUN] line names both bones; the
+//    right hand's weapon bone is expected to be 22, the bone sub_821D4660 treats specially through bone 16 = "R_").
+//    With gun.one on, the left grip + left trigger no longer fires the left gun (vr_quest_controls.cpp).
+// 2. THE LEFT HAND DOCKS ON THE GUN WITH THE LEFT GRIP (vr_gun_dock.cpp, pure logic, tested).
+//    While the left grip is held with the left controller within dock.reach of the dock spot (a point beside the
+//    right hand, dock.x / .y / .z along the right controller's right / up / pointing axes), the left hand's IK
+//    target is that spot and the hand keeps the turn it had against the gun when it docked, until the grip is let
+//    go. The numbers are first guesses (a support hand beside the right hand); they are to be set in the headset.
+
+#include "generated/default/darknessrecomp_pch.h"
+
+#include <rex/hook.h>
+#include <rex/logging/api.h>
+#include <rex/logging/macros.h>
+
+extern "C" {
+#include "bridge/bridge.h"
+}
+
+#include <atomic>
+#include <chrono>
+#include <cstdint>
+#include <cstdlib>
+#include <mutex>
+
+#include "vr_gun_dock.h"
+#include "vr_one_gun.h"
+
+namespace {
+
+// ---- the settings table ------------------------------------------------------------------------------------------
+constexpr uint32_t kEntry[2] = {9760u, 9872u};   // ClientData + this: the held-item records A and B
+constexpr uint32_t kRecModel = 42u;              // u16 in a record: the model number (0 = nothing held)
+constexpr uint32_t kRecAttach = 50u;             // u8: the attach point on the body
+constexpr uint32_t kRecBone = 59u;               // u8: the bone the item rides on
+constexpr uint32_t kCallerOutModel = 84u;        // the caller's stack slot holding the pointer the model is stored through
+constexpr uint32_t kLeftGrip = 0x0100u;          // the raw button bit (SDK patch 11)
+constexpr int64_t kPlayerFreshMs = 1000;         // a player ClientData not met by the hand hook for this long is forgotten
+constexpr int kPlayersMax = 4;                   // the player has two tied hand-IK objects; room for a level change
+
+int32_t g_one = [] { const char* e = std::getenv("DK_VR_ONE_GUN"); return e ? std::atoi(e) : 1; }();
+int32_t g_entry = 1;                             // gun.entry: which record is the left-hand gun (1 = B)
+int32_t g_dock_on = [] { const char* e = std::getenv("DK_VR_DOCK"); return e ? std::atoi(e) : 1; }();
+dkdock::Settings g_set;
+uint32_t g_hidden = 0, g_docks = 0;
+int32_t g_docked_shown = 0, g_grip_shown = 0;
+float g_dist_shown = 0.0f;
+uint32_t g_bone[2] = {0, 0}, g_model[2] = {0, 0};
+
+std::atomic<uint32_t> g_pad{0};
+std::mutex g_mu;                                 // the player list and the dock: the hand hook runs on several threads
+uint32_t g_player[kPlayersMax] = {};
+int64_t g_player_ms[kPlayersMax] = {};
+dkdock::Dock g_dock;
+float g_dock_ax[3][3] = {};
+bool g_docked = false;
+
+int64_t NowMs() {
+  return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+// Called with g_mu held: which record of a fresh player ClientData this address is (0 = A, 1 = B), or -1.
+int PlayerEntry(uint32_t record, uint32_t* cd_out) {
+  const int64_t now = NowMs();
+  for (int i = 0; i < kPlayersMax; ++i) {
+    if (g_player[i] == 0u || now - g_player_ms[i] > kPlayerFreshMs) continue;
+    for (int e = 0; e < 2; ++e)
+      if (record == g_player[i] + kEntry[e]) {
+        *cd_out = g_player[i];
+        return e;
+      }
+  }
+  return -1;
+}
+
+}  // namespace
+
+namespace dkgun {
+
+void RegisterVars() {
+  static std::atomic<bool> done{false};
+  if (done.exchange(true)) return;
+  bridge_var("gun.one", BRIDGE_I32, &g_one, 1, "1 = one gun: the player's left-hand gun is not drawn and never fired");
+  bridge_var("gun.entry", BRIDGE_I32, &g_entry, 1, "which held-item record is the left-hand gun: 1 = B (ClientData + 9872), 0 = A (+ 9760)");
+  bridge_var("gun.hidden", BRIDGE_U32, &g_hidden, 0, "times the left-hand gun's record was answered 'nothing held'");
+  bridge_var("gun.bone_a", BRIDGE_U32, &g_bone[0], 0, "the bone record A's item rides on (the right hand's weapon bone is expected to be 22)");
+  bridge_var("gun.bone_b", BRIDGE_U32, &g_bone[1], 0, "the bone record B's item rides on");
+  bridge_var("gun.model_a", BRIDGE_U32, &g_model[0], 0, "record A's model number (0 = nothing held)");
+  bridge_var("gun.model_b", BRIDGE_U32, &g_model[1], 0, "record B's model number (0 = nothing held)");
+  bridge_var("dock.on", BRIDGE_I32, &g_dock_on, 1, "1 = the left grip docks the left hand on the gun in the right hand");
+  bridge_var("dock.x", BRIDGE_F32, &g_set.spot[0], 1, "the dock spot from the right grip, along the controller's right (world units, about inches; minus = left)");
+  bridge_var("dock.y", BRIDGE_F32, &g_set.spot[1], 1, "the dock spot along the controller's up (out of its top)");
+  bridge_var("dock.z", BRIDGE_F32, &g_set.spot[2], 1, "the dock spot along where the controller points");
+  bridge_var("dock.reach", BRIDGE_F32, &g_set.reach, 1, "the left controller must be this near the spot to dock (world units)");
+  bridge_var("dock.docked", BRIDGE_I32, &g_docked_shown, 0, "1 while the left hand is docked");
+  bridge_var("dock.grip", BRIDGE_I32, &g_grip_shown, 0, "1 while the left grip is squeezed");
+  bridge_var("dock.dist", BRIDGE_F32, &g_dist_shown, 0, "the left controller's distance from the dock spot at the last hand solve");
+  bridge_var("dock.count", BRIDGE_U32, &g_docks, 0, "times the left hand docked");
+}
+
+bool OneGunOn() { return g_one == 1; }
+
+void NotePad(uint32_t raw_buttons) { g_pad.store(raw_buttons, std::memory_order_relaxed); }
+
+void NotePlayerKind(uint32_t cd) {
+  if (cd == 0u) return;
+  std::lock_guard<std::mutex> lock(g_mu);
+  const int64_t now = NowMs();
+  int slot = 0;
+  for (int i = 0; i < kPlayersMax; ++i) {
+    if (g_player[i] == cd) {
+      g_player_ms[i] = now;
+      return;
+    }
+    if (g_player_ms[i] < g_player_ms[slot]) slot = i;   // the one met longest ago makes room
+  }
+  g_player[slot] = cd;
+  g_player_ms[slot] = now;
+}
+
+bool DockStep(bool gun_held, const float right_pt[3], const float right_ax[3][3], const float left_ax[3][3], float left_pt[3]) {
+  RegisterVars();
+  std::lock_guard<std::mutex> lock(g_mu);
+  dkdock::In in{};
+  // only with one gun: with the pair out, the left hand holds its own pistol and the grip + trigger fires it
+  in.grip = g_dock_on == 1 && g_one == 1 && (g_pad.load(std::memory_order_relaxed) & kLeftGrip) != 0u;
+  in.gun = gun_held;
+  for (int i = 0; i < 3; ++i) {
+    in.right_pt[i] = right_pt[i];
+    in.left_pt[i] = left_pt[i];
+    for (int j = 0; j < 3; ++j) {
+      in.right_ax[i][j] = right_ax[i][j];
+      in.left_ax[i][j] = left_ax[i][j];
+    }
+  }
+  const dkdock::Out o = g_dock.Step(in, g_set);
+  if (o.docked != g_docked) {
+    if (o.docked) ++g_docks;
+    REXGPU_INFO("[DOCK] the left hand {} (the left controller {:.1f} units from the spot; spot {:.1f} {:.1f} {:.1f}, reach {:.1f})",
+                o.docked ? "docked on the gun" : "let go of the gun", o.dist, g_set.spot[0], g_set.spot[1], g_set.spot[2],
+                g_set.reach);
+  }
+  g_docked = o.docked;
+  g_docked_shown = o.docked ? 1 : 0;
+  g_grip_shown = in.grip ? 1 : 0;
+  g_dist_shown = o.dist;
+  for (int i = 0; i < 3; ++i) {
+    left_pt[i] = o.left_pt[i];
+    for (int j = 0; j < 3; ++j) g_dock_ax[i][j] = o.left_ax[i][j];
+  }
+  return o.docked;
+}
+
+bool DockAxes(float out[3][3]) {
+  std::lock_guard<std::mutex> lock(g_mu);
+  if (!g_docked) return false;
+  for (int i = 0; i < 3; ++i)
+    for (int j = 0; j < 3; ++j) out[i][j] = g_dock_ax[i][j];
+  return true;
+}
+
+}  // namespace dkgun
+
+// sub_821D4BC8(r3 = a held-item record, r4.., the model stored through the pointer at 84(r1)): 1 = draw it, 0 = nothing
+// held. For the player's left-hand record it is answered 0 the way the function answers an empty hand.
+DECLARE_REX_FUNC(sub_821D4BC8);
+
+REX_HOOK_RAW(sub_821D4BC8) {
+  const uint32_t record = ctx.r3.u32;
+  bool hide = false;
+  if (record != 0u) {
+    std::lock_guard<std::mutex> lock(g_mu);
+    uint32_t cd = 0;
+    const int e = PlayerEntry(record, &cd);
+    if (e >= 0) {
+      const uint32_t model = REX_LOAD_U16(record + kRecModel), bone = REX_LOAD_U8(record + kRecBone);
+      if (model != g_model[e] || bone != g_bone[e]) {
+        g_model[e] = model;
+        g_bone[e] = bone;
+        REXGPU_INFO("[GUN] the player's held-item record {} (ClientData {:08X} + {}): model {}, bone {}, attach point {}; "
+                    "gun.one={} gun.entry={}",
+                    e == 0 ? "A" : "B", cd, kEntry[e], model, bone, static_cast<uint32_t>(REX_LOAD_U8(record + kRecAttach)),
+                    g_one, g_entry);
+      }
+      const int other = 1 - e;
+      hide = g_one == 1 && e == (g_entry == 0 ? 0 : 1) && model != 0u &&
+             REX_LOAD_U16(cd + kEntry[other] + kRecModel) != 0u;   // never the only gun in the hands
+      if (hide) ++g_hidden;
+    }
+  }
+  if (hide) {
+    const uint32_t out_model = REX_LOAD_U32(ctx.r1.u32 + kCallerOutModel);
+    if (out_model != 0u) REX_STORE_U32(out_model, 0u);
+    ctx.r3.u64 = 0;
+    return;
+  }
+  __imp__sub_821D4BC8(ctx, base);
+}

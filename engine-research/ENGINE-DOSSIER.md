@@ -2061,3 +2061,26 @@ unless said.
   `sub_821DC6F8` (`vr_snake_watch.cpp`, `ctl.snake_watch`, default 1), one `[SNAKEW]` line per call while the Creeping
   Dark is out with every gate above, r22, the snake data + 345 and both answers; `snake.*` registered at the bridge's
   start. `[compile-verified 2026-11-29]`, not run.
+
+## 6m. Where the held guns are drawn, and one gun (2026-11-29, `/pd`, static; the game was not launched)
+
+Full note: `modding-notes/2026-11-29b-one-gun-and-the-left-hand-docks.md`. All `[inferred-static 2026-11-29]` unless said.
+
+- **The held items are "attach model" records in the character's ClientData:** record A at CD + 9760, record B at
+  CD + 9872, a third at CD + 10128. In a record: + 42 the model number (u16), + 50 the attach point on the body, + 59
+  the bone (the item's + 474 / + 483, 6j). Per record the renderers test a flags byte (CD + 10064 / + 10104: bit 0x02
+  clear, bit 0x08 set), a hide mask (CD + 388 | 404 | 408: bit 0x80000000 for A, 0x20 for B) and take a fade byte
+  (CD + 8232 / + 8233).
+- **The renderers:** `sub_82165D20` (from `sub_8210F698` / `sub_82117530`) and `sub_82129D90` (a vtable entry). For
+  each record: `sub_821D4BC8`(record, ...) -> 0 = nothing held (skip), else `sub_821D4E18` draws it. `sub_821D4BC8`
+  looks the model up (`sub_821046F8`), stores it through the pointer its caller left at 84(r1), and returns 0 when
+  there is none; 11 callers. `sub_821D4660` places the item (attach point `sub_82422580` through the record's bone);
+  bone 22 is special-cased through bone 16 = the right hand ("R_"), so 22 is expected to be the right hand's weapon
+  bone.
+- **The dual-wield flag is a dead end** `[disproved 2026-11-14, live]`: the pair comes out with it cleared.
+- **Port b048, `gun.one` (default 1), `vr_one_gun.cpp`:** `sub_821D4BC8` answered "nothing held" for record B of the
+  player's ClientData while record A holds a model; no game data changed. B = the left-hand gun is inferred (drawn
+  second, second hide bit; slot 2 in 6j), the run's `[GUN]` line settles it (`gun.entry 0` = the other record).
+  **`dock.on` (default 1), `vr_gun_dock.cpp`:** the left grip docks the left hand's IK target on a spot beside the
+  right hand, riding with the gun; maths `[verified-numerically 2026-11-29]` (`port-project/tests/gun_dock/`), spot
+  and reach are first guesses. `[compile-verified 2026-11-29]`, not run.

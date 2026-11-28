@@ -145,6 +145,26 @@ int main() {
     CHECK(!(o.buttons & pRB));
     CHECK(o.lt > 0.79f && o.lt < 0.81f);
   });
+  Test("one_gun_lg_lt_fires_nothing", [] {   // 2026-11-29 (DRK-004): one gun, the left grip only docks the hand
+    QuestControls q;
+    QuestIn in = In(0, kLGrip);
+    in.ax[0] = 0.8f;
+    in.one_gun = true;
+    in.darkness = 1;
+    PadOut o = q.Step(in);
+    CHECK(!(o.buttons & pRB));          // not the power either, while the grip is held
+    CHECK(o.lt == 0.0f);
+  });
+  Test("one_gun_lt_alone_is_still_the_power", [] {
+    QuestControls q;
+    QuestIn in = In(0);
+    in.ax[0] = 0.8f;
+    in.one_gun = true;
+    in.darkness = 1;
+    PadOut o = q.Step(in);
+    CHECK(o.buttons & pRB);
+    CHECK(o.lt == 0.0f);
+  });
   Test("lt_power_only_when_darkness_out", [] {   // Tefa 2026-11-14: "LT uses darkness powers even when darkness is not out"
     QuestControls q;
     QuestIn in = In(0);

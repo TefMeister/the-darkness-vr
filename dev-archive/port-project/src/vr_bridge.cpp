@@ -33,6 +33,7 @@
 #include "vr_hand_pose.h"
 #include "vr_quest_controls.h"
 #include "vr_snake_view.h"
+#include "vr_one_gun.h"
 
 #include <windows.h>
 
@@ -436,7 +437,9 @@ class BridgePadDriver final : public rex::input::InputDriver {
       out->gamepad.thumb_ry = s.ry;
       if (const XrButtonsFn xr = XrButtons()) {   // 2026-10-29: the motion controllers laid over
         uint32_t b = 0; float ax[6];
-        if (xr(&b, ax) && !dkpose::FeedPad(b, ax)) {   // the hand poser keeps the controllers while it is on
+        const bool xr_ok = xr(&b, ax);
+        dkgun::NotePad(xr_ok ? b : 0u);   // 2026-11-29 (DRK-004): the left grip docks the left hand on the gun
+        if (xr_ok && !dkpose::FeedPad(b, ax)) {   // the hand poser keeps the controllers while it is on
           const auto trig = [](float v) { return static_cast<uint8_t>(v <= 0 ? 0 : v >= 1 ? 255 : v * 255.0f + 0.5f); };
           const auto axis = [](float v) { return static_cast<int16_t>(v <= -1 ? -32768 : v >= 1 ? 32767 : v * 32767.0f); };
           CtlVars();
@@ -447,6 +450,7 @@ class BridgePadDriver final : public rex::input::InputDriver {
             std::memcpy(qi.ax, ax, sizeof(qi.ax));
             qi.in_level = in_level;
             qi.darkness = dkpose::DarknessOut();
+            qi.one_gun = dkgun::OneGunOn();
             qi.now_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
                             std::chrono::steady_clock::now().time_since_epoch()).count();
             const dkqc::PadOut p = g_quest.Step(qi);
@@ -830,6 +834,7 @@ void DkBridgeStart(rex::Runtime* runtime) {
   if (float* d = dial ? dial() : nullptr) {
     bridge_var("xr.gamma", BRIDGE_F32, d, 1, "headset brightness dial: 1.0 = as the game draws it, 1.1-1.3 = deeper shadows");
   }
+  dkgun::RegisterVars();     // 2026-11-29 (DRK-004): gun.one, dock.*
   dksnake::RegisterVars();   // 2026-11-29 (DRK-019): ctl.snake_level / ctl.snake_watch settable before the first ride
   if (bridge_start(kHostName, kHostVersion)) {
     g_shot_thread = std::thread(ShotLoop);
