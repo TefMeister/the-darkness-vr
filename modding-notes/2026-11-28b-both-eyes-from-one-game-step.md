@@ -186,3 +186,27 @@ framerate feels pretty good ... framerate still not great in more demanding area
 - The HUD sits in the furthest corner of the view (the wide view pushes it out): the HUD / room screen row.
 - Frame rate "pretty good", still not in the demanding areas. The talk with Frankie: not reached.
 - Next by Tefa's word: "need to fix others stuff first, mainly aiming".
+
+## Port b040, and where the game keeps the player's view angles (2026-11-28 ~18:30, simulator)
+
+**Port b040** (saved build b041) = port b039 + the new exe (3132d103c55096ff...) with `ik.own_flat` 45 as the
+default. Simulator: the player picked, 0 refusals `[measured, n=1]`. The Desktop icon starts it.
+
+**Aiming, the groundwork.** Shots go where the GAME's camera looks, and the head's turn and the hands are not part of
+that, so to make shots follow the gun the game's own view angles must be written. Found from outside with the new
+`dev-archive/tools/dk_anglefind.py` (snap at one pitch, narrow at two more; pitch read from `[VP] CAMPOS` with
+`ctl.no_pitch=0 ctl.level=0 ctl.flat_view=0` and the bridge's pad on the right stick)
+`[measured 2026-11-28, n=1 run, 3 angles: 40.26, -1.17, -38.10 degrees]`:
+- The angles are stored in **turns** (degrees / 360), 32-bit floats, as a triple **(0, pitch, yaw)**: pitch up is
+  positive; yaw in turns = (270 degrees + atan2(forward x, forward y)) / 360 (0.5270 when the forward row was
+  -0.986 0.169).
+- 30 places followed the pitch: **5 blocks of the same shape**, at guest 0xBA4FBEA8, 0xBA5310F8, 0xBA607F98,
+  0xBA61C668, 0xBA7666D8 in that run (heap, will differ per run; each is mirrored at 0xDA.. and 0xFA..), each with
+  the pitch at +0x0, +0xC, +0x36C, +0x374, +0x434, +0x438 and the yaw 4 bytes after the first four of those. One
+  more copy on a stack (0xFF8B6E54).
+- NOT known: which of the five blocks is the one the game reads back (the others are probably copies made each
+  step), what object they sit in, and who writes them. Next: a test-only bridge command that writes a float at a
+  guest address (`poke`), write the pitch into each block in turn and see which moves `[VP] CAMPOS`; then find
+  the block from the player's ClientData (the hand IK hook has it: IK object - 4384) so it is found by itself.
+  Then: game yaw and pitch = the right hand's gun direction while the drawn view stays body + head.
+- `dk_memfind.py` now only runs its command line when started by itself (it ran on import).

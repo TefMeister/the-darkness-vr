@@ -131,4 +131,5 @@ def main():
             print("0x%08X  %-47s  %s" % (g + i, row.hex(" "), "".join(chr(c) if 32 <= c < 127 else "." for c in row)))
 
 
-main()
+if __name__ == "__main__":
+    main()
