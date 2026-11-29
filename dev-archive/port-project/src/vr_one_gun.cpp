@@ -1,6 +1,8 @@
 // vr_one_gun.cpp -- one gun held in the right hand, the left hand free to dock on it (2026-11-29, /pd, static;
 // Tefa: "just getting one gun to be held in hand, and the left hand to dock on it with LG"). `[ID DRK-004]`.
-// Nothing here has been run. [compile-verified 2026-11-29]
+// Run on the simulator 2026-11-29 (/lm, port b049): one pistol in the right hand, the dock catches and rides; not worn.
+// The body that is DRAWN is a second ClientData of the player's kind (see kDrawerAsk below); record B = the left gun,
+// bone 23; record A = the right gun, bone 22 [verified-live 2026-11-29, simulator].
 //
 // 1. THE LEFT PISTOL IS NOT DRAWN.
 //    What was known: the two pistols are one weapon in the data; the character flag `dualwieldsupported` is not what
@@ -71,6 +73,39 @@ dkdock::Dock g_dock;
 float g_dock_ax[3][3] = {};
 bool g_docked = false;
 
+// ---- who asks (a test readout, 2026-11-29 /lm: both pistols were still drawn in the first run) ----
+struct Caller { uint32_t lr; uint32_t n[3]; };   // n: record A, record B, anything else
+constexpr int kCallersMax = 24;
+Caller g_ask[kCallersMax] = {};
+int32_t g_dump = 0;                              // gun.dump: 1 = write the three tables to the log once
+uint32_t g_noask = 0;                            // gun.noask: bit k = g_ask's row k is answered 'nothing held'
+
+// Called with g_mu held.
+int CallerRow(Caller* t, uint32_t lr) {
+  for (int i = 0; i < kCallersMax; ++i) {
+    if (t[i].lr == lr) return i;
+    if (t[i].lr == 0u) { t[i].lr = lr; return i; }
+  }
+  return -1;
+}
+
+void DumpCallers(const char* what, Caller* t) {
+  for (int i = 0; i < kCallersMax && t[i].lr != 0u; ++i) {
+    REXGPU_INFO("[GUNWHO] {} row {}: called from {:08X}: record A {}, record B {}, other {}", what, i, t[i].lr, t[i].n[0],
+                t[i].n[1], t[i].n[2]);
+    t[i].n[0] = t[i].n[1] = t[i].n[2] = 0;
+  }
+}
+
+// The body that is DRAWN is a second ClientData, not the one the hand hook meets [verified-live 2026-11-29, simulator,
+// n=2 runs: the drawer asked about records 9760 / 9872 of another object, same model and bones]. So a call from one of
+// the two character drawers is taken by where it is called from: the record is ClientData + 9760 / + 9872 there by
+// the code itself, and the ClientData is the player's when its vtable is the player's kind.
+constexpr uint32_t kPlayerVtable = 0x82061FE0u;  // the same number as in vr_hand_ik.cpp
+constexpr uint32_t kDrawerAsk[2][2] = {{0x821680D0u, 0x8212ADFCu},    // record A: sub_82165D20, sub_82129D90
+                                       {0x82168284u, 0x8212AF50u}};   // record B
+uint32_t g_drawn_cd = 0;                         // gun.drawn_cd: the drawn player ClientData last met
+
 int64_t NowMs() {
   return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
@@ -103,6 +138,9 @@ void RegisterVars() {
   bridge_var("gun.bone_b", BRIDGE_U32, &g_bone[1], 0, "the bone record B's item rides on");
   bridge_var("gun.model_a", BRIDGE_U32, &g_model[0], 0, "record A's model number (0 = nothing held)");
   bridge_var("gun.model_b", BRIDGE_U32, &g_model[1], 0, "record B's model number (0 = nothing held)");
+  bridge_var("gun.drawn_cd", BRIDGE_U32, &g_drawn_cd, 0, "the drawn body's ClientData of the player's kind, last met by a character drawer");
+  bridge_var("gun.dump", BRIDGE_I32, &g_dump, 1, "test: 1 = write who asks for the held items to the log once ([GUNWHO])");
+  bridge_var("gun.noask", BRIDGE_U32, &g_noask, 1, "test: bit k = every call of [GUNWHO] ask row k is answered 'nothing held'");
   bridge_var("dock.on", BRIDGE_I32, &g_dock_on, 1, "1 = the left grip docks the left hand on the gun in the right hand");
   bridge_var("dock.x", BRIDGE_F32, &g_set.spot[0], 1, "the dock spot from the right grip, along the controller's right (world units, about inches; minus = left)");
   bridge_var("dock.y", BRIDGE_F32, &g_set.spot[1], 1, "the dock spot along the controller's up (out of its top)");
@@ -187,7 +225,28 @@ REX_HOOK_RAW(sub_821D4BC8) {
   if (record != 0u) {
     std::lock_guard<std::mutex> lock(g_mu);
     uint32_t cd = 0;
-    const int e = PlayerEntry(record, &cd);
+    int e = PlayerEntry(record, &cd);
+    if (e < 0) {
+      const uint32_t lr = static_cast<uint32_t>(ctx.lr);
+      for (int x = 0; x < 2 && e < 0; ++x)
+        if ((lr == kDrawerAsk[x][0] || lr == kDrawerAsk[x][1]) && REX_LOAD_U32(record - kEntry[x]) == kPlayerVtable) {
+          e = x;
+          cd = record - kEntry[x];
+          g_drawn_cd = cd;
+        }
+    }
+    const int row = CallerRow(g_ask, static_cast<uint32_t>(ctx.lr));
+    if (row >= 0) {
+      if (g_ask[row].n[e >= 0 ? e : 2]++ == 0u)
+        REXGPU_INFO("[GUNWHO] ask row {} first seen: from {:08X}, record {:08X} (player record {}): model {}, bone {}, attach point {}",
+                    row, static_cast<uint32_t>(ctx.lr), record, e, static_cast<uint32_t>(REX_LOAD_U16(record + kRecModel)),
+                    static_cast<uint32_t>(REX_LOAD_U8(record + kRecBone)), static_cast<uint32_t>(REX_LOAD_U8(record + kRecAttach)));
+      if ((g_noask >> row & 1u) != 0u) hide = true;
+    }
+    if (g_dump == 1) {
+      g_dump = 0;
+      DumpCallers("ask", g_ask);
+    }
     if (e >= 0) {
       const uint32_t model = REX_LOAD_U16(record + kRecModel), bone = REX_LOAD_U8(record + kRecBone);
       if (model != g_model[e] || bone != g_bone[e]) {
@@ -199,8 +258,8 @@ REX_HOOK_RAW(sub_821D4BC8) {
                     g_one, g_entry);
       }
       const int other = 1 - e;
-      hide = g_one == 1 && e == (g_entry == 0 ? 0 : 1) && model != 0u &&
-             REX_LOAD_U16(cd + kEntry[other] + kRecModel) != 0u;   // never the only gun in the hands
+      hide = hide || (g_one == 1 && e == (g_entry == 0 ? 0 : 1) && model != 0u &&
+                      REX_LOAD_U16(cd + kEntry[other] + kRecModel) != 0u);   // never the only gun in the hands
       if (hide) ++g_hidden;
     }
   }

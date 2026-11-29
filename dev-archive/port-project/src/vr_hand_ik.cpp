@@ -55,6 +55,7 @@ constexpr uint32_t kState[2] = {1448u, 1450u};       // per-hand blend state byt
 constexpr uint32_t kWeight[2] = {1452u, 1456u};      // per-hand blend weight
 constexpr uint8_t kStateHeld = 3;
 constexpr uint32_t kDarknessWord = 0x1DF0u;          // ClientData + this: bits 0x00300000 while the Darkness is out (2026-11-14)
+constexpr uint32_t kRightGunModel = 9760u + 42u;    // ClientData + this (u16): the model in held-item record A, the right hand's (vr_one_gun.cpp); 0 = none
 constexpr uint32_t kHeldGun = 0x1BE8u;              // ClientData + this: 0 = empty hands, a number = guns out (vr_hand_pose.cpp)
 constexpr uint32_t kClientDataBack = 4384u;          // IK object = ClientData + 4384; ClientData+0 = its vtable
 constexpr uint32_t kRowRight = 0u, kRowDown = 16u, kRowFwd = 32u, kRowPos = 48u;   // dossier 6d
@@ -358,7 +359,9 @@ void Feed(uint8_t* base, uint32_t ik) {
         ControllerAxes(h, 1, rows, ax[1]);
       }
       // a controller lost = no gun for the dock: the hand is let go, never left on a stale spot
-      dkgun::DockStep(both && REX_LOAD_U32(ik - kClientDataBack + kHeldGun) != 0u, pts[1], ax[1], ax[0], pts[0]);
+      // 2026-11-29 (/lm, simulator): the pose number (kHeldGun) read 0 with the pistols out in NY3_Mansion, so "a gun
+      // is out" is the right hand's held-item record holding a model [verified-live 2026-11-29, n=1 run]
+      dkgun::DockStep(both && REX_LOAD_U16(ik - kClientDataBack + kRightGunModel) != 0u, pts[1], ax[1], ax[0], pts[0]);
     }
     for (int hand = 0; hand < 2; ++hand) {
       if (!have[hand]) continue;

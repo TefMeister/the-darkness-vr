@@ -2084,3 +2084,40 @@ Full note: `modding-notes/2026-11-29b-one-gun-and-the-left-hand-docks.md`. All `
   **`dock.on` (default 1), `vr_gun_dock.cpp`:** the left grip docks the left hand's IK target on a spot beside the
   right hand, riding with the gun; maths `[verified-numerically 2026-11-29]` (`port-project/tests/gun_dock/`), spot
   and reach are first guesses. `[compile-verified 2026-11-29]`, not run.
+
+## 6n. One gun, run: the drawn body is a second ClientData (2026-11-29, `/lm`, simulator)
+
+Full note: `modding-notes/2026-11-29c-one-gun-runs-the-drawn-body-is-a-second-copy.md`.
+
+- **Record A (CD + 9760) = the right-hand gun, bone 22; record B (CD + 9872) = the left-hand gun, bone 23**; the
+  pistols are model 124 in both `[verified-live 2026-11-29, simulator, n=5 runs]`.
+- **The picture is made from another ClientData than the one the hand IK solve runs on.** The character drawer
+  `sub_82165D20` asks `sub_821D4BC8` about records A / B of a second object of the player's kind (vtable 0x82061FE0),
+  from 0x821680D0 (A) and 0x82168284 (B); `sub_82164A88` (0x82164BB0) asks about the hand hook's object every frame
+  and draws nothing `[measured 2026-11-29, one run's caller table]`. Answering "empty" at 0x82168284 takes the left
+  pistol off the screen `[verified-live, n=3 runs]`. Port b049 does that for the player's kind (`vr_one_gun.cpp`).
+- `[disproved 2026-11-29, live, n=1]` skipping the `sub_821D4E18` calls after them does not remove the pistols.
+- **DEAD END for "is a gun out":** ClientData + 0x1BE8 (the pose number, 6 with the pistols on 2026-11-10) read 0 with
+  the pistols out in NY3_Mansion `[measured 2026-11-29, n=3]`. Use record A's model (CD + 9802, u16) instead.
+- **The left-hand dock runs** (left grip near the gun; 4 of 5 squeezes; rides with the gun; lets go)
+  `[verified-live 2026-11-29, simulator]`. Not worn.
+
+## 6o. Ammunition and the reload, read from the code (2026-11-29, the `/lm` reader, static)
+
+Full text: `engine-research/2026-11-29-reload-and-ammo-static.md`. All `[inferred-static 2026-11-29]`; nothing run.
+
+- The rounds live in the weapon ITEM (`sub_82324460`([char + 656], slot) gets it): + 396 rounds (s16), + 398 magazine
+  size, + 400 shots since reload, + 872 spare magazines, + 876 their cap, + 868 bit 0x40 "reload asked". The
+  ClientData numbers are per-tick copies (`sub_82193C90`): **CD + 0x1BC4 = slot 0 = the RIGHT magazine, CD + 0x1BC6 =
+  slot 2 = the left** (corrects 6j / note 2026-11-29b), CD + 7146 the reserve shown. Writing the copies does nothing.
+- A shot takes rounds in `sub_82325CA8`(item, rounds, .., owner) (item + 396 -= r4); `sub_82325E70` refuses at 0.
+- Two kinds of reload, by template flags: the magazine kind (button = bit 0x80 of CD + 1064, pad "button3", in
+  `sub_8211C540`; automatic in `sub_82193C90` when the magazine is 0 and a spare exists; the animation's message 4333
+  ends in `sub_8232C140` = magazine full, spares - 1) and the swap kind (`throwawayonempty`: the empty gun is thrown
+  away and a spare gun drawn; `sub_8218C4E0`, `sub_82329ED8`). **Which kind the pistols are is not settled**
+  `[hypothesis: the swap]`; one live read of both items settles it (+ 584, + 328, + 320, + 396, + 398, + 872, + 876).
+- For a hand reload: hold the game off 0 by hooking `sub_82325CA8` (the last round is not taken, our own "empty" flag,
+  the trigger held back), and on the gesture write item + 396 = 0 once so the game's own reload or swap runs with its
+  own bookkeeping. Never write the hidden left gun to 0 (a spare gun would be drawn into the hidden hand).
+- Seen in passing: console names `giveall` / `nextweapon` / `prevweapon` (0x8208065C, 0x82080720, 0x8208072C): a lead
+  for the unlock-everything job.
