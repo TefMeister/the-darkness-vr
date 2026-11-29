@@ -52,3 +52,12 @@ remote file (`{"seq": 5001, "zone": "grip", "up": -9.0, "right": -3.0, "forward"
 - Holsters as in the other Visceral mods (Holster Zones needs the same kind of link as this one).
 - The empty left hand's pose (Hand Poser, the link exists since port b033).
 - Then the left hand alone (`gun.entry 0`, the left trigger fires, the dock mirrored), then both.
+
+## The build folders' game data (the same night)
+
+23 build folders (home b016, b017, b037 to b044, b049, b050; test b037 to b050) each held a full real copy of the
+game's data, 6.8 GB apiece: a plain folder copy walks through the `Assets` junction. Each copy matched the shared
+`game-files` file for file by name and size `[measured 2026-11-30]`; on Tefa's yes ("yes please") the copies were
+replaced by the junction again: the drive went from 51 GB to 206 GB free. No build's own files were touched.
+**New build folders are made with `build-scripts/dk_clone.py`** (it never walks into the junction and makes it again
+in the new folder; tried once on a throwaway folder).
