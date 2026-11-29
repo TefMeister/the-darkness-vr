@@ -2102,6 +2102,10 @@ Full note: `modding-notes/2026-11-29c-one-gun-runs-the-drawn-body-is-a-second-co
 - **The left-hand dock runs** (left grip near the gun; 4 of 5 squeezes; rides with the gun; lets go)
   `[verified-live 2026-11-29, simulator]`. Not worn.
 
+- **2026-11-30, port b050:** the dock spot is the Grip Zones window's "grip" zone: `vr_zones_link.cpp` keeps
+  `zones.json` / `zones_state.json` in `reframework/data/grip_zones` beside the program; built-in spot 5 cm lower after
+  Tefa's wear of b049 `[verified-live 2026-11-30, simulator, n=1]`. Note `modding-notes/2026-11-30-the-dock-spot-is-a-grip-zones-zone.md`.
+
 ## 6o. Ammunition and the reload, read from the code (2026-11-29, the `/lm` reader, static)
 
 Full text: `engine-research/2026-11-29-reload-and-ammo-static.md`. All `[inferred-static 2026-11-29]`; nothing run.

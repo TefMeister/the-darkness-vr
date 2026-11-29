@@ -59,7 +59,13 @@ constexpr int kPlayersMax = 4;                   // the player has two tied hand
 int32_t g_one = [] { const char* e = std::getenv("DK_VR_ONE_GUN"); return e ? std::atoi(e) : 1; }();
 int32_t g_entry = 1;                             // gun.entry: which record is the left-hand gun (1 = B)
 int32_t g_dock_on = [] { const char* e = std::getenv("DK_VR_DOCK"); return e ? std::atoi(e) : 1; }();
-dkdock::Settings g_set;
+// The dock spot, built in. 2026-11-30: Tefa wore port b049: "the left hand when docked sits wrong, about 5cm too high"
+// [reported 2026-11-29, n=1 wear]: up from -0.6 to -2.57 (5 cm = 1.97 units). The Grip Zones window moves it from here.
+constexpr float kSpotBuiltIn[3] = {-1.2f, -2.57f, 0.6f};
+constexpr float kReachBuiltIn = 8.0f;
+dkdock::Settings g_set = [] { dkdock::Settings s; for (int i = 0; i < 3; ++i) s.spot[i] = kSpotBuiltIn[i]; s.reach = kReachBuiltIn; return s; }();
+float g_units_per_m = 39.37f;                    // the hand hook's ik.scale, handed over by NoteHand
+uint32_t g_right_gun = 0;                        // record A's model in the hand hook's player object (0 = no gun out)
 uint32_t g_hidden = 0, g_docks = 0;
 int32_t g_docked_shown = 0, g_grip_shown = 0;
 float g_dist_shown = 0.0f;
@@ -150,9 +156,37 @@ void RegisterVars() {
   bridge_var("dock.grip", BRIDGE_I32, &g_grip_shown, 0, "1 while the left grip is squeezed");
   bridge_var("dock.dist", BRIDGE_F32, &g_dist_shown, 0, "the left controller's distance from the dock spot at the last hand solve");
   bridge_var("dock.count", BRIDGE_U32, &g_docks, 0, "times the left hand docked");
+  dkzones::Start();          // 2026-11-30: the Grip Zones window's link (vr_zones_link.cpp)
 }
 
 bool OneGunOn() { return g_one == 1; }
+
+void NoteHand(float units_per_metre, uint32_t right_gun_model) {
+  std::lock_guard<std::mutex> lock(g_mu);
+  if (units_per_metre > 1.0f) g_units_per_m = units_per_metre;
+  g_right_gun = right_gun_model;
+}
+
+void ZoneGet(ZoneNow* out) {
+  std::lock_guard<std::mutex> lock(g_mu);
+  const float u = g_units_per_m;
+  *out = ZoneNow{-g_set.spot[0] / u, g_set.spot[1] / u, g_set.spot[2] / u, g_set.reach / u, g_dist_shown / u, g_right_gun, g_docked};
+}
+
+void ZoneBuiltIn(ZoneNow* out) {
+  std::lock_guard<std::mutex> lock(g_mu);
+  const float u = g_units_per_m;
+  *out = ZoneNow{-kSpotBuiltIn[0] / u, kSpotBuiltIn[1] / u, kSpotBuiltIn[2] / u, kReachBuiltIn / u, 0.0f, g_right_gun, false};
+}
+
+void ZoneSet(float x_m, float y_m, float z_m, float r_m) {
+  std::lock_guard<std::mutex> lock(g_mu);
+  const float u = g_units_per_m;
+  g_set.spot[0] = -x_m * u;   // the window's +x is the gun's LEFT; the dock's X is the controller's right
+  g_set.spot[1] = y_m * u;
+  g_set.spot[2] = z_m * u;
+  g_set.reach = r_m * u;
+}
 
 void NotePad(uint32_t raw_buttons) { g_pad.store(raw_buttons, std::memory_order_relaxed); }
 

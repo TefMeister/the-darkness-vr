@@ -361,7 +361,9 @@ void Feed(uint8_t* base, uint32_t ik) {
       // a controller lost = no gun for the dock: the hand is let go, never left on a stale spot
       // 2026-11-29 (/lm, simulator): the pose number (kHeldGun) read 0 with the pistols out in NY3_Mansion, so "a gun
       // is out" is the right hand's held-item record holding a model [verified-live 2026-11-29, n=1 run]
-      dkgun::DockStep(both && REX_LOAD_U16(ik - kClientDataBack + kRightGunModel) != 0u, pts[1], ax[1], ax[0], pts[0]);
+      const uint32_t right_gun = REX_LOAD_U16(ik - kClientDataBack + kRightGunModel);
+      dkgun::NoteHand(g_scale, right_gun);   // 2026-11-30: for the Grip Zones link (metres, the gun in hand)
+      dkgun::DockStep(both && right_gun != 0u, pts[1], ax[1], ax[0], pts[0]);
     }
     for (int hand = 0; hand < 2; ++hand) {
       if (!have[hand]) continue;
