@@ -9,7 +9,7 @@
 //   hudd.probe = 1    count the distinct shader pairs (vertex, pixel ucode hashes) drawn in a level, with the
 //                     guest's PA_CL_VTE_CNTL, RB_DEPTHCONTROL and RB_COLOR_INFO; hudd.dump logs them [HUDDRAW].
 //   hudd.test  = 1    halve the draws of table row hudd.row about the middle; 2 = every row from hudd.row on whose
-//                     depth test is off; 0 = off.
+//                     depth test is off; 3 = the rows from hudd.row up to (not with) hudd.row_end; 0 = off.
 // [compile-verified]
 
 #include "generated/default/darknessrecomp_pch.h"
@@ -30,7 +30,7 @@ extern "C" {
 namespace {
 
 // ---- the settings table ------------------------------------------------------------------------------------------
-constexpr int kRows = 160;
+constexpr int kRows = 2048;   // 2026-11-30: 160 filled up before the HUD showed (note 2026-11-30c)
 constexpr float kTestScale = 0.5f;
 constexpr uint32_t kDepthTestOn = 0x2u;   // RB_DEPTHCONTROL bit 1: z_enable
 
@@ -41,7 +41,7 @@ struct Row {
   uint32_t first_frame_seen;
 };
 
-int32_t g_probe = 0, g_test = 0, g_row = -1;
+int32_t g_probe = 0, g_test = 0, g_row = -1, g_row_end = -1;
 uint32_t g_rows_n = 0, g_tested = 0;
 std::mutex g_mu;
 Row g_rows[kRows];
@@ -76,6 +76,7 @@ void RegisterVars() {
   bridge_var("hudd.probe", BRIDGE_I32, &g_probe, 1, "1 = count the distinct draw kinds in a level (hudd.dump logs them)");
   bridge_var("hudd.test", BRIDGE_I32, &g_test, 1, "test: 1 = halve the draws of row hudd.row; 2 = every row from hudd.row on without a z test; 0 = off");
   bridge_var("hudd.row", BRIDGE_I32, &g_row, 1, "test: the table row (from hudd.dump)");
+  bridge_var("hudd.row_end", BRIDGE_I32, &g_row_end, 1, "test 3: the rows hudd.row .. hudd.row_end - 1 are halved");
   bridge_var("hudd.rows", BRIDGE_U32, &g_rows_n, 0, "distinct draw kinds met in levels");
   bridge_var("hudd.tested", BRIDGE_U32, &g_tested, 0, "draws the test halved");
   bridge_cmd("hudd.dump", Dump, nullptr, 0, "log every distinct draw kind met in levels ([HUDDRAW] lines)");
@@ -94,7 +95,8 @@ extern "C" __declspec(dllexport) int dk_draw_ndc(uint64_t vs, uint64_t ps, uint3
     if (row >= 0 && g_probe == 1) ++g_rows[row].count;
   }
   const bool test = row >= 0 && ((g_test == 1 && row == g_row) ||
-                                 (g_test == 2 && g_row >= 0 && row >= g_row && (depth & kDepthTestOn) == 0u));
+                                 (g_test == 2 && g_row >= 0 && row >= g_row && (depth & kDepthTestOn) == 0u) ||
+                                 (g_test == 3 && row >= g_row && row < g_row_end));
   if (!test) return 0;
   for (int i = 0; i < 2; ++i) {
     ndc_scale[i] *= kTestScale;

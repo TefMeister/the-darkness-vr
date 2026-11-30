@@ -60,3 +60,14 @@ Next: a bigger table, and the kinds drawn LAST in each frame (after the 3D and t
 the bridge's picture (the two eye pictures). So the bridge's picture is taken at a point the HUD does not reach, or
 the HUD lands only in the window's copy: the next run grabs the game's own window (PrintWindow) beside the bridge
 picture, and asks Tefa where the HUD sits in the headset.
+
+## Third run (port b058, 23:35-23:37, Tefa's yes, Tefa watching the monitor) `[measured, n=1]`
+
+- Full-size bridge picture (2560 x 2160 per eye): no HUD in the bottom corners, also with the pistol out.
+- The game's own window (PrintWindow, the side-by-side picture squeezed into it): 40 grabs over 2 s while firing 3
+  shots: muzzle flash, no ammo counter, no icon. Tefa meanwhile: *"it doesn't show with the gun out, try shooting -
+  ah it fades away"* `[reported 2026-11-30]`: he saw it appear after a shot and fade. So the HUD is drawn somewhere a
+  person sees and neither of our two grabs does: which window Tefa watched is the open question.
+- `hudd.test=3` rows 0-76 of 155 (the first half of the draw kinds) wrecked the world (sky gone, walls split): the
+  range test works; the caption had faded before the second half could be tried.
+- Code: the table is 2048 rows; `hudd.row_end` and test 3 (a range) added.
