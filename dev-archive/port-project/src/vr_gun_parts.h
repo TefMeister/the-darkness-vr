@@ -24,6 +24,7 @@ struct In {
   bool grip;                 // the left grip squeezed
   bool trigger;              // the left trigger past half
   bool gun;                  // a gun is in the right hand
+  unsigned off;              // bit z = zone z cannot catch the hand now (2026-11-30: a magazine in hand = only the well)
   float right_pt[3];
   float right_ax[3][3];
   float left_pt[3];

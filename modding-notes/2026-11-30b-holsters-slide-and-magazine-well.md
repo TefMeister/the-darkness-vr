@@ -72,3 +72,36 @@ the order that makes sense to do them in"*; then *"pc all yours"*.
 
 Port b052 (`build-test-b052`; b051 = the first holster version), installed as `build-home-xr-b052` (the Desktop
 icon starts it), saved `one gun/v0.1.0-b051`. Not worn. New tools: `build-scripts/dk_holster.py`, `dk_parts.py`.
+
+## Later the same evening: the hand reload (port b054)
+
+Tefa's answers: **8 yes** (the magazine comes from the LEFT HIP with the left grip; an empty closed hand is fine until
+there is a model), **9 yes** (the spots as in SH2: right hip handguns, right shoulder shotguns, left shoulder rifles,
+left hip SMGs; the numbers of the last three still to be read).
+
+Built (`vr_reload_logic.cpp`, tests/reload 14 of 14; `vr_hand_reload.cpp`):
+- **The last round held back:** a hook on the shot's count `sub_82325CA8`: for the right hand's item, the shot that
+  would leave 0 runs with 0 rounds used; the gun is "empty" (ours) and the trigger is held back. The HUD shows 1.
+- **A magazine from the left hip:** the left grip's rising edge with the left hand at the left-hip spot gives one, only
+  while a spare pistol with rounds is carried. With it in hand only the well catches the hand (the front grip's spot sits
+  2.5 units from the well's and would take it otherwise); without one the well is off.
+- **Pushed home:** the magazine's rounds come out of the fullest spare pistol of the same number: the held gun topped
+  up to its magazine size (from 0 when it was empty), the spare losing as many.
+- **A rack is due after an empty reload** (the 2026-10-31 rules); the trigger is held until the slide is racked.
+
+First tried: the held item's rounds written to 0 for the game's OWN swap. **The game did not swap**: not by itself,
+not on a trigger pull, not on its reload button `[measured 2026-11-30, port b053, simulator, n=1 each]`. Its swap
+has conditions not read yet (dossier 6o: `sub_82193C90` 0x82194EF0.., `sub_8218C4E0`); the spare transfer replaced it.
+
+Run `[verified-live 2026-11-30 22:14, port b054, simulator, NY3_Mansion, n=1]` (`dk_shoot.py`, `dk_reload.py`,
+`dk_parts.py`): 9 pulls fired 7 (7 -> 1 shown, the 7th held back, 2 pulls blocked); the left hip gave a magazine (1
+spare); pushed home: "7 rounds from the spare, the gun now 7 of 7"; a pull before the rack: nothing; rack; 2 pulls:
+7 -> 5. Then 6 more emptied it again and the hip gave nothing ("no spare carried"). The emptied spare stays in the
+inventory at 0 rounds (the game did not clear it away in this run); it no longer counts as a spare.
+
+Port b054: `build-test-b054`, installed as `build-home-xr-b054` (the Desktop icon), saved `one gun/v0.1.0-b052`.
+Not worn. New tool: `build-scripts/dk_reload.py`.
+
+Still open: Hand Poser poses (closed hand with a "magazine", open / closed on slide and well); the HUD shows 1 while
+empty; the game's own reload button (B) still does what it did (nothing for these pistols); the other three spots'
+weapon numbers; a dropped magazine is simply gone.

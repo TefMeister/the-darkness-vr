@@ -35,6 +35,7 @@
 #include "vr_snake_view.h"
 #include "vr_one_gun.h"
 #include "vr_holsters.h"
+#include "vr_hand_reload.h"
 
 #include <windows.h>
 
@@ -456,7 +457,8 @@ class BridgePadDriver final : public rex::input::InputDriver {
             qi.one_gun = dkgun::OneGunOn();
             qi.now_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
                             std::chrono::steady_clock::now().time_since_epoch()).count();
-            const dkqc::PadOut p = g_quest.Step(qi);
+            dkqc::PadOut p = g_quest.Step(qi);
+            if (in_level && dkreload::HoldFire()) p.rt = 0.0f;   // 2026-11-30 (DRK-015): the last round held, or a rack due
             static uint16_t last_logged = 0;   // one line per change, so a run shows what the game was sent
             if (p.buttons != last_logged) {
               REXGPU_INFO("[DKXR] quest pad 0x{:04X} (raw 0x{:04X}, {})", p.buttons, b, in_level ? "level" : "menu");
@@ -838,6 +840,7 @@ void DkBridgeStart(rex::Runtime* runtime) {
     bridge_var("xr.gamma", BRIDGE_F32, d, 1, "headset brightness dial: 1.0 = as the game draws it, 1.1-1.3 = deeper shadows");
   }
   dkgun::RegisterVars();     // 2026-11-29 (DRK-004): gun.one, dock.*
+  dkreload::RegisterVars();  // 2026-11-30 (DRK-015): reload.*
   dksnake::RegisterVars();   // 2026-11-29 (DRK-019): ctl.snake_level / ctl.snake_watch settable before the first ride
   if (bridge_start(kHostName, kHostVersion)) {
     g_shot_thread = std::thread(ShotLoop);

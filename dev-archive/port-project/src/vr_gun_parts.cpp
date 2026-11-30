@@ -35,7 +35,7 @@ Out Parts::Step(const In& in, const Settings& s) {
   } else if (zone_ == kNone) {
     int best = kNone;
     for (int z = 0; z < kZones; ++z)
-      if (o.dist[z] <= s.reach[z] && (best == kNone || o.dist[z] < o.dist[best])) best = z;
+      if ((in.off >> z & 1u) == 0u && o.dist[z] <= s.reach[z] && (best == kNone || o.dist[z] < o.dist[best])) best = z;
     if (best != kNone) {
       zone_ = best;
       closed_ = false;

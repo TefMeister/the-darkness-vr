@@ -38,6 +38,7 @@ extern "C" {
 }
 
 #include <atomic>
+#include <cmath>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -47,6 +48,7 @@ extern "C" {
 
 #include "vr_holster_logic.h"
 #include "vr_holsters.h"
+#include "vr_hand_reload.h"
 #include "vr_wide_view.h"
 #include "vr_xr_head.h"
 
@@ -54,6 +56,7 @@ namespace {
 
 // ---- the settings table ------------------------------------------------------------------------------------------
 constexpr uint32_t kRightGrip = 0x0200u;          // the raw button bit (SDK patch 11: the right grip past half)
+constexpr uint32_t kLeftGrip = 0x0100u;           // the left grip: at the left hip it takes a magazine (vr_hand_reload.cpp)
 constexpr uint32_t kCharClientData = 396u;        // character + this: its ClientData
 constexpr uint32_t kCharRpg = 656u;               // character + this: its RPG object (inventories)
 constexpr uint32_t kPlayerVtable = 0x82061FE0u;   // a ClientData of the player's kind (vr_hand_ik.cpp, vr_one_gun.cpp)
@@ -80,6 +83,9 @@ char g_inv[900] = "";                             // holster.inv
 
 dkhol::Settings g_set;
 dkhol::Holsters g_hol;
+bool g_left_grip_was = false;
+float g_left_yaw = 0.0f;
+float g_left_hip_shown = 0.0f;
 std::mutex g_mu;                                  // g_hol and the texts
 std::atomic<int32_t> g_want{-1};                  // an item number asked for, waiting for the game thread (-1 = none)
 std::atomic<int32_t> g_want_spot{-1};
@@ -121,9 +127,13 @@ int32_t SelectedUid(uint8_t* base, uint32_t inv) {
 // Walks inventories 0 and 2. Fills holster.inv; says whether `want` (+ 320) and the empty hands (#0) are carried in
 // inventory 0.
 struct Carried { bool want = false, empty_hands = false; };
+struct Held { uint32_t item = 0, number = 0; int spares = 0; uint32_t spare = 0; int16_t spare_rounds = 0; };   // the right hand's item; the others of its number with rounds
 Carried Readout(uint8_t* base, uint32_t chr, int32_t want) {
   Carried c;
+  Held h;
   std::string ids, key, ammo, text;
+  uint32_t numbers[kMaxItems] = {}, items[kMaxItems] = {};
+  uint32_t inv0_n = 0;
   for (int r = 0; r < 2; ++r) {
     const uint32_t inv = Inventory(base, chr, static_cast<uint32_t>(kReadoutInvs[r]));
     if (inv == 0u) continue;
@@ -143,7 +153,8 @@ Carried Readout(uint8_t* base, uint32_t chr, int32_t want) {
       const bool held = uid == sel;
       if (r == 0 && static_cast<int32_t>(num) == want) c.want = true;
       if (r == 0 && num == 0u) c.empty_hands = true;
-      if (r == 0 && held) g_held = num;
+      if (r == 0 && held) { g_held = num; h.item = it; h.number = num; }
+      if (r == 0 && inv0_n < kMaxItems) { numbers[inv0_n] = num; items[inv0_n++] = it; }
       char one[160];
       std::snprintf(one, sizeof(one), " %s#%u uid %d class %u f2 0x%X", held ? "*" : "", num, uid,
                     REX_LOAD_U32(it + kItemClass), REX_LOAD_U32(it + kItemFlags2));
@@ -160,6 +171,14 @@ Carried Readout(uint8_t* base, uint32_t chr, int32_t want) {
     }
     text += " | ";
   }
+  for (uint32_t i = 0; i < inv0_n; ++i) {
+    if (h.number == 0u || numbers[i] != h.number || items[i] == h.item) continue;
+    const int16_t rounds = static_cast<int16_t>(REX_LOAD_U16(items[i] + kItemRounds));
+    if (rounds <= 0) continue;
+    ++h.spares;
+    if (rounds > h.spare_rounds) { h.spare_rounds = rounds; h.spare = items[i]; }
+  }
+  dkreload::NoteHeld(h.item, h.number, h.spares, h.spare);   // the spares: the others of its number with rounds
   std::lock_guard<std::mutex> lock(g_mu);
   std::snprintf(g_inv, sizeof(g_inv), "%s", text.c_str());
   if (key != g_last_key && g_log < kLogMax) {
@@ -198,6 +217,7 @@ void RegisterVars() {
   bridge_var("holster.held", BRIDGE_U32, &g_held, 0, "the weapon in hand: its item number (+ 320)");
   bridge_var("holster.char", BRIDGE_U32, &g_char, 0, "the player character the button hook last met");
   bridge_var("holster.want", BRIDGE_I32, &g_want, 1, "test: an item number to equip on the next game tick, as if its spot was squeezed (-1 = none)");
+  bridge_var("holster.left_hip", BRIDGE_F32, &g_left_hip_shown, 0, "the LEFT hand's distance from the left hip spot (m): the magazine pouch");
   bridge_var_str("holster.text", g_text, sizeof(g_text), 0, "the last holster event");
   bridge_var_str("holster.inv", g_inv, sizeof(g_inv), 0, "inventories 0 and 2: #number uid class flags2 [rounds/magazine +spare/most], * = in hand");
 }
@@ -214,6 +234,17 @@ void NotePad(uint32_t b) {
   for (int i = 0; i < 3; ++i) { in.head_p[i] = h.head_p[i]; in.hand_p[i] = h.grip[1][i]; }
   for (int i = 0; i < 4; ++i) in.head_q[i] = h.head_q[i];
   in.grip = (b & kRightGrip) != 0u;
+  // the left hand at the left hip: the magazine pouch (Tefa 2026-11-30); the same spot and size as the right hand's
+  const bool lg = (b & kLeftGrip) != 0u;
+  if ((h.flags & 0x02u) != 0u) {
+    const Place lp = FromHead(h.head_p, h.head_q, h.grip[0], &g_left_yaw);
+    const Place& hip = g_set.spot[kLeftHip];
+    const float a = lp.right_m - hip.right_m, c = lp.up_m - hip.up_m, d = lp.forward_m - hip.forward_m;
+    g_left_hip_shown = std::sqrt(a * a + c * c + d * d);
+    if (lg && !g_left_grip_was && g_left_hip_shown <= g_set.enter_m) dkreload::LeftGripAtHip();
+  }
+  if (!lg && g_left_grip_was) dkreload::LeftGripReleased();
+  g_left_grip_was = lg;
   std::lock_guard<std::mutex> lock(g_mu);
   const Out o = g_hol.Step(in, g_set);
   g_inside_shown = o.inside;
@@ -246,6 +277,7 @@ REX_HOOK_RAW(sub_8211C540) {
   if (cd == 0u || REX_LOAD_U32(cd) != kPlayerVtable) return;
   dkhol::RegisterVars();
   g_char = chr;
+  dkreload::GameTick(base);   // a magazine pushed home: the game's own swap
   const int32_t want = g_want.load();
   const int64_t now = NowMs();
   if (want < 0 && now - g_read_ms < kReadEveryMs) return;

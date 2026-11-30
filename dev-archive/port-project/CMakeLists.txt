@@ -38,6 +38,8 @@ set(DARKNESSRECOMP_SOURCES
     src/vr_zones_link.cpp
     src/vr_holster_logic.cpp
     src/vr_holsters.cpp
+    src/vr_reload_logic.cpp
+    src/vr_hand_reload.cpp
 )
 
 if(WIN32)

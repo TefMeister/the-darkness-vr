@@ -42,6 +42,7 @@ extern "C" {
 #include <mutex>
 
 #include "vr_gun_parts.h"
+#include "vr_hand_reload.h"
 #include "vr_one_gun.h"
 
 namespace {
@@ -241,6 +242,9 @@ bool DockStep(bool gun_held, const float right_pt[3], const float right_ax[3][3]
   in.grip = g_dock_on == 1 && g_one == 1 && (g_pad.load(std::memory_order_relaxed) & kLeftGrip) != 0u;
   in.trigger = in.grip && g_lt.load(std::memory_order_relaxed) > kTriggerClosed;
   in.gun = gun_held;
+  // 2026-11-30 (Tefa: the magazine from the left hip): with a magazine in hand only the well catches; without one
+  // the well does not (it would sit 2.5 units from the front grip's spot and take the support hand's place).
+  in.off = dkreload::MagazineInHand() ? ((1u << dkparts::kGrip) | (1u << dkparts::kSlide)) : (1u << dkparts::kWell);
   for (int i = 0; i < 3; ++i) {
     in.right_pt[i] = right_pt[i];
     in.left_pt[i] = left_pt[i];
@@ -250,6 +254,8 @@ bool DockStep(bool gun_held, const float right_pt[3], const float right_ax[3][3]
     }
   }
   const dkparts::Out o = g_dock.Step(in, g_set);
+  if (o.racked) dkreload::Racked();
+  if (o.seated) dkreload::Seated();
   const bool docked = o.zone != dkparts::kNone;
   if (o.zone != g_zone_shown) {
     if (docked) ++g_docks;
