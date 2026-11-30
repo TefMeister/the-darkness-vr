@@ -42,6 +42,7 @@ set(DARKNESSRECOMP_SOURCES
     src/vr_hand_reload.cpp
     src/vr_hud_probe.cpp
     src/vr_hud_draws.cpp
+    src/vr_hud_anchor.cpp
 )
 
 if(WIN32)

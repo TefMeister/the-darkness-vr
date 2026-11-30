@@ -33,6 +33,8 @@
 #include "vr_wide_view.h"
 #include "vr_begone.h"
 
+namespace dkhudd { void NotePairHead(uint32_t pair, float fx, float fy, float fz); }   // vr_hud_draws.cpp
+
 namespace {
 
 constexpr float kTanXDefault = 0.93361f;          // 1 / 1.07111, the player view's P00 (dossier)
@@ -164,6 +166,8 @@ const Rot* RotFor(bool first_eye, uint32_t pair) {
     slot.rot = g_last;
     slot.id.store(id, std::memory_order_relaxed);
     slot.pair.store(pair, std::memory_order_release);
+    // 2026-11-30 (DRK-020): the HUD panel steps its heading once per pair, with the head both eyes are drawn with
+    dkhudd::NotePairHead(pair, -g_last.m[0][2], -g_last.m[1][2], -g_last.m[2][2]);
   }
   return &slot.rot;
 }

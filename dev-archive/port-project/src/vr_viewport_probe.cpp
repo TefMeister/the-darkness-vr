@@ -564,7 +564,26 @@ bool g_sw_have_last_game = false;
 // Asked by the side-by-side compose (sdk-patches/08, D3D12CommandProcessor::IssueSwap) once per
 // swap, by swap number counted from 0. Returns 0 left, 1 right, -1 no eye (show on both halves),
 // -2 switched off (use the old parity rule), -3 that swap is not in the table (a desync: counted).
+namespace dkhudd { void OnSwap(); }   // 2026-11-30 (DRK-020): a swap closes a frame for the draw-kind probe
+
+namespace dkvp {
+// 2026-11-30 (DRK-020): the head pair a swap shows, for the HUD panel on the GPU thread: the swap's slot holds the
+// game packet's sequence number, and the pair is that / (2 * period), as the camera hook computes it. False while
+// the slot is not written yet (the GPU caught up with the game) or the swap repeats a filler.
+bool PairOfSwap(uint64_t swap_index, uint32_t* pair) {
+  const SwapSlot& slot = g_swap_slots[swap_index % kSwapSlots];
+  const uint64_t tag = slot.tag.load(std::memory_order_acquire);
+  if ((tag >> 8) != swap_index + 1u) return false;
+  const int eye = static_cast<int>(tag & 0xFFu) - 8;
+  const int period = Stereo().period;
+  if (eye < 0 || period <= 0) return false;
+  *pair = slot.serial.load(std::memory_order_relaxed) / (2u * static_cast<uint32_t>(period));
+  return true;
+}
+}  // namespace dkvp
+
 extern "C" __declspec(dllexport) int dk_sbs_swap_eye(uint64_t swap_index, uint32_t* serial_out) {
+  dkhudd::OnSwap();
   if (!ByPacket()) {
     return -2;
   }
