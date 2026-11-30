@@ -38,3 +38,19 @@ also why the shrink of 2026-11-10 never met it.
    told apart (their order in the frame, SDK patch 16's pass markers).
 3. Then the panel itself (pure logic, simple): centred, pitch fixed, yaw kept in the room, a quick eased hop after
    the head past 30 degrees, shifted per eye by that eye's own head sample (no lag).
+
+## Second run: SDK patch 18 and the draw kinds (port b057, 2026-11-30 23:26-23:31, Tefa's yes) `[measured, n=1]`
+
+- SDK patch 18 works: every draw asks `dk_draw_ndc` (`vr_hud_draws.cpp`); halving every draw kind without a depth
+  test from row 0 visibly changed the arms' lighting (lighting passes are among them), nothing broke.
+- 160 distinct draw kinds (vertex / pixel shader, VTE_CNTL, DEPTHCONTROL, COLOR_INFO) filled the table before the
+  HUD could show: the HUD's kinds may simply be missing from it (the table needs to be bigger).
+- **VTE_CNTL: 154 kinds use the normal viewport transform (0x43F); only 6 skip it (0x300), and those look like
+  clears and copies** (no pixel shader, or a full-screen one). So the HUD is NOT drawn in screen space: it goes through
+  the normal per-draw NDC scale and offset, which patch 18 can change.
+- **No HUD element showed at all in VR** in this run: no ammo counter after shooting (pistol drawn from the hip), no
+  power icon with the Darkness out (Y); only the scripted caption at the darkening, which came and went without adding
+  a new draw kind. What Tefa sees as "the HUD" (which elements, where, when) is the question to ask.
+
+Next: a bigger table, and the kinds drawn LAST in each frame (after the 3D and the post-processing; the swap hook
+`dk_sbs_swap_eye` marks the frame's end), taken while a HUD element Tefa names is on screen; then halve those to see.
