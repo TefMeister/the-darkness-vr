@@ -41,7 +41,7 @@ extern "C" {
 #include <cstdlib>
 #include <mutex>
 
-#include "vr_gun_dock.h"
+#include "vr_gun_parts.h"
 #include "vr_one_gun.h"
 
 namespace {
@@ -61,21 +61,27 @@ int32_t g_entry = 1;                             // gun.entry: which record is t
 int32_t g_dock_on = [] { const char* e = std::getenv("DK_VR_DOCK"); return e ? std::atoi(e) : 1; }();
 // The dock spot, built in. 2026-11-30: Tefa wore port b049: "the left hand when docked sits wrong, about 5cm too high"
 // [reported 2026-11-29, n=1 wear]: up from -0.6 to -2.57 (5 cm = 1.97 units). The Grip Zones window moves it from here.
-constexpr float kSpotBuiltIn[3] = {-1.2f, -2.57f, 0.6f};
-constexpr float kReachBuiltIn = 8.0f;
-dkdock::Settings g_set = [] { dkdock::Settings s; for (int i = 0; i < 3; ++i) s.spot[i] = kSpotBuiltIn[i]; s.reach = kReachBuiltIn; return s; }();
+// 2026-11-30 (DRK-015): two more zones beside the front grip, the slide and the magazine well (vr_gun_parts.h has their
+// first-guess spots); the dock is now vr_gun_parts.cpp, which keeps the front grip's behaviour step for step.
+const dkparts::Settings kBuiltIn{};
+dkparts::Settings g_set = kBuiltIn;
+constexpr float kTriggerClosed = 0.5f;          // the left trigger past this closes the docked hand
+std::atomic<float> g_lt{0.0f};
+int32_t g_zone_shown = -1, g_closed_shown = 0;
+float g_back_shown = 0.0f;
+uint32_t g_racks = 0, g_seats = 0;
 float g_units_per_m = 39.37f;                    // the hand hook's ik.scale, handed over by NoteHand
 uint32_t g_right_gun = 0;                        // record A's model in the hand hook's player object (0 = no gun out)
 uint32_t g_hidden = 0, g_docks = 0;
 int32_t g_docked_shown = 0, g_grip_shown = 0;
-float g_dist_shown = 0.0f;
+float g_dist_shown[dkparts::kZones] = {};
 uint32_t g_bone[2] = {0, 0}, g_model[2] = {0, 0};
 
 std::atomic<uint32_t> g_pad{0};
 std::mutex g_mu;                                 // the player list and the dock: the hand hook runs on several threads
 uint32_t g_player[kPlayersMax] = {};
 int64_t g_player_ms[kPlayersMax] = {};
-dkdock::Dock g_dock;
+dkparts::Parts g_dock;
 float g_dock_ax[3][3] = {};
 bool g_docked = false;
 
@@ -148,13 +154,30 @@ void RegisterVars() {
   bridge_var("gun.dump", BRIDGE_I32, &g_dump, 1, "test: 1 = write who asks for the held items to the log once ([GUNWHO])");
   bridge_var("gun.noask", BRIDGE_U32, &g_noask, 1, "test: bit k = every call of [GUNWHO] ask row k is answered 'nothing held'");
   bridge_var("dock.on", BRIDGE_I32, &g_dock_on, 1, "1 = the left grip docks the left hand on the gun in the right hand");
-  bridge_var("dock.x", BRIDGE_F32, &g_set.spot[0], 1, "the dock spot from the right grip, along the controller's right (world units, about inches; minus = left)");
-  bridge_var("dock.y", BRIDGE_F32, &g_set.spot[1], 1, "the dock spot along the controller's up (out of its top)");
-  bridge_var("dock.z", BRIDGE_F32, &g_set.spot[2], 1, "the dock spot along where the controller points");
-  bridge_var("dock.reach", BRIDGE_F32, &g_set.reach, 1, "the left controller must be this near the spot to dock (world units)");
+  bridge_var("dock.x", BRIDGE_F32, &g_set.spot[dkparts::kGrip][0], 1, "the dock spot from the right grip, along the controller's right (world units, about inches; minus = left)");
+  bridge_var("dock.y", BRIDGE_F32, &g_set.spot[dkparts::kGrip][1], 1, "the dock spot along the controller's up (out of its top)");
+  bridge_var("dock.z", BRIDGE_F32, &g_set.spot[dkparts::kGrip][2], 1, "the dock spot along where the controller points");
+  bridge_var("dock.reach", BRIDGE_F32, &g_set.reach[dkparts::kGrip], 1, "the left controller must be this near the spot to dock (world units)");
   bridge_var("dock.docked", BRIDGE_I32, &g_docked_shown, 0, "1 while the left hand is docked");
   bridge_var("dock.grip", BRIDGE_I32, &g_grip_shown, 0, "1 while the left grip is squeezed");
-  bridge_var("dock.dist", BRIDGE_F32, &g_dist_shown, 0, "the left controller's distance from the dock spot at the last hand solve");
+  bridge_var("dock.dist", BRIDGE_F32, &g_dist_shown[dkparts::kGrip], 0, "the left controller's distance from the front-grip spot at the last hand solve");
+  bridge_var("dock.zone", BRIDGE_I32, &g_zone_shown, 0, "the zone the left hand is docked on: 0 front grip, 1 slide, 2 magazine well, -1 none");
+  bridge_var("dock.closed", BRIDGE_I32, &g_closed_shown, 0, "1 while the docked hand is closed on the slide or in the well (left trigger)");
+  bridge_var("slide.x", BRIDGE_F32, &g_set.spot[dkparts::kSlide][0], 1, "the slide spot along the right controller's right (world units)");
+  bridge_var("slide.y", BRIDGE_F32, &g_set.spot[dkparts::kSlide][1], 1, "the slide spot along its up");
+  bridge_var("slide.z", BRIDGE_F32, &g_set.spot[dkparts::kSlide][2], 1, "the slide spot along where it points");
+  bridge_var("slide.reach", BRIDGE_F32, &g_set.reach[dkparts::kSlide], 1, "the left controller must be this near the slide spot to dock");
+  bridge_var("slide.travel", BRIDGE_F32, &g_set.travel, 1, "how far the slide goes back (world units)");
+  bridge_var("slide.dist", BRIDGE_F32, &g_dist_shown[dkparts::kSlide], 0, "the left controller's distance from the slide spot");
+  bridge_var("slide.back", BRIDGE_F32, &g_back_shown, 0, "how far the slide is pulled back now (world units)");
+  bridge_var("slide.racks", BRIDGE_U32, &g_racks, 0, "full racks by hand");
+  bridge_var("well.x", BRIDGE_F32, &g_set.spot[dkparts::kWell][0], 1, "the magazine well spot along the right controller's right");
+  bridge_var("well.y", BRIDGE_F32, &g_set.spot[dkparts::kWell][1], 1, "the magazine well spot along its up");
+  bridge_var("well.z", BRIDGE_F32, &g_set.spot[dkparts::kWell][2], 1, "the magazine well spot along where it points");
+  bridge_var("well.reach", BRIDGE_F32, &g_set.reach[dkparts::kWell], 1, "the left controller must be this near the well to dock");
+  bridge_var("well.push", BRIDGE_F32, &g_set.push, 1, "how far a closed hand pushes up the handle to seat a magazine");
+  bridge_var("well.dist", BRIDGE_F32, &g_dist_shown[dkparts::kWell], 0, "the left controller's distance from the well spot");
+  bridge_var("well.seats", BRIDGE_U32, &g_seats, 0, "magazines pushed home by hand (nothing happens to the gun yet)");
   bridge_var("dock.count", BRIDGE_U32, &g_docks, 0, "times the left hand docked");
   dkzones::Start();          // 2026-11-30: the Grip Zones window's link (vr_zones_link.cpp)
 }
@@ -167,26 +190,30 @@ void NoteHand(float units_per_metre, uint32_t right_gun_model) {
   g_right_gun = right_gun_model;
 }
 
-void ZoneGet(ZoneNow* out) {
+void ZoneGet(int z, ZoneNow* out) {
   std::lock_guard<std::mutex> lock(g_mu);
   const float u = g_units_per_m;
-  *out = ZoneNow{-g_set.spot[0] / u, g_set.spot[1] / u, g_set.spot[2] / u, g_set.reach / u, g_dist_shown / u, g_right_gun, g_docked};
+  *out = ZoneNow{-g_set.spot[z][0] / u, g_set.spot[z][1] / u, g_set.spot[z][2] / u, g_set.reach[z] / u, g_dist_shown[z] / u,
+                 g_right_gun, g_docked && g_zone_shown == z};
 }
 
-void ZoneBuiltIn(ZoneNow* out) {
+void ZoneBuiltIn(int z, ZoneNow* out) {
   std::lock_guard<std::mutex> lock(g_mu);
   const float u = g_units_per_m;
-  *out = ZoneNow{-kSpotBuiltIn[0] / u, kSpotBuiltIn[1] / u, kSpotBuiltIn[2] / u, kReachBuiltIn / u, 0.0f, g_right_gun, false};
+  *out = ZoneNow{-kBuiltIn.spot[z][0] / u, kBuiltIn.spot[z][1] / u, kBuiltIn.spot[z][2] / u, kBuiltIn.reach[z] / u, 0.0f,
+                 g_right_gun, false};
 }
 
-void ZoneSet(float x_m, float y_m, float z_m, float r_m) {
+void ZoneSet(int z, float x_m, float y_m, float z_m, float r_m) {
   std::lock_guard<std::mutex> lock(g_mu);
   const float u = g_units_per_m;
-  g_set.spot[0] = -x_m * u;   // the window's +x is the gun's LEFT; the dock's X is the controller's right
-  g_set.spot[1] = y_m * u;
-  g_set.spot[2] = z_m * u;
-  g_set.reach = r_m * u;
+  g_set.spot[z][0] = -x_m * u;   // the window's +x is the gun's LEFT; the dock's X is the controller's right
+  g_set.spot[z][1] = y_m * u;
+  g_set.spot[z][2] = z_m * u;
+  g_set.reach[z] = r_m * u;
 }
+
+void NoteLeftTrigger(float v) { g_lt.store(v, std::memory_order_relaxed); }
 
 void NotePad(uint32_t raw_buttons) { g_pad.store(raw_buttons, std::memory_order_relaxed); }
 
@@ -209,9 +236,10 @@ void NotePlayerKind(uint32_t cd) {
 bool DockStep(bool gun_held, const float right_pt[3], const float right_ax[3][3], const float left_ax[3][3], float left_pt[3]) {
   RegisterVars();
   std::lock_guard<std::mutex> lock(g_mu);
-  dkdock::In in{};
+  dkparts::In in{};
   // only with one gun: with the pair out, the left hand holds its own pistol and the grip + trigger fires it
   in.grip = g_dock_on == 1 && g_one == 1 && (g_pad.load(std::memory_order_relaxed) & kLeftGrip) != 0u;
+  in.trigger = in.grip && g_lt.load(std::memory_order_relaxed) > kTriggerClosed;
   in.gun = gun_held;
   for (int i = 0; i < 3; ++i) {
     in.right_pt[i] = right_pt[i];
@@ -221,22 +249,31 @@ bool DockStep(bool gun_held, const float right_pt[3], const float right_ax[3][3]
       in.left_ax[i][j] = left_ax[i][j];
     }
   }
-  const dkdock::Out o = g_dock.Step(in, g_set);
-  if (o.docked != g_docked) {
-    if (o.docked) ++g_docks;
-    REXGPU_INFO("[DOCK] the left hand {} (the left controller {:.1f} units from the spot; spot {:.1f} {:.1f} {:.1f}, reach {:.1f})",
-                o.docked ? "docked on the gun" : "let go of the gun", o.dist, g_set.spot[0], g_set.spot[1], g_set.spot[2],
-                g_set.reach);
+  const dkparts::Out o = g_dock.Step(in, g_set);
+  const bool docked = o.zone != dkparts::kNone;
+  if (o.zone != g_zone_shown) {
+    if (docked) ++g_docks;
+    const int z = docked ? o.zone : (g_zone_shown >= 0 ? g_zone_shown : 0);
+    REXGPU_INFO("[DOCK] the left hand {} {} (the left controller {:.1f} units from its spot; spot {:.1f} {:.1f} {:.1f}, reach {:.1f})",
+                docked ? "docked on" : "let go of", dkparts::ZoneKey(z), o.dist[z], g_set.spot[z][0], g_set.spot[z][1],
+                g_set.spot[z][2], g_set.reach[z]);
   }
-  g_docked = o.docked;
-  g_docked_shown = o.docked ? 1 : 0;
+  if ((o.closed ? 1 : 0) != g_closed_shown)
+    REXGPU_INFO("[DOCK] the left hand {} on {}", o.closed ? "closed" : "opened", dkparts::ZoneKey(o.zone));
+  if (o.racked) { ++g_racks; REXGPU_INFO("[DOCK] the slide racked by hand (rack {})", g_racks); }
+  if (o.seated) { ++g_seats; REXGPU_INFO("[DOCK] a magazine pushed home by hand ({})", g_seats); }
+  g_docked = docked;
+  g_zone_shown = o.zone;
+  g_closed_shown = o.closed ? 1 : 0;
+  g_back_shown = o.slide_back;
+  g_docked_shown = docked ? 1 : 0;
   g_grip_shown = in.grip ? 1 : 0;
-  g_dist_shown = o.dist;
+  for (int z = 0; z < dkparts::kZones; ++z) g_dist_shown[z] = o.dist[z];
   for (int i = 0; i < 3; ++i) {
     left_pt[i] = o.left_pt[i];
     for (int j = 0; j < 3; ++j) g_dock_ax[i][j] = o.left_ax[i][j];
   }
-  return o.docked;
+  return docked;
 }
 
 bool DockAxes(float out[3][3]) {

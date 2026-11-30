@@ -2118,10 +2118,11 @@ Full text: `engine-research/2026-11-29-reload-and-ammo-static.md`. All `[inferre
 - Two kinds of reload, by template flags: the magazine kind (button = bit 0x80 of CD + 1064, pad "button3", in
   `sub_8211C540`; automatic in `sub_82193C90` when the magazine is 0 and a spare exists; the animation's message 4333
   ends in `sub_8232C140` = magazine full, spares - 1) and the swap kind (`throwawayonempty`: the empty gun is thrown
-  away and a spare gun drawn; `sub_8218C4E0`, `sub_82329ED8`). **Which kind the pistols are is not settled**
+  away and a spare gun drawn; `sub_8218C4E0`, `sub_82329ED8`). **Which kind the pistols are: the SWAP kind** (2026-11-30: flags2 0x49017 = throwawayonempty + nolastthrowaway, class 3, read live in NY3_Mansion `[measured 2026-11-30, simulator]`; before that: not settled)
   `[hypothesis: the swap]`; one live read of both items settles it (+ 584, + 328, + 320, + 396, + 398, + 872, + 876).
 - For a hand reload: hold the game off 0 by hooking `sub_82325CA8` (the last round is not taken, our own "empty" flag,
   the trigger held back), and on the gesture write item + 396 = 0 once so the game's own reload or swap runs with its
   own bookkeeping. Never write the hidden left gun to 0 (a spare gun would be drawn into the hidden hand).
 - Seen in passing: console names `giveall` / `nextweapon` / `prevweapon` (0x8208065C, 0x82080720, 0x8208072C): a lead
   for the unlock-everything job.
+- 2026-11-30: **equip a weapon by its number:** `sub_8217FF98(character, item + 320)` `[verified-live 2026-11-30, simulator, n=4]` (the holsters, `vr_holsters.cpp`; #0 = the empty hands puts the gun away). The inventory walk and inventory 0 in NY3_Mansion: `modding-notes/2026-11-30b-holsters-slide-and-magazine-well.md`.

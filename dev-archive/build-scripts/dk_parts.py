@@ -1,0 +1,101 @@
+"""dk_parts.py -- work the pistol's slide and magazine well with the pretend left hand (DRK-015, 2026-11-30).
+
+    python dk_parts.py rack [pull cm]      dock on the slide, close the hand, pull back, let go (one rack expected)
+    python dk_parts.py seat [push cm]      dock on the well, close the hand, push up the handle (one magazine in)
+    python dk_parts.py grip                dock on the front grip for 2 s (the old dock)
+    python dk_parts.py pass                free both controllers
+
+The right hand is held as dk_dock.py holds it (0.15 m right, 12 cm below the eyes, 38 cm ahead, pitched up 60 degrees so
+the pistol shows). The left hand is put at a spot given along the RIGHT controller's own axes (X right, Y up out of its
+top, F pointing), in the port's world units (39.37 a metre, vr_gun_parts.h): the same numbers as slide.* / well.* /
+dock.* through the bridge, so a spot moved there is passed with --spot x,y,f. Read dock.zone, dock.closed,
+slide.back, slide.racks, well.seats through the bridge and the [DOCK] lines in the game's log. The controllers STAY
+where they were put (`pass` frees them: do it before closing the game).
+"""
+import math, os, sys, time
+
+VB = os.path.expanduser("~/github-backups/_lanes-next-wt/plugins/lanes/tools/vrbench")
+sys.path.insert(0, VB)
+import vb_input as I, vb_settings as S
+
+HEAD_Y_M = 1.7
+RIGHT = (0.15, HEAD_Y_M - 0.12, -0.38)
+PITCH_DEG = 60.0
+UNITS_PER_M = 39.37
+SPOTS = {"grip": (-1.2, -2.57, 0.6), "slide": (0.0, 2.8, 0.8), "well": (0.0, -4.5, -0.8)}   # vr_gun_parts.h
+REWRITE_S = 0.05
+COME_IN_S = 0.6           # the hand held at the spot, grip open, before the squeeze
+DOCK_S = 0.6              # the grip squeezed: docks
+CLOSE_S = 0.4             # the trigger pulled: the hand closes
+STEP_S = 0.08             # each step of a pull or a push
+LET_GO_S = 0.4            # the trigger let go at the end
+GRIP_HOLD_S = 2.0         # "grip": how long it stays docked
+RACK_STEPS, SEAT_STEPS = 10, 6
+RACK_CM, SEAT_CM = 5.0, 3.0   # default pull and push
+AWAY = (-6.0, 0.0, -8.0)  # where the hand goes after: left of and behind the gun (world units along the right controller)
+AWAY_S = 0.5
+
+
+def axes():
+    p = math.radians(PITCH_DEG)
+    x = (1.0, 0.0, 0.0)
+    f = (0.0, math.sin(p), -math.cos(p))      # pointing: forward (-Z) tipped up
+    y = (0.0, math.cos(p), math.sin(p))       # out of its top
+    return x, y, f
+
+
+def left_at(local):
+    x, y, f = axes()
+    return tuple(RIGHT[i] + (local[0] * x[i] + local[1] * y[i] + local[2] * f[i]) / UNITS_PER_M for i in range(3))
+
+
+def hold(local, squeeze, trigger, secs):
+    pr = I.pose_from_ypr(RIGHT, 0.0, PITCH_DEG)
+    pl = I.pose_from_ypr(left_at(local), 0.0, PITCH_DEG)
+    end = time.time() + secs
+    while True:
+        inp = I.Input().mode(poses="set", buttons="set")
+        inp.hand(S.HAND_RIGHT, grip=pr, aim=pr)
+        inp.hand(S.HAND_LEFT, grip=pl, aim=pl, squeeze=squeeze, trigger=trigger)
+        I.write(inp)
+        if time.time() >= end:
+            break
+        time.sleep(REWRITE_S)
+
+
+def moved(local, axis, units):
+    out = list(local)
+    out[axis] += units
+    return tuple(out)
+
+
+def main(argv):
+    if not argv:
+        sys.exit(__doc__)
+    what = argv[0]
+    if what == "pass":
+        I.write(I.Input().mode(poses="pass", buttons="pass"))
+        print("controllers free")
+        return
+    spot = SPOTS["slide" if what == "rack" else "well" if what == "seat" else "grip"]
+    if "--spot" in argv:
+        spot = tuple(float(v) for v in argv[argv.index("--spot") + 1].split(","))
+    nums = [a for a in argv[1:] if a.replace(".", "").isdigit()]
+    hold(spot, 0.0, 0.0, COME_IN_S)           # come in open
+    hold(spot, 1.0, 0.0, DOCK_S)              # left grip: dock
+    if what == "grip":
+        hold(spot, 1.0, 0.0, GRIP_HOLD_S)
+    elif what in ("rack", "seat"):
+        rack = what == "rack"
+        cm = float(nums[0]) if nums else (RACK_CM if rack else SEAT_CM)
+        axis, sign, steps = (2, -1.0, RACK_STEPS) if rack else (1, 1.0, SEAT_STEPS)   # back along -F / up along +Y
+        hold(spot, 1.0, 1.0, CLOSE_S)         # left trigger: close
+        for n in range(1, steps + 1):
+            hold(moved(spot, axis, sign * cm / 100.0 * UNITS_PER_M * n / steps), 1.0, 1.0, STEP_S)
+        hold(moved(spot, axis, sign * cm / 100.0 * UNITS_PER_M), 1.0, 0.0, LET_GO_S)   # let go of the trigger
+    hold(AWAY, 0.0, 0.0, AWAY_S)              # let go, the hand away
+    print(time.strftime("%H:%M:%S"), what, "done", flush=True)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

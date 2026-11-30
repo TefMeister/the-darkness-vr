@@ -16,6 +16,9 @@
 //                     left controller's distance from it in centimetres.
 // zones.json is written here once, with the built-in numbers, when it is not there: the window's sliders then start
 // on what the game really uses. [compile-verified 2026-11-30]
+// 2026-11-30 later (DRK-015): three zones, the window's own keys: "grip" (FRONT GRIP), "part" (START: SLIDE / PUMP /
+// BOLT: the pistol's slide) and "well" (LAND: THE WELL: where a magazine goes in). A zones.json written before has
+// only "grip": the other two then take the built-in spots until the window moves them.
 
 #include "generated/default/darknessrecomp_pch.h"
 
@@ -34,6 +37,7 @@ extern "C" {
 #include <string>
 #include <thread>
 
+#include "vr_gun_parts.h"
 #include "vr_one_gun.h"
 
 namespace {
@@ -42,7 +46,6 @@ namespace {
 constexpr int kPollMs = 250;                  // the window polls at the same pace
 constexpr size_t kFileMax = 1u << 20;         // a zones.json bigger than this is not ours
 constexpr float kCmPerMetre = 100.0f;
-constexpr const char* kZone = "grip";         // the window's "FRONT GRIP" box
 
 int32_t g_on = 1;                             // zones.on
 uint32_t g_reads = 0;                         // zones.reads
@@ -125,54 +128,69 @@ struct Entry {
   float x = 0, y = 0, z = 0, r = 0;
 };
 
-Entry ReadEntry(const std::string& s, const std::string& group) {
+Entry ReadEntry(const std::string& s, const std::string& group, const char* zone) {
   Entry e;
   size_t ga, gb, za, zb;
-  if (!FindObject(s, 0, s.size(), group, &ga, &gb) || !FindObject(s, ga, gb, kZone, &za, &zb)) return e;
+  if (!FindObject(s, 0, s.size(), group, &ga, &gb) || !FindObject(s, ga, gb, zone, &za, &zb)) return e;
   const bool hx = FindNumber(s, za, zb, "x", &e.x), hy = FindNumber(s, za, zb, "y", &e.y), hz = FindNumber(s, za, zb, "z", &e.z);
   e.offset = hx || hy || hz;   // taken together once any is set; a missing one is 0, as the window writes all three
   e.radius = FindNumber(s, za, zb, "r", &e.r);
   return e;
 }
 
-// zones.json -> the dock. No entry = the built-in spot.
-void Apply(const std::string& text, uint32_t gun) {
+// zones.json -> the dock's zone. No entry = the built-in spot.
+void Apply(const std::string& text, uint32_t gun, int zone) {
+  const char* key = dkparts::ZoneKey(zone);
   dkgun::ZoneNow built;
-  dkgun::ZoneBuiltIn(&built);
-  const Entry own = gun != 0u ? ReadEntry(text, std::to_string(gun)) : Entry{};
-  const Entry all = ReadEntry(text, "default");
+  dkgun::ZoneBuiltIn(zone, &built);
+  const Entry own = gun != 0u ? ReadEntry(text, std::to_string(gun), key) : Entry{};
+  const Entry all = ReadEntry(text, "default", key);
   const Entry& off = own.offset ? own : all;
   const Entry& rad = own.radius ? own : all;
   const float x = off.offset ? off.x : built.x_m, y = off.offset ? off.y : built.y_m, z = off.offset ? off.z : built.z_m;
   const float r = rad.radius && rad.r > 0.0f ? rad.r : built.r_m;
-  dkgun::ZoneSet(x, y, z, r);
+  dkgun::ZoneSet(zone, x, y, z, r);
   ++g_reads;
-  std::snprintf(g_text, sizeof(g_text), "gun %u: x %.3f y %.3f z %.3f r %.3f m (%s offsets, %s size)", gun, x, y, z, r,
+  std::snprintf(g_text, sizeof(g_text), "%s, gun %u: x %.3f y %.3f z %.3f r %.3f m (%s offsets, %s size)", key, gun, x, y, z, r,
                 own.offset ? "the gun's own" : all.offset ? "all guns'" : "built-in",
                 own.radius ? "the gun's own" : all.radius ? "all guns'" : "built-in");
-  REXGPU_INFO("[ZONES] the dock spot from the Grip Zones file: {}", g_text);
+  REXGPU_INFO("[ZONES] a dock spot from the Grip Zones file: {}", g_text);
 }
 
 void WriteState(const std::wstring& dir) {
-  dkgun::ZoneNow now;
-  dkgun::ZoneGet(&now);
-  char j[320];
-  std::snprintf(j, sizeof(j),
-                "{\"game\":\"the-darkness\",\"gun\":%u,\"spot\":%d,\"only\":[\"%s\"],"
-                "\"zones\":[{\"key\":\"%s\",\"on\":%s,\"r_cm\":%.1f,\"hand_cm\":%.1f}]}",
-                now.gun, now.docked ? 1 : 0, kZone, kZone, now.gun != 0u ? "true" : "false", now.r_m * kCmPerMetre,
-                now.gun != 0u ? now.hand_m * kCmPerMetre : -1.0f);
-  WriteWhole(dir + L"zones_state.json", j);
+  std::string only, zones;
+  uint32_t gun = 0;
+  bool docked = false;
+  for (int z = 0; z < dkparts::kZones; ++z) {
+    dkgun::ZoneNow now;
+    dkgun::ZoneGet(z, &now);
+    gun = now.gun;
+    docked = docked || now.docked;
+    char one[160];
+    std::snprintf(one, sizeof(one), "%s{\"key\":\"%s\",\"on\":%s,\"r_cm\":%.1f,\"hand_cm\":%.1f}", z ? "," : "",
+                  dkparts::ZoneKey(z), now.gun != 0u ? "true" : "false", now.r_m * kCmPerMetre,
+                  now.gun != 0u ? now.hand_m * kCmPerMetre : -1.0f);
+    zones += one;
+    only += std::string(z ? "," : "") + "\"" + dkparts::ZoneKey(z) + "\"";
+  }
+  char head[96];
+  std::snprintf(head, sizeof(head), "{\"game\":\"the-darkness\",\"gun\":%u,\"spot\":%d,", gun, docked ? 1 : 0);
+  WriteWhole(dir + L"zones_state.json", std::string(head) + "\"only\":[" + only + "],\"zones\":[" + zones + "]}");
 }
 
 void FileThread() {
   const std::wstring dir = DataDir(), zones = dir + L"zones.json";
   if (GetFileAttributesW(zones.c_str()) == INVALID_FILE_ATTRIBUTES) {
-    dkgun::ZoneNow b;
-    dkgun::ZoneBuiltIn(&b);
-    char j[200];
-    std::snprintf(j, sizeof(j), "{\"default\":{\"%s\":{\"x\":%.4f,\"y\":%.4f,\"z\":%.4f,\"r\":%.4f}}}", kZone, b.x_m, b.y_m, b.z_m, b.r_m);
-    WriteWhole(zones, j);
+    std::string j = "{\"default\":{";
+    for (int z = 0; z < dkparts::kZones; ++z) {
+      dkgun::ZoneNow b;
+      dkgun::ZoneBuiltIn(z, &b);
+      char one[160];
+      std::snprintf(one, sizeof(one), "%s\"%s\":{\"x\":%.4f,\"y\":%.4f,\"z\":%.4f,\"r\":%.4f}", z ? "," : "",
+                    dkparts::ZoneKey(z), b.x_m, b.y_m, b.z_m, b.r_m);
+      j += one;
+    }
+    WriteWhole(zones, j + "}}");
   }
   REXGPU_INFO("[ZONES] link folder ready (reframework\\data\\grip_zones beside the exe)");
   FILETIME seen = {};
@@ -182,14 +200,14 @@ void FileThread() {
     std::this_thread::sleep_for(std::chrono::milliseconds(kPollMs));
     if (g_on != 1) continue;
     dkgun::ZoneNow now;
-    dkgun::ZoneGet(&now);
+    dkgun::ZoneGet(dkparts::kGrip, &now);
     WIN32_FILE_ATTRIBUTE_DATA fa;
     const bool there = GetFileAttributesExW(zones.c_str(), GetFileExInfoStandard, &fa) != 0;
     if (there && (CompareFileTime(&fa.ftLastWriteTime, &seen) != 0 || now.gun != gun_seen)) {   // a gun's own zone: also when the gun changes
       if (ReadWhole(zones, &text)) {
         seen = fa.ftLastWriteTime;
         gun_seen = now.gun;
-        Apply(text, now.gun);
+        for (int z = 0; z < dkparts::kZones; ++z) Apply(text, now.gun, z);
       }
     }
     WriteState(dir);
@@ -204,7 +222,7 @@ void Start() {
   static std::atomic<bool> done{false};
   if (done.exchange(true)) return;
   if (const char* v = std::getenv("DK_ZONES")) g_on = v[0] == '1' ? 1 : 0;
-  bridge_var("zones.on", BRIDGE_I32, &g_on, 1, "1 = talk to the Grip Zones window (the dock spot is its FRONT GRIP zone)");
+  bridge_var("zones.on", BRIDGE_I32, &g_on, 1, "1 = talk to the Grip Zones window (FRONT GRIP, SLIDE and THE WELL are its zones)");
   bridge_var("zones.reads", BRIDGE_U32, &g_reads, 0, "times zones.json was read and applied");
   bridge_var_str("zones.text", g_text, sizeof(g_text), 0, "the dock spot as last taken from the Grip Zones file");
   std::thread(FileThread).detach();

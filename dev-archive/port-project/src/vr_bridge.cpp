@@ -34,6 +34,7 @@
 #include "vr_quest_controls.h"
 #include "vr_snake_view.h"
 #include "vr_one_gun.h"
+#include "vr_holsters.h"
 
 #include <windows.h>
 
@@ -439,6 +440,8 @@ class BridgePadDriver final : public rex::input::InputDriver {
         uint32_t b = 0; float ax[6];
         const bool xr_ok = xr(&b, ax);
         dkgun::NotePad(xr_ok ? b : 0u);   // 2026-11-29 (DRK-004): the left grip docks the left hand on the gun
+        dkgun::NoteLeftTrigger(xr_ok ? ax[0] : 0.0f);   // 2026-11-30 (DRK-015): closes the docked hand on slide / well
+        dkhol::NotePad(xr_ok ? b : 0u);   // 2026-11-30 (DRK-015): the right grip at a body spot takes its weapon out
         if (xr_ok && !dkpose::FeedPad(b, ax)) {   // the hand poser keeps the controllers while it is on
           const auto trig = [](float v) { return static_cast<uint8_t>(v <= 0 ? 0 : v >= 1 ? 255 : v * 255.0f + 0.5f); };
           const auto axis = [](float v) { return static_cast<int16_t>(v <= -1 ? -32768 : v >= 1 ? 32767 : v * 32767.0f); };
