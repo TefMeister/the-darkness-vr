@@ -71,3 +71,15 @@ picture, and asks Tefa where the HUD sits in the headset.
 - `hudd.test=3` rows 0-76 of 155 (the first half of the draw kinds) wrecked the world (sky gone, walls split): the
   range test works; the caption had faded before the second half could be tried.
 - Code: the table is 2048 rows; `hudd.row_end` and test 3 (a range) added.
+
+## Fourth run (port b058, 23:39-23:43) and Tefa's two screenshots
+
+- Tefa's screenshots (one eye, from the headset side's preview): **the HUD = a pistol icon with the rounds and the
+  spare count in each bottom corner (about 12 % and 90 % across, 85 % down), the caption between them, "Objective
+  Updated" with a notebook icon at the top** `[reported 2026-11-30, 2 screenshots]`. They come and go by themselves
+  (a caption, an objective, maybe a weapon change or a reload).
+- Our grabs: emptying the pistol with the game's own reload (`reload.on=0`; it went 7 -> 0 and did NOT swap: the
+  held pistol stayed at 0/7) and a switch to the Darkness guns (`holster.want=7`): no HUD caught in the eye picture
+  nor the window (`dk_hud_burst.py`).
+- Next run: `dk_hud_bisect.py` waits for the darkening caption and halves the draw kinds by halves until the caption's
+  kind is found (the HUD's icons are drawn by the same 2D layer).
