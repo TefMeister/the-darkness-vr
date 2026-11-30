@@ -1,0 +1,28 @@
+--- a/src/graphics/d3d12/command_processor.cpp
++++ b/src/graphics/d3d12/command_processor.cpp
+@@ -2855,6 +2855,25 @@
+     viewport_cache_valid_ = true;
+   }
+ 
++  // DK_HUD (Darkness VR, 2026-11-30, SDK patch 18): the game program may move and size this one draw on the
++  // screen through its NDC scale and offset (applied after the guest's own transform, before the host clip), so a HUD
++  // drawn in pixels can become a panel held in the room. It is told the draw's two shaders (ucode hashes), the guest's
++  // PA_CL_VTE_CNTL, RB_DEPTHCONTROL and RB_COLOR_INFO; a program without the export changes nothing.
++  {
++    using DrawNdcFn = int (*)(uint64_t vs_hash, uint64_t ps_hash, uint32_t vte_cntl, uint32_t depth_control,
++                              uint32_t color_info, float* ndc_scale, float* ndc_offset);
++    static const DrawNdcFn draw_ndc = [] {
++      HMODULE exe = GetModuleHandleW(nullptr);
++      return exe ? reinterpret_cast<DrawNdcFn>(reinterpret_cast<void*>(GetProcAddress(exe, "dk_draw_ndc")))
++                 : nullptr;
++    }();
++    if (draw_ndc) {
++      draw_ndc(vertex_shader->ucode_data_hash(), pixel_shader ? pixel_shader->ucode_data_hash() : 0u,
++               regs[XE_GPU_REG_PA_CL_VTE_CNTL], regs[XE_GPU_REG_RB_DEPTHCONTROL], regs[XE_GPU_REG_RB_COLOR_INFO],
++               viewport_info.ndc_scale, viewport_info.ndc_offset);
++    }
++  }
++
+   draw_util::Scissor scissor;
+   draw_util::GetScissor(regs, scissor);
+   scissor.offset[0] *= draw_resolution_scale_x;
