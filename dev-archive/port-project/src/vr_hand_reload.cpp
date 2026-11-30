@@ -45,6 +45,9 @@ constexpr uint16_t kNoLimit = 0xFFFFu;
 constexpr int kLogMax = 200;
 
 int32_t g_on = [] { const char* e = std::getenv("DK_VR_HAND_RELOAD"); return e ? std::atoi(e) : 1; }();
+// 2026-12-01 (Tefa: "can you load me into the level with more ammo?"): the spare pistol is never emptied by a hand
+// reload, so the left hip always has a magazine while a spare is carried. Testing only (DK_VR_ENDLESS_AMMO=1).
+int32_t g_endless = [] { const char* e = std::getenv("DK_VR_ENDLESS_AMMO"); return e ? std::atoi(e) : 0; }();
 std::mutex g_mu;
 dkrl::Reload g_r;
 uint32_t g_item = 0, g_number = 0, g_last_number = 0, g_spare_item = 0;
@@ -86,6 +89,7 @@ void RegisterVars() {
   bridge_var("reload.mags", BRIDGE_U32, &g_mags, 0, "magazines taken from the left hip");
   bridge_var("reload.refused", BRIDGE_U32, &g_refused, 0, "left grips at the hip that gave no magazine (no spare carried)");
   bridge_var("reload.swaps", BRIDGE_U32, &g_swaps, 0, "magazines pushed home and filled from a spare");
+  bridge_var("reload.endless", BRIDGE_I32, &g_endless, 1, "test: 1 = a hand reload never empties the spare (DK_VR_ENDLESS_AMMO)");
   bridge_var("reload.moved", BRIDGE_U32, &g_moved, 0, "rounds moved from spares into the held gun, all told");
   bridge_var_str("reload.text", g_text, sizeof(g_text), 0, "the hand reload's last event");
 }
@@ -118,7 +122,7 @@ void GameTick(uint8_t* base) {
   const int16_t take = room < in_spare ? room : in_spare;
   if (size <= 0 || take <= 0) { Say("a magazine pushed home: nothing to move (full, or an empty spare)"); return; }
   REX_STORE_U16(item + kItemRounds, static_cast<uint16_t>(have + take));
-  REX_STORE_U16(spare + kItemRounds, static_cast<uint16_t>(in_spare - take));
+  if (g_endless != 1) REX_STORE_U16(spare + kItemRounds, static_cast<uint16_t>(in_spare - take));
   ++g_swaps;
   g_moved += static_cast<uint32_t>(take);
   char what[120];
