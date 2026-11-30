@@ -22,7 +22,9 @@ HEAD_Y_M = 1.7
 RIGHT = (0.15, HEAD_Y_M - 0.12, -0.38)
 PITCH_DEG = 60.0
 UNITS_PER_M = 39.37
-SPOTS = {"grip": (-1.2, -2.57, 0.6), "slide": (0.0, 2.8, 0.8), "well": (0.0, -4.5, -0.8)}   # vr_gun_parts.h
+# vr_gun_parts.h, as the port's rows X, Y, F = the gun's right, back along the barrel, up (2026-11-30 late)
+SPOTS = {"grip": (-0.02, -2.57, -1.76), "slide": (0.0, 0.8, 2.8), "well": (0.0, 0.8, -4.5)}
+BACK_ROW, UP_ROW = 1, 2
 REWRITE_S = 0.05
 COME_IN_S = 0.6           # the hand held at the spot, grip open, before the squeeze
 DOCK_S = 0.6              # the grip squeezed: docks
@@ -88,7 +90,7 @@ def main(argv):
     elif what in ("rack", "seat"):
         rack = what == "rack"
         cm = float(nums[0]) if nums else (RACK_CM if rack else SEAT_CM)
-        axis, sign, steps = (2, -1.0, RACK_STEPS) if rack else (1, 1.0, SEAT_STEPS)   # back along -F / up along +Y
+        axis, sign, steps = (BACK_ROW, 1.0, RACK_STEPS) if rack else (UP_ROW, 1.0, SEAT_STEPS)   # back along the barrel / up the handle
         hold(spot, 1.0, 1.0, CLOSE_S)         # left trigger: close
         for n in range(1, steps + 1):
             hold(moved(spot, axis, sign * cm / 100.0 * UNITS_PER_M * n / steps), 1.0, 1.0, STEP_S)

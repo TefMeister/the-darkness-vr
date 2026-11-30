@@ -69,14 +69,14 @@ Out Parts::Step(const In& in, const Settings& s) {
   closed_ = close_now;
 
   if (closed_ && zone_ == kSlide) {
-    back_ = Clamp(grab_[2] - local[2], 0.0f, s.travel);   // back = against F
+    back_ = Clamp(local[kBack] - grab_[kBack], 0.0f, s.travel);   // back along the barrel
     if (back_ >= kRackShare * s.travel) armed_ = true;
     if (armed_ && back_ <= kHomeShare * s.travel) {        // pushed home by hand, still closed
       o.racked = true;
       armed_ = false;
     }
   }
-  if (closed_ && zone_ == kWell && !seated_once_ && local[1] - grab_[1] >= s.push) {
+  if (closed_ && zone_ == kWell && !seated_once_ && local[kUp] - grab_[kUp] >= s.push) {
     o.seated = true;
     seated_once_ = true;
   }
@@ -86,7 +86,7 @@ Out Parts::Step(const In& in, const Settings& s) {
   o.slide_back = zone_ == kSlide ? back_ : 0.0f;
   for (int k = 0; k < 3; ++k) {
     float p = zone_ != kNone ? spot[zone_][k] : in.left_pt[k];
-    if (zone_ == kSlide) p -= back_ * in.right_ax[2][k];   // the hand rides the slide back
+    if (zone_ == kSlide) p += back_ * in.right_ax[kBack][k];   // the hand rides the slide back
     o.left_pt[k] = p;
     for (int i = 0; i < 3; ++i)
       o.left_ax[k][i] = zone_ != kNone

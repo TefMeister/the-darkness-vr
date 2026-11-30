@@ -155,26 +155,26 @@ void RegisterVars() {
   bridge_var("gun.dump", BRIDGE_I32, &g_dump, 1, "test: 1 = write who asks for the held items to the log once ([GUNWHO])");
   bridge_var("gun.noask", BRIDGE_U32, &g_noask, 1, "test: bit k = every call of [GUNWHO] ask row k is answered 'nothing held'");
   bridge_var("dock.on", BRIDGE_I32, &g_dock_on, 1, "1 = the left grip docks the left hand on the gun in the right hand");
-  bridge_var("dock.x", BRIDGE_F32, &g_set.spot[dkparts::kGrip][0], 1, "the dock spot from the right grip, along the controller's right (world units, about inches; minus = left)");
-  bridge_var("dock.y", BRIDGE_F32, &g_set.spot[dkparts::kGrip][1], 1, "the dock spot along the controller's up (out of its top)");
-  bridge_var("dock.z", BRIDGE_F32, &g_set.spot[dkparts::kGrip][2], 1, "the dock spot along where the controller points");
+  bridge_var("dock.x", BRIDGE_F32, &g_set.spot[dkparts::kGrip][0], 1, "the front-grip spot from the right grip, to the gun's right (world units, about inches; minus = left)");
+  bridge_var("dock.y", BRIDGE_F32, &g_set.spot[dkparts::kGrip][1], 1, "the front-grip spot along the barrel (+ = back toward you)");
+  bridge_var("dock.z", BRIDGE_F32, &g_set.spot[dkparts::kGrip][2], 1, "the front-grip spot along the gun's up (the handle's axis; + = toward the slide)");
   bridge_var("dock.reach", BRIDGE_F32, &g_set.reach[dkparts::kGrip], 1, "the left controller must be this near the spot to dock (world units)");
   bridge_var("dock.docked", BRIDGE_I32, &g_docked_shown, 0, "1 while the left hand is docked");
   bridge_var("dock.grip", BRIDGE_I32, &g_grip_shown, 0, "1 while the left grip is squeezed");
   bridge_var("dock.dist", BRIDGE_F32, &g_dist_shown[dkparts::kGrip], 0, "the left controller's distance from the front-grip spot at the last hand solve");
   bridge_var("dock.zone", BRIDGE_I32, &g_zone_shown, 0, "the zone the left hand is docked on: 0 front grip, 1 slide, 2 magazine well, -1 none");
   bridge_var("dock.closed", BRIDGE_I32, &g_closed_shown, 0, "1 while the docked hand is closed on the slide or in the well (left trigger)");
-  bridge_var("slide.x", BRIDGE_F32, &g_set.spot[dkparts::kSlide][0], 1, "the slide spot along the right controller's right (world units)");
-  bridge_var("slide.y", BRIDGE_F32, &g_set.spot[dkparts::kSlide][1], 1, "the slide spot along its up");
-  bridge_var("slide.z", BRIDGE_F32, &g_set.spot[dkparts::kSlide][2], 1, "the slide spot along where it points");
+  bridge_var("slide.x", BRIDGE_F32, &g_set.spot[dkparts::kSlide][0], 1, "the slide spot to the gun's right (world units)");
+  bridge_var("slide.y", BRIDGE_F32, &g_set.spot[dkparts::kSlide][1], 1, "the slide spot along the barrel (+ = back)");
+  bridge_var("slide.z", BRIDGE_F32, &g_set.spot[dkparts::kSlide][2], 1, "the slide spot along the gun's up");
   bridge_var("slide.reach", BRIDGE_F32, &g_set.reach[dkparts::kSlide], 1, "the left controller must be this near the slide spot to dock");
   bridge_var("slide.travel", BRIDGE_F32, &g_set.travel, 1, "how far the slide goes back (world units)");
   bridge_var("slide.dist", BRIDGE_F32, &g_dist_shown[dkparts::kSlide], 0, "the left controller's distance from the slide spot");
   bridge_var("slide.back", BRIDGE_F32, &g_back_shown, 0, "how far the slide is pulled back now (world units)");
   bridge_var("slide.racks", BRIDGE_U32, &g_racks, 0, "full racks by hand");
-  bridge_var("well.x", BRIDGE_F32, &g_set.spot[dkparts::kWell][0], 1, "the magazine well spot along the right controller's right");
-  bridge_var("well.y", BRIDGE_F32, &g_set.spot[dkparts::kWell][1], 1, "the magazine well spot along its up");
-  bridge_var("well.z", BRIDGE_F32, &g_set.spot[dkparts::kWell][2], 1, "the magazine well spot along where it points");
+  bridge_var("well.x", BRIDGE_F32, &g_set.spot[dkparts::kWell][0], 1, "the magazine well spot to the gun's right");
+  bridge_var("well.y", BRIDGE_F32, &g_set.spot[dkparts::kWell][1], 1, "the magazine well spot along the barrel (+ = back)");
+  bridge_var("well.z", BRIDGE_F32, &g_set.spot[dkparts::kWell][2], 1, "the magazine well spot along the gun's up");
   bridge_var("well.reach", BRIDGE_F32, &g_set.reach[dkparts::kWell], 1, "the left controller must be this near the well to dock");
   bridge_var("well.push", BRIDGE_F32, &g_set.push, 1, "how far a closed hand pushes up the handle to seat a magazine");
   bridge_var("well.dist", BRIDGE_F32, &g_dist_shown[dkparts::kWell], 0, "the left controller's distance from the well spot");
@@ -194,23 +194,27 @@ void NoteHand(float units_per_metre, uint32_t right_gun_model) {
 void ZoneGet(int z, ZoneNow* out) {
   std::lock_guard<std::mutex> lock(g_mu);
   const float u = g_units_per_m;
-  *out = ZoneNow{-g_set.spot[z][0] / u, g_set.spot[z][1] / u, g_set.spot[z][2] / u, g_set.reach[z] / u, g_dist_shown[z] / u,
+  *out = ZoneNow{-g_set.spot[z][dkparts::kRight] / u, g_set.spot[z][dkparts::kUp] / u, -g_set.spot[z][dkparts::kBack] / u,
+                 g_set.reach[z] / u, g_dist_shown[z] / u,
                  g_right_gun, g_docked && g_zone_shown == z};
 }
 
 void ZoneBuiltIn(int z, ZoneNow* out) {
   std::lock_guard<std::mutex> lock(g_mu);
   const float u = g_units_per_m;
-  *out = ZoneNow{-kBuiltIn.spot[z][0] / u, kBuiltIn.spot[z][1] / u, kBuiltIn.spot[z][2] / u, kBuiltIn.reach[z] / u, 0.0f,
+  *out = ZoneNow{-kBuiltIn.spot[z][dkparts::kRight] / u, kBuiltIn.spot[z][dkparts::kUp] / u, -kBuiltIn.spot[z][dkparts::kBack] / u,
+                 kBuiltIn.reach[z] / u, 0.0f,
                  g_right_gun, false};
 }
 
 void ZoneSet(int z, float x_m, float y_m, float z_m, float r_m) {
   std::lock_guard<std::mutex> lock(g_mu);
   const float u = g_units_per_m;
-  g_set.spot[z][0] = -x_m * u;   // the window's +x is the gun's LEFT; the dock's X is the controller's right
-  g_set.spot[z][1] = y_m * u;
-  g_set.spot[z][2] = z_m * u;
+  // the window's +x is the gun's LEFT, +y its UP, +z FORWARD along the barrel (2026-11-30 late: until port b055 y and z
+  // were laid on the wrong rows, see vr_gun_parts.h)
+  g_set.spot[z][dkparts::kRight] = -x_m * u;
+  g_set.spot[z][dkparts::kUp] = y_m * u;
+  g_set.spot[z][dkparts::kBack] = -z_m * u;
   g_set.reach[z] = r_m * u;
 }
 

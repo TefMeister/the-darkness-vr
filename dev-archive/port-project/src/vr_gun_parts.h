@@ -2,15 +2,21 @@
 // no SDK; vr_one_gun.cpp feeds it from the hand hook; tests/gun_parts/ covers it. It takes over from vr_gun_dock (the
 // front grip alone) and keeps that zone's behaviour exactly.
 //
-// Three zones, each a spot along the right controller's X (right), Y (up, out of its top), F (pointing), in world units,
-// with a reach. Their keys are the Grip Zones window's own:
+// Three zones, each a spot along the right controller's X, Y, F rows, in world units, with a reach.
+// 2026-11-30 late: WHAT THE ROWS ARE ON THE GUN. F (minus the grip pose's Z) runs along the controller's HANDLE,
+// little finger to thumb, and the pistol's barrel sits 89.76 degrees from it [measured 2026-11-28, simulator, note
+// 2026-11-28c]: so F = the gun's UP (toward the slide), Y = along the barrel, + = BACK toward the player (OpenXR grip
+// pose: Y = Z x X with -Z up the handle and +X right), X = the gun's right. Until port b055 the code took Y for up and
+// F for forward: port b050's "5 cm lower" moved the hand 5 cm along the barrel, and Tefa wore it "about 6cm too high
+// and 3 cm too much to left" [reported 2026-11-30, n=1 wear].
+// Their keys are the Grip Zones window's own:
 //   "grip"  FRONT GRIP        the support hand under the gun: docks and rides, nothing else.
 //   "part"  SLIDE             the slide: docks OPEN; the left trigger closes the hand on it and then the slide follows
-//                             the hand back along the gun, up to `travel`; pulled back past kRackShare of it and let go
+//                             the hand back along the barrel (+Y), up to `travel`; pulled back past kRackShare of it and let go
 //                             (trigger opened, or the hand back forward) = one rack (Tefa 2026-11-09: LG docks open, LT
 //                             closes; 2026-11-23: the hand rides along with the moving part).
 //   "well"  MAGAZINE WELL     where a magazine goes in: docks OPEN; the left trigger closed there and the hand pushed
-//                             in (up the grip, along +Y) by `push` = one "magazine in".
+//                             in (up the handle, along +F) by `push` = one "magazine in".
 // The rules for what a rack or a magazine does to the gun are vr_one_gun.cpp's / a later job's; here only the hand.
 #pragma once
 
@@ -19,7 +25,8 @@ namespace dkparts {
 enum Zone { kGrip = 0, kSlide = 1, kWell = 2, kZones = 3, kNone = -1 };
 const char* ZoneKey(int zone);   // "grip", "part", "well"
 
-// Axes are rows in the game world: [0] = X (the controller's right), [1] = Y (up), [2] = F (pointing).
+// Axes are rows in the game world: [0] = X (the gun's right), [1] = Y (along the barrel, + = back), [2] = F (the gun's up).
+constexpr int kRight = 0, kBack = 1, kUp = 2;   // which row is which on the pistol (see the top)
 struct In {
   bool grip;                 // the left grip squeezed
   bool trigger;              // the left trigger past half
@@ -32,10 +39,11 @@ struct In {
 };
 
 struct Settings {
-  // the front grip: port b050's numbers (vr_one_gun.cpp kSpotBuiltIn); slide and well: first guesses for the headset
-  float spot[kZones][3] = {{-1.2f, -2.57f, 0.6f},    // grip: beside and under the gun
-                           {0.0f, 2.8f, 0.8f},       // slide: above the right hand, at the slide's back end
-                           {0.0f, -4.5f, -0.8f}};    // well: under the right hand, the bottom of the handle
+  // as {right, back, up} on the gun (world units, 39.37 a metre). The front grip: port b050's spot moved 6 cm down and
+  // 3 cm right (Tefa 2026-11-30: "about 6cm too high and 3 cm too much to left"); slide and well: first guesses
+  float spot[kZones][3] = {{-0.02f, -2.57f, -1.76f},  // grip: under the gun, ahead of the right hand
+                           {0.0f, 0.8f, 2.8f},       // slide: above the right hand, at the slide's back end
+                           {0.0f, 0.8f, -4.5f}};     // well: under the right hand, the bottom of the handle
   float reach[kZones] = {8.0f, 3.5f, 3.5f};          // world units (about inches)
   float travel = 1.6f;       // how far the slide goes back (about 4 cm)
   float push = 1.0f;         // how far the hand pushes a magazine in to seat it (about 2.5 cm)

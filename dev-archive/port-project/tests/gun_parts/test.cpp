@@ -123,7 +123,7 @@ int main() {
     Check(p.Step(in, s).zone == kWell, "left grip at the bottom of the handle: docked on the well");
   }
 
-  // 3. the rack: close, pull back past 80 %, let go = one rack; the hand rides back with the slide
+  // 3. the rack: close, pull back along the barrel (+back) past 80 %, let go = one rack; the hand rides back with it
   {
     Parts p;
     In in = DockedAt(&p, s, kSlide);
@@ -132,14 +132,14 @@ int main() {
     Check(o.closed && o.slide_back == 0.0f && !o.racked, "left trigger: the hand closes on the slide");
     bool racked_early = false;
     for (int n = 1; n <= 10; ++n) {
-      const float l[3] = {s.spot[kSlide][0], s.spot[kSlide][1], s.spot[kSlide][2] - 0.2f * n};
+      const float l[3] = {s.spot[kSlide][0], s.spot[kSlide][1] + 0.2f * n, s.spot[kSlide][2]};
       Along(in, l, in.left_pt);
       o = p.Step(in, s);
       racked_early = racked_early || o.racked;
     }
     Check(std::fabs(o.slide_back - s.travel) < 1e-4f, "pulled 2 units back: the slide stops at its travel (1.6)");
     float want[3];
-    const float back_spot[3] = {s.spot[kSlide][0], s.spot[kSlide][1], s.spot[kSlide][2] - s.travel};
+    const float back_spot[3] = {s.spot[kSlide][0], s.spot[kSlide][1] + s.travel, s.spot[kSlide][2]};
     Along(in, back_spot, want);
     Check(Diff3(o.left_pt, want) < 1e-4f, "the hand rides back with the slide, no further");
     Check(!racked_early, "no rack while still pulled back");
@@ -154,7 +154,7 @@ int main() {
     In in = DockedAt(&p, s, kSlide);
     in.trigger = true;
     p.Step(in, s);
-    const float half[3] = {s.spot[kSlide][0], s.spot[kSlide][1], s.spot[kSlide][2] - 0.5f * s.travel};
+    const float half[3] = {s.spot[kSlide][0], s.spot[kSlide][1] + 0.5f * s.travel, s.spot[kSlide][2]};
     Along(in, half, in.left_pt);
     p.Step(in, s);
     in.trigger = false;
@@ -165,7 +165,7 @@ int main() {
     In in = DockedAt(&p, s, kSlide);
     in.trigger = true;
     p.Step(in, s);
-    const float full[3] = {s.spot[kSlide][0], s.spot[kSlide][1], s.spot[kSlide][2] - s.travel};
+    const float full[3] = {s.spot[kSlide][0], s.spot[kSlide][1] + s.travel, s.spot[kSlide][2]};
     Along(in, full, in.left_pt);
     p.Step(in, s);
     Along(in, s.spot[kSlide], in.left_pt);
@@ -173,14 +173,14 @@ int main() {
     Check(o.racked && o.closed, "pulled back and pushed home with the hand still closed: one rack");
   }
 
-  // 4. the magazine: close in the well, push up the handle by `push` = seated, once
+  // 4. the magazine: close in the well, push up the handle (+up) by `push` = seated, once
   {
     Parts p;
     In in = DockedAt(&p, s, kWell);
     in.trigger = true;
     Out o = p.Step(in, s);
     Check(o.closed && !o.seated, "left trigger in the well: the hand closes");
-    const float up[3] = {s.spot[kWell][0], s.spot[kWell][1] + s.push + 0.1f, s.spot[kWell][2]};
+    const float up[3] = {s.spot[kWell][0], s.spot[kWell][1], s.spot[kWell][2] + s.push + 0.1f};
     Along(in, up, in.left_pt);
     o = p.Step(in, s);
     Check(o.seated, "pushed in 1.1 units: the magazine is seated");
@@ -192,7 +192,7 @@ int main() {
     In in = DockedAt(&p, s, kWell);
     in.trigger = true;
     p.Step(in, s);
-    const float down[3] = {s.spot[kWell][0], s.spot[kWell][1] - 2.0f, s.spot[kWell][2]};
+    const float down[3] = {s.spot[kWell][0], s.spot[kWell][1], s.spot[kWell][2] - 2.0f};
     Along(in, down, in.left_pt);
     Check(!p.Step(in, s).seated, "pulled down out of the well: nothing");
   }

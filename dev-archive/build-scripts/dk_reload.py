@@ -49,8 +49,8 @@ def main(argv):
     P.hold(P.SPOTS["well"], 1.0, 0.0, P.DOCK_S)  # docked in the well
     P.hold(P.SPOTS["well"], 1.0, 1.0, P.CLOSE_S) # the hand closes
     for n in range(1, P.SEAT_STEPS + 1):         # pushed up the handle
-        P.hold(P.moved(P.SPOTS["well"], 1, cm / 100.0 * P.UNITS_PER_M * n / P.SEAT_STEPS), 1.0, 1.0, P.STEP_S)
-    P.hold(P.moved(P.SPOTS["well"], 1, cm / 100.0 * P.UNITS_PER_M), 1.0, 0.0, P.LET_GO_S)
+        P.hold(P.moved(P.SPOTS["well"], P.UP_ROW, cm / 100.0 * P.UNITS_PER_M * n / P.SEAT_STEPS), 1.0, 1.0, P.STEP_S)
+    P.hold(P.moved(P.SPOTS["well"], P.UP_ROW, cm / 100.0 * P.UNITS_PER_M), 1.0, 0.0, P.LET_GO_S)
     P.hold(P.AWAY, 0.0, 0.0, P.AWAY_S)
     print(time.strftime("%H:%M:%S"), "reload done", flush=True)
 

@@ -105,3 +105,21 @@ Not worn. New tool: `build-scripts/dk_reload.py`.
 Still open: Hand Poser poses (closed hand with a "magazine", open / closed on slide and well); the HUD shows 1 while
 empty; the game's own reload button (B) still does what it did (nothing for these pistols); the other three spots'
 weapon numbers; a dropped magazine is simply gone.
+
+## Later still: the gun's "up" was the wrong row (port b055)
+
+Tefa, after wearing port b050 (the state file in its folder last written 2026-11-30 01:08): *"last time it still sat
+too high up and too much to the left, about 6cm too high and 3 cm too much to left"* `[reported 2026-11-30, n=1 wear]`.
+
+Cause, from our own measurement of 2026-11-28 (note 2026-11-28c): the controller row the code called F ("pointing") is
+minus the grip pose's Z, which runs along the controller's HANDLE (little finger to thumb), and the pistol's barrel
+sits 89.76 degrees from it. So on the pistol **F = up, Y = along the barrel (+ = back), X = right**. b050's "5 cm
+lower" was along Y: it moved the hand 5 cm along the barrel and left the height alone; b052-b054's slide and well spots,
+the slide pull and the well push were laid on the same wrong rows, and so were the Grip Zones window's up / forward
+sliders `[inferred from the 2026-11-28 measurement; not seen in the headset]`.
+
+Port b055: the front grip 6 cm down (along F) and 3 cm right (along X) from b050's spot; the slide above the hand along
+F and pulled back along +Y; the well under the handle along F and pushed up along +F; the window's sliders on the right
+rows. Tests 17 of 17. **Not run in the game**: the Grip Zones file in the new folder was cleared (it held only b050's
+own starting numbers) so the new built-in spots are written at the first start. Installed as `build-home-xr-b055`
+(the Desktop icon), saved `one gun/v0.1.0-b053`.
