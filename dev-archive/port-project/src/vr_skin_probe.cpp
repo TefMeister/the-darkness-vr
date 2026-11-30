@@ -162,6 +162,8 @@ void Perturb(uint8_t* base, uint32_t shadow) {
 
 }  // namespace
 
+namespace dkhud { void AfterCommit(uint8_t* base); }
+
 DECLARE_REX_FUNC(sub_82249488);
 
 REX_HOOK_RAW(sub_82249488) {
@@ -224,4 +226,5 @@ REX_HOOK_RAW(sub_82249488) {
     }
   }
   __imp__sub_82249488(ctx, base);
+  dkhud::AfterCommit(base);   // 2026-11-30 (DRK-020): where is the HUD drawn? (vr_hud_probe.cpp)
 }
