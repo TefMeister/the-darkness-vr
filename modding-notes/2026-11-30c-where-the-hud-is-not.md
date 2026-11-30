@@ -54,3 +54,9 @@ also why the shrink of 2026-11-10 never met it.
 
 Next: a bigger table, and the kinds drawn LAST in each frame (after the 3D and the post-processing; the swap hook
 `dk_sbs_swap_eye` marks the frame's end), taken while a HUD element Tefa names is on screen; then halve those to see.
+
+**Correction from Tefa, same night:** *"i did see the ammo counters and pistol icons on the monitor gameplay"*
+`[reported 2026-11-30]`: the HUD WAS drawn during the run; it is on the game's own window (the monitor), but not in
+the bridge's picture (the two eye pictures). So the bridge's picture is taken at a point the HUD does not reach, or
+the HUD lands only in the window's copy: the next run grabs the game's own window (PrintWindow) beside the bridge
+picture, and asks Tefa where the HUD sits in the headset.
