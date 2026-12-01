@@ -1,0 +1,138 @@
+// Tests for vr_wheel_logic.cpp (2026-12-01, DRK-021). See README.txt.
+#include <cmath>
+#include <cstdio>
+
+#include "../../src/vr_wheel_logic.h"
+
+namespace {
+int g_fail = 0, g_pass = 0;
+void Check(bool ok, const char* what) {
+  std::printf("  %s %s\n", ok ? "PASS" : "FAIL", what);
+  ok ? ++g_pass : ++g_fail;
+}
+constexpr uint32_t Y = 0x8000u, LS = 0x0040u, RS = 0x0080u;
+
+// A pose from a yaw (degrees, + = left, OpenXR turns about +Y) and a pitch (degrees, + = up).
+void Turn(float yaw_deg, float pitch_deg, float q[4]) {
+  const float y = yaw_deg * 3.14159265f / 360.0f, p = pitch_deg * 3.14159265f / 360.0f;
+  const float cy = std::cos(y), sy = std::sin(y), cp = std::cos(p), sp = std::sin(p);
+  q[0] = cy * sp; q[1] = sy * cp; q[2] = -sy * sp; q[3] = cy * cp;
+}
+// A controller at `pos` pointing at the point `at`.
+void PointAt(const float pos[3], const float at[3], float aim[7]) {
+  const float d[3] = {at[0] - pos[0], at[1] - pos[1], at[2] - pos[2]};
+  const float len = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+  const float yaw = std::atan2(-d[0], -d[2]) * 57.29578f, pitch = std::asin(d[1] / len) * 57.29578f;
+  aim[0] = pos[0]; aim[1] = pos[1]; aim[2] = pos[2];
+  Turn(yaw, pitch, aim + 3);
+}
+}  // namespace
+
+int main() {
+  using namespace dkwheel;
+  const Settings s;
+  std::printf("opening and closing\n");
+  {
+    Opener o;
+    OpenOut r = o.Step({RS, 0, true}, s);
+    Check(r.opened == kRightGuns && r.open == kRightGuns, "right stick clicked in: the right gun wheel opens at once");
+    r = o.Step({RS | LS, 10, true}, s);
+    Check(r.open == kRightGuns && r.opened == kClosed, "the left stick clicked too: still the right wheel (one at a time)");
+    r = o.Step({LS, 20, true}, s);
+    Check(r.closed == kRightGuns && r.open == kClosed, "right stick let go: it closes and asks for the pick");
+    r = o.Step({0, 30, true}, s);
+    Check(r.opened == kClosed && r.closed == kClosed, "the left stick let go after: nothing opens or closes");
+    r = o.Step({LS, 40, true}, s);
+    Check(r.opened == kLeftGuns, "left stick clicked in: the left gun wheel");
+    r = o.Step({0, 50, true}, s);
+    Check(r.closed == kLeftGuns, "and let go: it closes with a pick");
+  }
+  {
+    Opener o;
+    OpenOut r = o.Step({Y, 0, true}, s);
+    Check(r.open == kClosed, "Y pressed: no wheel yet");
+    r = o.Step({Y, 299, true}, s);
+    Check(r.open == kClosed, "Y held 0.299 s: still none (a quick Y is the Darkness out / in)");
+    r = o.Step({Y, 300, true}, s);
+    Check(r.opened == kPowers, "Y held 0.3 s: the powers wheel");
+    r = o.Step({0, 900, true}, s);
+    Check(r.closed == kPowers, "Y let go: it closes with a pick");
+    o.Step({Y, 1000, true}, s);
+    r = o.Step({0, 1100, true}, s);
+    Check(r.opened == kClosed && r.closed == kClosed, "a quick Y tap opens nothing");
+  }
+  {
+    Opener o;
+    o.Step({RS, 0, true}, s);
+    o.Step({RS | Y, 10, true}, s);
+    OpenOut r = o.Step({Y, 20, true}, s);
+    Check(r.closed == kRightGuns, "Y pressed during the gun wheel, then the stick let go: the gun wheel closes");
+    r = o.Step({Y, 2000, true}, s);
+    Check(r.open == kClosed, "the Y still held from before does not open the powers wheel");
+  }
+  {
+    Opener o;
+    o.Step({RS, 0, true}, s);
+    OpenOut r = o.Step({RS, 10, false}, s);
+    Check(r.cancelled && r.open == kClosed && r.closed == kClosed, "the level ends with a wheel open: closed, no pick");
+    r = o.Step({RS, 20, true}, s);
+    Check(r.open == kClosed, "back in a level with the stick still held: it needs a fresh click");
+    o.Step({0, 30, false}, s);
+    r = o.Step({RS, 40, false}, s);
+    Check(r.open == kClosed, "out of a level a click opens nothing");
+  }
+
+  std::printf("where it hangs\n");
+  {
+    const float head[3] = {0.1f, 1.6f, 0.2f};
+    float q[4];
+    Turn(0, 0, q);
+    Place p = PlaceWheel(head, q, s);
+    Check(std::fabs(p.c[0] - 0.1f) < 1e-4f && std::fabs(p.c[1] - 1.6f) < 1e-4f && std::fabs(p.c[2] - (0.2f - 0.45f)) < 1e-4f,
+          "looking straight ahead: 0.45 m in front of the eyes");
+    Check(std::fabs(p.n[2] - 1.0f) < 1e-4f && std::fabs(p.r[0] - 1.0f) < 1e-4f, "facing the head, its right is the head's right");
+    Turn(90, 0, q);
+    p = PlaceWheel(head, q, s);
+    Check(std::fabs(p.c[0] - (0.1f - 0.45f)) < 1e-4f && std::fabs(p.c[2] - 0.2f) < 1e-4f, "head turned 90 degrees left: the wheel is on the left");
+    Turn(0, -80, q);
+    p = PlaceWheel(head, q, s);
+    const float drop = std::asin(-p.n[1]) * 57.29578f;
+    Check(std::fabs(drop - (-40.0f)) < 0.1f, "looking at the feet: the wheel tilts down only 40 degrees");
+    float roll[4] = {0, 0, std::sin(0.4f), std::cos(0.4f)};   // the head rolled
+    p = PlaceWheel(head, roll, s);
+    Check(std::fabs(p.u[1] - 1.0f) < 1e-4f, "a rolled head: the wheel stays upright");
+  }
+
+  std::printf("pointing\n");
+  {
+    const float head[3] = {0, 1.6f, 0};
+    float q[4];
+    Turn(30, 10, q);
+    const Place p = PlaceWheel(head, q, s);
+    const float hand[3] = {0.2f, 1.2f, -0.1f};
+    float aim[7];
+    int hits = 0;
+    for (int k = 0; k < 8; ++k) {   // aim at the middle of each of 8 slices, 0.7 of the radius out
+      const float a = k * 2.0f * 3.14159265f / 8.0f;
+      const float x = std::sin(a) * 0.7f * p.half_m, y = std::cos(a) * 0.7f * p.half_m;
+      const float at[3] = {p.c[0] + p.r[0] * x + p.u[0] * y, p.c[1] + p.r[1] * x + p.u[1] * y, p.c[2] + p.r[2] * x + p.u[2] * y};
+      PointAt(hand, at, aim);
+      if (SliceAt(p, aim, 8, s) == k) ++hits;
+    }
+    Check(hits == 8, "8 slices: pointing at each slice's middle lights that slice (0 at the top, clockwise)");
+    float xy[2];
+    PointAt(hand, p.c, aim);
+    Check(SliceAt(p, aim, 8, s, xy) == -1 && std::fabs(xy[0]) < 1e-3f, "pointing at the middle: nothing lit");
+    const float far_right[3] = {p.c[0] + p.r[0] * 0.6f, p.c[1] + p.r[1] * 0.6f, p.c[2] + p.r[2] * 0.6f};
+    PointAt(hand, far_right, aim);
+    Check(SliceAt(p, aim, 4, s) == 1, "pointing well past the rim on the right: still the right slice");
+    float away[7];
+    const float behind[3] = {hand[0] - p.n[0] * -1.0f, hand[1] - p.n[1] * -1.0f, hand[2] - p.n[2] * -1.0f};
+    PointAt(hand, behind, away);
+    Check(SliceAt(p, away, 8, s) == -1, "pointing back toward the body: nothing lit");
+    Check(SliceAt(p, aim, 0, s) == -1, "an empty wheel: nothing lit");
+    Check(SliceAt(p, aim, 1, s) == 0, "a wheel of one: anything off the middle lights it");
+  }
+  std::printf("PASS=%d FAILS=%d\n", g_pass, g_fail);
+  return g_fail ? 1 : 0;
+}

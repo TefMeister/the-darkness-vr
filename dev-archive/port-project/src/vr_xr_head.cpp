@@ -113,6 +113,17 @@ HandsFn HandSampler() {
   }();
   return fn;
 }
+// 2026-12-01 (DRK-021): the pointing poses of the same controller read (the wheels' pointer).
+using AimFn = int (*)(uint32_t, float*, float*);
+AimFn AimSampler() {
+  static const AimFn fn = [] {
+    HMODULE gpu = GetModuleHandleW(L"rexgpu-xenos.dll");
+    AimFn f = gpu ? reinterpret_cast<AimFn>(reinterpret_cast<void*>(GetProcAddress(gpu, "rex_xr_hands_aim"))) : nullptr;
+    REXGPU_INFO("[DKXR] pointing poses {}", f ? "found (rex_xr_hands_aim)" : "NOT in this SDK build");
+    return f;
+  }();
+  return fn;
+}
 std::mutex g_hands_mu;
 dkxr::HandSample g_hands;
 
@@ -122,6 +133,7 @@ void SampleHands(const float o[4], const float p[3]) {
   dkxr::HandSample h;
   uint32_t id = 0;
   fn(&id, h.grip[0], h.grip[1], &h.flags);
+  if (const AimFn af = AimSampler(); !af || !af(id, h.aim[0], h.aim[1])) h.flags &= ~0x300u;
   dkbg::Hand(0, (h.flags & 0x02u) != 0u, h.grip[0]);   // BeG0nE: one line per controller read
   dkbg::Hand(1, (h.flags & 0x20u) != 0u, h.grip[1]);
   for (int i = 0; i < 4; ++i) h.head_q[i] = o[i];

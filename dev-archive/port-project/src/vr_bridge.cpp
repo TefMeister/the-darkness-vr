@@ -34,6 +34,7 @@
 #include "vr_quest_controls.h"
 #include "vr_snake_view.h"
 #include "vr_one_gun.h"
+#include "vr_wheels.h"
 #include "vr_holsters.h"
 #include "vr_hand_reload.h"
 
@@ -443,6 +444,8 @@ class BridgePadDriver final : public rex::input::InputDriver {
         dkgun::NotePad(xr_ok ? b : 0u);   // 2026-11-29 (DRK-004): the left grip docks the left hand on the gun
         dkgun::NoteLeftTrigger(xr_ok ? ax[0] : 0.0f);   // 2026-11-30 (DRK-015): closes the docked hand on slide / well
         dkhol::NotePad(xr_ok ? b : 0u);   // 2026-11-30 (DRK-015): the right grip at a body spot takes its weapon out
+        // 2026-12-01 (DRK-021): the weapon and power wheels (stick clicks held, Y held; point with the right hand)
+        const int wheel_open = dkwheel::NotePad(xr_ok ? b : 0u, xr_ok, dkview::InLevelNow());
         if (xr_ok && !dkpose::FeedPad(b, ax)) {   // the hand poser keeps the controllers while it is on
           const auto trig = [](float v) { return static_cast<uint8_t>(v <= 0 ? 0 : v >= 1 ? 255 : v * 255.0f + 0.5f); };
           const auto axis = [](float v) { return static_cast<int16_t>(v <= -1 ? -32768 : v >= 1 ? 32767 : v * 32767.0f); };
@@ -455,10 +458,14 @@ class BridgePadDriver final : public rex::input::InputDriver {
             qi.in_level = in_level;
             qi.darkness = dkpose::DarknessOut();
             qi.one_gun = dkgun::OneGunOn();
+            qi.wheels = dkwheel::On();
+            qi.wheel_open = wheel_open;
+            qi.y_hold_ms = dkwheel::YHoldMs();
             qi.now_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
                             std::chrono::steady_clock::now().time_since_epoch()).count();
             dkqc::PadOut p = g_quest.Step(qi);
             if (in_level && dkreload::HoldFire()) p.rt = 0.0f;   // 2026-11-30 (DRK-015): the last round held, or a rack due
+            if (in_level) p.buttons = static_cast<uint16_t>(p.buttons | dkwheel::PadBits());   // the powers wheel's D-pad steps
             static uint16_t last_logged = 0;   // one line per change, so a run shows what the game was sent
             if (p.buttons != last_logged) {
               REXGPU_INFO("[DKXR] quest pad 0x{:04X} (raw 0x{:04X}, {})", p.buttons, b, in_level ? "level" : "menu");
@@ -841,6 +848,7 @@ void DkBridgeStart(rex::Runtime* runtime) {
   }
   dkgun::RegisterVars();     // 2026-11-29 (DRK-004): gun.one, dock.*
   dkreload::RegisterVars();  // 2026-11-30 (DRK-015): reload.*
+  dkwheel::RegisterVars();   // 2026-12-01 (DRK-021): wheel.*
   dksnake::RegisterVars();   // 2026-11-29 (DRK-019): ctl.snake_level / ctl.snake_watch settable before the first ride
   if (bridge_start(kHostName, kHostVersion)) {
     g_shot_thread = std::thread(ShotLoop);

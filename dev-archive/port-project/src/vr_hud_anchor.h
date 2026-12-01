@@ -9,13 +9,18 @@
 // within `hop_deg` of the panel's, nothing moves. Past it, the panel eases toward the head's yaw (an exponential
 // approach with time constant `tau_s`, so it starts fast and settles smoothly), following the head while it moves, and
 // locks again once within `lock_deg`.
+//
+// Tefa 2026-12-01, after the hop was built: "it should smoothy just lag behind all the time, the jump right now isn't
+// good". So the default is now FOLLOW: `hop_deg` 0 means no still zone and no lock; every frame the panel eases toward
+// the head's yaw with time constant `tau_s`, so it always trails a little behind a turn and catches up smoothly.
+// The hop above stays available by setting `hop_deg` above 0 (bridge `hud.hop`).
 #pragma once
 
 namespace dkhud {
 
 struct AnchorSettings {
-  float hop_deg = 30.0f;    // the head this far from the panel (left or right) starts a hop
-  float tau_s = 0.07f;      // the hop's time constant: about 0.2 s to settle
+  float hop_deg = 0.0f;     // 0 = follow all the time (Tefa 2026-12-01); above 0: the head this far off starts a hop
+  float tau_s = 0.30f;      // the easing's time constant: the panel trails a turn and settles in about 1 s
   float lock_deg = 0.5f;    // within this the hop ends and the panel locks
 };
 

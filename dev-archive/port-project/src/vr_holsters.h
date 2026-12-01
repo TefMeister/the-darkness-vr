@@ -10,4 +10,13 @@ void RegisterVars();
 // From the pad thread, with every controller read: the raw Quest buttons (SDK patch 11).
 void NotePad(uint32_t raw_buttons);
 
+// 2026-12-01 (DRK-021, the weapon wheel): the distinct item numbers (+ 320) carried in inventory 0, as the last
+// readout saw them (up to `max`); returns how many. -1 = no readout yet.
+int CarriedNumbers(int32_t* out, int max);
+// The item number in the right hand now (0 = the empty hands).
+int32_t HeldNumber();
+// Asks the game to equip this item number on its next tick, as a holster spot would (never the held one: that would
+// put it away).
+void WantItem(int32_t number);
+
 }  // namespace dkhol

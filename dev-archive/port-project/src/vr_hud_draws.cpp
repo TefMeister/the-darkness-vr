@@ -20,7 +20,7 @@
 // without a HUD); halving them (rows 120-122 then) drew the caption at half size toward the middle, the world
 // untouched. So every draw after that one, up to the swap (not the SDK's own screen-space copies), is the HUD.
 // Each HUD draw is shrunk to a centred panel (hud.w, half-width as a tangent, 16:9) and moved by the angle between
-// the panel's heading in the room (vr_hud_anchor.cpp: put up / down, a quick hop after the head past 30 degrees) and
+// the panel's heading in the room (vr_hud_anchor.cpp: put up / down, easing after the head all the time since 2026-12-01; the old hop by hud.hop > 0) and
 // the head sample of the pair this frame was drawn with (vr_xr_head.cpp's pair slot, through the swap's slot in
 // vr_viewport_probe.cpp): the same sample the headset shows the frame with, so the panel holds still in the room.
 
@@ -189,8 +189,8 @@ void RegisterVars() {
   bridge_var("hud.on", BRIDGE_I32, &g_panel, 1, "1 = the HUD is a centred panel held in the room (DK_VR_HUD_PANEL)");
   bridge_var("hud.w", BRIDGE_F32, &g_half_w, 1, "the panel's half-width as a tangent (0.55 = about 29 degrees each way)");
   bridge_var("hud.pitch", BRIDGE_F32, &g_pitch_deg, 1, "where the panel sits up / down, degrees (0 = eye level, - = below)");
-  bridge_var("hud.hop", BRIDGE_F32, &g_aset.hop_deg, 1, "the head this many degrees left or right of the panel makes it hop");
-  bridge_var("hud.tau", BRIDGE_F32, &g_aset.tau_s, 1, "the hop's time constant, seconds (about 4x this to settle)");
+  bridge_var("hud.hop", BRIDGE_F32, &g_aset.hop_deg, 1, "0 = the panel eases after the head all the time (default); above 0: degrees off before it hops");
+  bridge_var("hud.tau", BRIDGE_F32, &g_aset.tau_s, 1, "the easing's time constant, seconds (about 4x this to settle)");
   bridge_var("hud.draws", BRIDGE_U32, &g_hud_draws, 0, "HUD draws moved into the panel");
   bridge_var("hud.by_slot", BRIDGE_U32, &g_hud_by_slot, 0, "... with the head of the swap's own pair");
   bridge_var("hud.by_latest", BRIDGE_U32, &g_hud_by_latest, 0, "... with the newest pair (the swap's slot not written yet)");

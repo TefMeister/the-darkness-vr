@@ -20,6 +20,13 @@ struct QuestIn {
   // 2026-11-29 (DRK-004): one gun. The left-hand gun is not drawn, so the left grip + left trigger fires nothing
   // (the grip docks the left hand on the right-hand gun instead, vr_one_gun.cpp).
   bool one_gun;
+  // 2026-12-01 (DRK-021): the weapon and power wheels (vr_wheels.cpp). With them on, the left thumb rest picker is off
+  // and Y is decided on letting go: a quicker Y than y_hold_ms is the Darkness out / in (LB), a longer one is the
+  // powers wheel's. wheel_open: the wheel open now (-1 none, 0 right guns, 1 left guns, 2 powers): while one is open
+  // nothing fires, and with the right or powers wheel the right stick neither turns nor jumps / crouches.
+  bool wheels = false;
+  int wheel_open = -1;
+  int64_t y_hold_ms = 300;
 };
 
 // buttons: XInput bits. Sticks -1..1, triggers 0..1. The left stick is handed through untouched (the caller turns it
@@ -41,6 +48,9 @@ class QuestControls {
   bool menu_was_ = false, start_sent_ = false;
   int64_t menu_since_ = 0;
   bool b_was_ = false;
+  bool y_was_ = false, y_counts_ = false;   // 2026-12-01: Y decided on letting go (wheels on)
+  int64_t y_since_ = 0;
+  int y_reads_ = 0;
   int64_t b_since_ = 0;
   int back_reads_ = 0, b_reads_ = 0, dpad_reads_ = 0;
   uint16_t dpad_bit_ = 0;

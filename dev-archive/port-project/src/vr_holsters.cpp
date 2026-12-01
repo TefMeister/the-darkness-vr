@@ -93,6 +93,8 @@ int g_log = 0;                                    // readout lines
 int g_log_ev = 0;                                 // event lines (kept apart, so the readout never uses them up)
 int64_t g_read_ms = 0;
 std::string g_last_key, g_last_ammo;
+int32_t g_carried[kMaxItems] = {};               // 2026-12-01 (DRK-021): distinct numbers in inventory 0, for the wheel
+int g_carried_n = -1;                             // -1 = no readout yet
 
 int64_t NowMs() {
   return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
@@ -180,6 +182,12 @@ Carried Readout(uint8_t* base, uint32_t chr, int32_t want) {
   }
   dkreload::NoteHeld(h.item, h.number, h.spares, h.spare);   // the spares: the others of its number with rounds
   std::lock_guard<std::mutex> lock(g_mu);
+  g_carried_n = 0;
+  for (uint32_t i = 0; i < inv0_n; ++i) {
+    bool seen = false;
+    for (int j = 0; j < g_carried_n; ++j) seen = seen || g_carried[j] == static_cast<int32_t>(numbers[i]);
+    if (!seen && g_carried_n < static_cast<int>(kMaxItems)) g_carried[g_carried_n++] = static_cast<int32_t>(numbers[i]);
+  }
   std::snprintf(g_inv, sizeof(g_inv), "%s", text.c_str());
   if (key != g_last_key && g_log < kLogMax) {
     ++g_log;
@@ -220,6 +228,22 @@ void RegisterVars() {
   bridge_var("holster.left_hip", BRIDGE_F32, &g_left_hip_shown, 0, "the LEFT hand's distance from the left hip spot (m): the magazine pouch");
   bridge_var_str("holster.text", g_text, sizeof(g_text), 0, "the last holster event");
   bridge_var_str("holster.inv", g_inv, sizeof(g_inv), 0, "inventories 0 and 2: #number uid class flags2 [rounds/magazine +spare/most], * = in hand");
+}
+
+int CarriedNumbers(int32_t* out, int max) {
+  std::lock_guard<std::mutex> lock(g_mu);
+  if (g_carried_n < 0) return -1;
+  const int n = g_carried_n < max ? g_carried_n : max;
+  for (int i = 0; i < n; ++i) out[i] = g_carried[i];
+  return n;
+}
+
+int32_t HeldNumber() { return static_cast<int32_t>(g_held); }
+
+void WantItem(int32_t number) {
+  if (number < 0 || number == static_cast<int32_t>(g_held)) return;
+  g_want_spot.store(-1);
+  g_want.store(number);
 }
 
 void NotePad(uint32_t b) {
@@ -286,7 +310,7 @@ REX_HOOK_RAW(sub_8211C540) {
   if (want < 0) return;
   g_want.store(-1);
   const int spot = g_want_spot.exchange(-1);
-  const char* where = spot >= 0 ? dkhol::SpotName(spot) : "the bridge";
+  const char* where = spot >= 0 ? dkhol::SpotName(spot) : "the wheel or the bridge";
   // The held gun's own spot puts it away (the empty hands, #0), as the other Visceral mods' holsters do.
   const bool put_away = static_cast<int32_t>(g_held) == want && want != 0;
   const int32_t target = put_away ? 0 : want;

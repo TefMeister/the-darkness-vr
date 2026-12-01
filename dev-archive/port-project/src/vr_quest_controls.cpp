@@ -15,6 +15,8 @@
 //   right stick down held 0.2 s = crouch (left stick click)
 //   left thumb on its rest + right stick = the D-pad (up / down a power, left / right a gun), one press per push
 //   grips, stick clicks: nothing here (holsters, the dodge: later jobs)
+// 2026-12-01 (DRK-021, the wheels on): Y tap = the Darkness out / in, sent on letting go; Y held = the powers wheel;
+//   the stick clicks held = the gun wheels; the thumb rest picker is off; while a wheel is open nothing fires.
 // Out of a level (menus, films, the journal): the plain pad, so menus work as the game expects.
 #include "vr_quest_controls.h"
 
@@ -69,12 +71,22 @@ PadOut QuestControls::Step(const QuestIn& in) {
     o.lt = in.ax[0]; o.rt = in.ax[1];
     o.lx = in.ax[2]; o.ly = in.ax[3]; o.rx = in.ax[4]; o.ry = in.ax[5];
     flick_ = kNone; dpad_sent_ = false; dpad_reads_ = 0; b_reads_ = 0; b_was_ = false;
+    y_was_ = false; y_counts_ = false; y_reads_ = 0;
     return o;
   }
 
   if (b & qA) o.buttons |= pA;
   if (b & qX) o.buttons |= pX;
-  if (b & qY) o.buttons |= pLB;
+  if (!in.wheels) {
+    if (b & qY) o.buttons |= pLB;
+  } else {   // decided on letting go; a press that began with a wheel open counts for nothing
+    const bool y = (b & qY) != 0;
+    if (y && !y_was_) { y_since_ = now; y_counts_ = in.wheel_open < 0; }
+    if (!y && y_was_ && y_counts_ && now - y_since_ < in.y_hold_ms) y_reads_ = kPulseReads;
+    if (in.wheel_open >= 0 && in.wheel_open != 2) y_counts_ = false;
+    y_was_ = y;
+    if (y_reads_ > 0) { o.buttons |= pLB; --y_reads_; }
+  }
   // Left grip + left trigger = the left gun (the game's secondary fire, LT), never the power (Tefa 2026-11-14).
   // 2026-11-29 (DRK-004): with one gun there is no left gun to fire; the grip only docks the hand.
   if (b & qLGrip) { if (!in.one_gun) o.lt = in.ax[0]; }
@@ -82,6 +94,8 @@ PadOut QuestControls::Step(const QuestIn& in) {
   else if (in.ax[0] > kTriggerAsButton && in.darkness != 0) o.buttons |= pRB;
   o.rt = in.ax[1];
   o.lx = in.ax[2]; o.ly = in.ax[3];
+  const bool wheel = in.wheels && in.wheel_open >= 0;
+  if (wheel) { o.rt = 0.0f; o.lt = 0.0f; o.buttons = static_cast<uint16_t>(o.buttons & ~pRB); }
 
   // B: decided when it is let go (a tap reloads; a 1 s hold is the drop, a later job).
   const bool bdown = (b & qB) != 0;
@@ -93,7 +107,12 @@ PadOut QuestControls::Step(const QuestIn& in) {
   // The right stick.
   const float x = in.ax[4], y = in.ax[5];
   const float mag = std::sqrt(x * x + y * y);
-  const bool rest = (b & qThumbRest) != 0;
+  const bool rest = !in.wheels && (b & qThumbRest) != 0;   // the wheels replace the thumb rest picker
+  if (wheel && in.wheel_open != 1) {   // the right stick is clicked in: it neither turns nor jumps / crouches
+    flick_ = kNone;
+    if (dpad_reads_ > 0) { o.buttons |= dpad_bit_; --dpad_reads_; }
+    return o;
+  }
   const bool moved = mag >= kStickDead;
   const bool in_up = moved && DegFrom(x, y, 0, 1) <= kFlickConeDeg;
   const bool in_down = moved && DegFrom(x, y, 0, -1) <= kFlickConeDeg;

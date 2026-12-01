@@ -29,6 +29,9 @@ struct HandSample {
   float head_q[4] = {0, 0, 0, 1};   // the head's orientation, x y z w
   float head_p[3] = {0, 0, 0};      // the head's position
   float grip[2][7] = {{0, 0, 0, 0, 0, 0, 1}, {0, 0, 0, 0, 0, 0, 1}};   // left, right: px py pz qx qy qz qw
+  // 2026-12-01 (DRK-021): the pointing poses (rex_xr_hands_aim; the ray is each pose's -Z), valid with flags 0x100
+  // (left) and 0x200 (right) when the SDK gave them for this very sample.
+  float aim[2][7] = {{0, 0, 0, 0, 0, 0, 1}, {0, 0, 0, 0, 0, 0, 1}};
   uint32_t flags = 0;               // DK_XR_HAND_* bits from the SDK (0x02 left position, 0x20 right position)
   uint32_t serial = 0;              // counts samples; 0 = none yet
 };

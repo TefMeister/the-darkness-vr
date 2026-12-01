@@ -221,6 +221,64 @@ int main() {
     CHECK(!(q.Step(In(410, 0, 0.0f, 0.9f, false)).buttons & pY));
   });
 
+  // ---- 2026-12-01 (DRK-021): the wheels on ----
+  auto W = [](int64_t ms, uint32_t b, int open = -1, float rx = 0, float ry = 0, float lt = 0, float rt = 0) {
+    QuestIn in = In(ms, b, rx, ry);
+    in.wheels = true;
+    in.wheel_open = open;
+    in.y_hold_ms = 300;
+    in.ax[0] = lt;
+    in.ax[1] = rt;
+    in.darkness = 1;
+    return in;
+  };
+  Test("wheels_y_tap_is_lb_on_letting_go", [&] {
+    QuestControls q;
+    uint16_t held = 0;
+    for (int64_t t = 0; t <= 150; t += 10) held |= q.Step(W(t, kY)).buttons;
+    CHECK(!(held & pLB));   // nothing while Y is down
+    uint16_t after = 0;
+    for (int64_t t = 160; t <= 300; t += 10) after |= q.Step(W(t, 0)).buttons;
+    CHECK(after & pLB);
+  });
+  Test("wheels_y_held_is_no_lb", [&] {
+    QuestControls q;
+    uint16_t seen = 0;
+    for (int64_t t = 0; t <= 290; t += 10) seen |= q.Step(W(t, kY)).buttons;
+    for (int64_t t = 300; t <= 900; t += 10) seen |= q.Step(W(t, kY, 2)).buttons;   // the powers wheel open
+    for (int64_t t = 910; t <= 1100; t += 10) seen |= q.Step(W(t, 0)).buttons;
+    CHECK(!(seen & pLB));
+  });
+  Test("wheels_y_during_gun_wheel_is_nothing", [&] {
+    QuestControls q;
+    uint16_t seen = 0;
+    for (int64_t t = 0; t <= 100; t += 10) seen |= q.Step(W(t, kY, 0)).buttons;
+    for (int64_t t = 110; t <= 300; t += 10) seen |= q.Step(W(t, 0)).buttons;
+    CHECK(!(seen & pLB));
+  });
+  Test("wheels_no_fire_while_open", [&] {
+    QuestControls q;
+    PadOut o = q.Step(W(0, 0, 0, 0, 0, 1.0f, 1.0f));
+    CHECK(o.rt == 0.0f && o.lt == 0.0f && !(o.buttons & pRB));
+    o = q.Step(W(10, 0, -1, 0, 0, 1.0f, 1.0f));
+    CHECK(o.rt > 0.99f && (o.buttons & pRB));   // shut again: the trigger fires, the left trigger is the power
+  });
+  Test("wheels_right_stick_still_while_right_wheel", [&] {
+    QuestControls q;
+    uint16_t seen = 0;
+    float rx = 0;
+    for (int64_t t = 0; t <= 400; t += 10) { PadOut o = q.Step(W(t, 0, 0, 0.9f, 0.0f)); rx += o.rx; }
+    for (int64_t t = 410; t <= 800; t += 10) seen |= q.Step(W(t, 0, 2, 0.0f, 0.95f)).buttons;
+    CHECK(rx == 0.0f);
+    CHECK(!(seen & pY));   // no jump from the stick while the powers wheel is open
+  });
+  Test("wheels_thumb_rest_picker_off", [&] {
+    QuestControls q;
+    uint16_t seen = 0;
+    for (int64_t t = 0; t <= 200; t += 10) seen |= q.Step(W(t, kThumbRest, -1, 0.95f, 0.0f)).buttons;
+    CHECK(!(seen & (pLeft | pRight | pUp | pDown)));
+  });
+
   std::printf(g_fail ? "%d FAILED, %d passed\n" : "ALL %d PASSED\n", g_fail ? g_fail : g_pass, g_pass);
   return g_fail ? 1 : 0;
 }

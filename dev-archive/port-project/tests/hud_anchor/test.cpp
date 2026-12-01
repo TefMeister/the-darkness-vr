@@ -14,8 +14,35 @@ void Check(bool ok, const char* what) {
 
 int main() {
   using namespace dkhud;
-  const AnchorSettings s;
+  AnchorSettings s;
   const float dt = 1.0f / 90.0f;
+  {  // the default since 2026-12-01: follow all the time (Tefa: "smoothy just lag behind all the time")
+    Check(s.hop_deg == 0.0f, "the default is the follow (no still zone)");
+    Anchor a;
+    a.Step(0.0f, dt, s);
+    float y = a.Step(10.0f, dt, s);
+    Check(y > 0.0f && y < 10.0f, "follow: a 10 degree turn moves the panel part of the way at once (no still zone)");
+    float prev = y;
+    bool smooth = true, behind = true;
+    for (int i = 0; i < 90; ++i) {
+      y = a.Step(10.0f, dt, s);
+      if (y - prev > 1.0f || y < prev) smooth = false;
+      if (y > 10.0f + 1e-4f) behind = false;
+      prev = y;
+    }
+    Check(smooth && behind, "follow: it closes in steadily, under 1 degree a frame, never overshooting");
+    Check(std::fabs(y - 10.0f) < 0.5f, "follow: within half a degree of a still head after 1 s");
+    float lag = 0.0f;
+    for (int i = 1; i <= 90; ++i) { const float h = 10.0f + 45.0f * i * dt; y = a.Step(h, dt, s); lag = h - y; }
+    std::printf("  a steady 45 deg/s turn: the panel trails %.1f degrees\n", lag);
+    Check(lag > 5.0f && lag < 20.0f, "follow: a steady turn leaves the panel trailing a little behind, not stuck");
+    Anchor b;
+    b.Step(170.0f, dt, s);
+    for (int i = 0; i < 400; ++i) y = b.Step(-150.0f, dt, s);
+    Check(std::fabs(WrapDeg(y - (-150.0f))) < 0.01f, "follow: across the back, the short way round");
+  }
+  s.hop_deg = 30.0f;   // the old hop, kept behind hud.hop > 0
+  s.tau_s = 0.07f;
   {
     Anchor a;
     Check(std::fabs(a.Step(17.0f, dt, s) - 17.0f) < 1e-4f, "the first step puts the panel straight ahead");

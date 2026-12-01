@@ -20,6 +20,11 @@ float Anchor::Step(float head, float dt, const AnchorSettings& s) {
     return yaw_;
   }
   const float off = WrapDeg(head - yaw_);
+  if (s.hop_deg <= 0.0f) {  // follow: ease toward the head every frame, never lock
+    const float k = dt > 0.0f && s.tau_s > 0.0f ? 1.0f - std::exp(-dt / s.tau_s) : 1.0f;
+    yaw_ = WrapDeg(yaw_ + off * k);
+    return yaw_;
+  }
   if (!hopping_ && std::fabs(off) > s.hop_deg) hopping_ = true;
   if (hopping_) {
     const float k = dt > 0.0f && s.tau_s > 0.0f ? 1.0f - std::exp(-dt / s.tau_s) : 1.0f;
