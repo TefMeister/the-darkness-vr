@@ -38,6 +38,7 @@ extern "C" {
 #include <mutex>
 
 #include "vr_heads.h"
+#include "vr_body_touch.h"
 #include "vr_hand_pose.h"
 #include "vr_shot_aim.h"
 #include "vr_hand_poser_link.h"
@@ -364,7 +365,12 @@ void Feed(uint8_t* base, uint32_t ik) {
       // is out" is the right hand's held-item record holding a model [verified-live 2026-11-29, n=1 run]
       const uint32_t right_gun = REX_LOAD_U16(ik - kClientDataBack + kRightGunModel);
       dkgun::NoteHand(g_scale, right_gun);   // 2026-11-30: for the Grip Zones link (metres, the gun in hand)
-      dkgun::DockStep(both && right_gun != 0u, pts[1], ax[1], ax[0], pts[0]);
+      // 2026-12-02 (idea 1, Tefa: "make Jackies body collide with itself and the guns"): the right hand out of the
+      // head and chest first, so the gun and the dock ride on where it is drawn; then the free left hand out of the
+      // body, the right hand and the gun (vr_body_touch.cpp)
+      dktouch::Touch(rows, have, pts, false, right_gun != 0u, both ? ax[1] : nullptr, false);
+      const bool docked = dkgun::DockStep(both && right_gun != 0u, pts[1], ax[1], ax[0], pts[0]);
+      dktouch::Touch(rows, have, pts, true, right_gun != 0u, both ? ax[1] : nullptr, docked);
     }
     for (int hand = 0; hand < 2; ++hand) {
       if (!have[hand]) continue;

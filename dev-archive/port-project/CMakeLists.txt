@@ -50,6 +50,8 @@ set(DARKNESSRECOMP_SOURCES
     src/vr_wheels.cpp
     src/vr_heads_logic.cpp
     src/vr_heads.cpp
+    src/vr_body_touch_logic.cpp
+    src/vr_body_touch.cpp
 )
 
 if(WIN32)

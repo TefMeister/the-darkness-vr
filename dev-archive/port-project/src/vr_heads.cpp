@@ -54,7 +54,10 @@ constexpr float kPivot[dkheads::kChain + 1][3] = {
     {-4.5922f, 0.0292f, 0.3321f}, {-3.5434f, 0.0290f, 0.3753f},  {-2.5754f, 0.0222f, 0.4047f},
     {-1.7468f, 0.0139f, 0.4256f}, {-0.6723f, -0.0164f, 0.4267f}, {3.3630f, 0.0f, -1.2815f}};
 
-int32_t g_on = [] { const char* e = std::getenv("DK_VR_HEADS"); return e ? std::atoi(e) : 1; }();
+// 2026-12-02 b066 run: OFF by default. The heads seen on screen are NOT drawn from the table these hooks change
+// (heads.test_z 40 and heads.test_hide 1 changed nothing on the picture, at the engine call and after the bone step
+// alike; the skin probe's palette nudge of bone 11 did move them). heads.on 1 turns the hooks back on for tests.
+int32_t g_on = [] { const char* e = std::getenv("DK_VR_HEADS"); return e ? std::atoi(e) : 0; }();
 dkheads::Settings g_set;
 std::mutex g_mu;
 dkheads::State g_state[kHeads];
@@ -69,6 +72,9 @@ uint32_t g_last_count = 0, g_other_count = 0;
 int32_t g_touching = 0, g_joint = -1;
 float g_depth = 0.0f, g_near[kHeads] = {-1.0f, -1.0f};
 float g_test[3] = {};                         // heads.test_*: a push put on every joint whatever the hands do
+int32_t g_at = 1;                             // heads.at: 1 = write right after the bone step (sub_824220E8), 0 = at the engine's draw
+int32_t g_hide = 0;                           // heads.test_hide: 1 = fold every bone of both heads away (a whole head gone)
+uint32_t g_solves = 0, g_seen_head[kHeads] = {0u, 0u};
 char g_text[200] = "not started";
 char g_where[200] = "no head seen yet";
 std::atomic<int> g_log{0};
@@ -109,6 +115,15 @@ void Bend(uint8_t* base, uint32_t table, uint32_t count) {
   const int head = count == static_cast<uint32_t>(dkheads::kMaxBones) ? 0 : 1;
   const uint32_t head_row = table + kMatrix * dkheads::kHeadBone + 48u;
   std::lock_guard<std::mutex> lock(g_mu);
+  ++g_seen_head[head];
+  if (g_hide == 1) {                            // test: every point of the head on its root
+    const float root[3] = {GuestFloat(base, table + 48u), GuestFloat(base, table + 52u), GuestFloat(base, table + 56u)};
+    for (uint32_t b = 0; b < count; ++b) {
+      for (uint32_t k = 0; k < 12u; ++k) StoreGuestFloat(base, table + kMatrix * b + 4u * k, 0.0f);
+      for (uint32_t c = 0; c < 3u; ++c) StoreGuestFloat(base, table + kMatrix * b + 48u + 4u * c, root[c]);
+    }
+    return;
+  }
   if (g_table[head] == table && GuestFloat(base, head_row) == g_wrote[head][0] &&
       GuestFloat(base, head_row + 4u) == g_wrote[head][1] && GuestFloat(base, head_row + 8u) == g_wrote[head][2]) {
     ++g_again;                                // a further pass of the same frame: the push is already in the table
@@ -178,6 +193,11 @@ void RegisterVars() {
   bridge_var("heads.test_x", BRIDGE_F32, &g_test[0], 1, "test: every joint of both heads moved by this, world x");
   bridge_var("heads.test_y", BRIDGE_F32, &g_test[1], 1, "test: ... world y");
   bridge_var("heads.test_z", BRIDGE_F32, &g_test[2], 1, "test: ... world z");
+  bridge_var("heads.test_hide", BRIDGE_I32, &g_hide, 1, "test: 1 = both heads folded away (nothing of them should show)");
+  bridge_var("heads.at", BRIDGE_I32, &g_at, 1, "1 = the push written right after the game's bone step, 0 = at the engine's draw call");
+  bridge_var("heads.solves", BRIDGE_U32, &g_solves, 0, "bone steps (sub_824220E8) inside the tentacle system's render with a head's bone count");
+  bridge_var("heads.seen0", BRIDGE_U32, &g_seen_head[0], 0, "pushes worked out for the 48-bone head (hugin)");
+  bridge_var("heads.seen1", BRIDGE_U32, &g_seen_head[1], 0, "pushes worked out for the 47-bone head (munin)");
   bridge_var("heads.calls", BRIDGE_U32, &g_calls, 0, "runs of the tentacle system's render (sub_827357E0)");
   bridge_var("heads.renders", BRIDGE_U32, &g_renders, 0, "models it handed to the engine (sub_825E45B8 inside it)");
   bridge_var("heads.seen", BRIDGE_U32, &g_seen, 0, "of those, with a head's 47 or 48 bones");
@@ -206,6 +226,7 @@ void NoteHand(int hand, const float world_pt[3]) {
 
 DECLARE_REX_FUNC(sub_827357E0);
 DECLARE_REX_FUNC(sub_825E45B8);
+DECLARE_REX_FUNC(sub_824220E8);
 
 // The tentacle system's client render: everything it hands to the engine while it runs is one of its models.
 REX_HOOK_RAW(sub_827357E0) {
@@ -227,11 +248,26 @@ REX_HOOK_RAW(sub_825E45B8) {
     if (table != 0u && (count == static_cast<uint32_t>(dkheads::kMaxBones) || count == static_cast<uint32_t>(dkheads::kMinBones))) {
       if (g_seen++ == 0u) Say("the first head handed to the engine");
       g_last_count = count;
-      Bend(base, table, count);
+      if (g_at == 0) Bend(base, table, count);
     } else {
       ++g_other;
       g_other_count = table != 0u ? count : 0u;
     }
   }
   __imp__sub_825E45B8(ctx, base);
+}
+
+// 2026-12-02 (b066, after the b064 run): a push written at the engine's draw call did not show (heads.moved rising,
+// heads.test_z 40 changed nothing on the picture), so the game uses the bones before that call. The game's bone step:
+// r6 = the skeleton instance (the heads' render, generated line 3658: r6 = r26 = what sub_8228E4C0 made); the push
+// goes in right after it.
+REX_HOOK_RAW(sub_824220E8) {
+  const uint32_t inst = ctx.r6.u32;
+  __imp__sub_824220E8(ctx, base);
+  if (tl_depth <= 0 || g_on != 1 || g_at != 1 || inst == 0u) return;
+  const uint32_t table = REX_LOAD_U32(inst + kInstWorld);
+  const uint32_t count = REX_LOAD_U16(inst + kInstWorldCount);
+  if (table == 0u || (count != static_cast<uint32_t>(dkheads::kMaxBones) && count != static_cast<uint32_t>(dkheads::kMinBones))) return;
+  ++g_solves;
+  Bend(base, table, count);
 }

@@ -2181,3 +2181,18 @@ Full note: `modding-notes/2026-12-02c-the-darkness-heads-are-two-snakes-of-bones
   hands and spring back; `[compile-verified 2026-12-02]`, rules `[verified-numerically]` (30 tests), **not run**.
 - Tool: a who-calls-whom index of the generated code made the find quick (scratch scripts `idx.py`, `q.py`, `vtd.py`,
   `strs_of.py`, kept in `staging/the-darkness-vr/heads-2026-12-02/`).
+
+## 6r. Hands bump into the body and the gun; the heads are skinned from a later copy (2026-12-02, `/lm`, simulator)
+
+Full note: `modding-notes/2026-12-02d-hands-bump-into-the-body-and-the-gun.md`.
+
+- **World up is +z** `[measured 2026-12-02]` (0.12 m below the head = 4.7 units lower z). Camera rows: + 0 right,
+  + 16 screen-down, + 32 forward, + 48 position (6d); the down row is world -z only with the head level.
+- **Jackie's own collision capsules** (`PHYSCAPSULES` in `j_e_noguns.xmd`, 19 x 36 bytes: radius, end A, end B, bone,
+  flag) `[measured, the reader]`; the model is ~32 units a metre, the hands 39.37.
+- **The pistol in the right controller's rows** `[measured, 7 shots]`: barrel (0.472, -0.882, 0.004), gun up
+  (-0.502, -0.264, 0.823): turned 28 degrees from -Y; muzzle ~(1.98, -6.74, 1.74). Depends on the saved hand pose.
+- **Port b067** (`vr_body_touch*.cpp`): hands pushed out of a head ball, a chest capsule, each other and the gun
+  capsule `[verified-live 2026-12-02, simulator, n=1]`; installed as `build-home-xr-b067`.
+- **The heads** (6q): edits to the tentacle render's skeleton instance do not show, at the engine call or after the
+  bone step; the skin probe's palette nudge of bone 11 does `[verified-live 2026-12-02, n=1]`. Next: the palette.

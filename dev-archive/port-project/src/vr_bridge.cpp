@@ -27,6 +27,7 @@
 #include <rex/hook.h>
 
 #include "vr_heads.h"
+#include "vr_body_touch.h"
 #include "vr_bridge.h"
 #include "vr_ctl.h"
 #include "vr_wide_view.h"
@@ -851,6 +852,7 @@ void DkBridgeStart(rex::Runtime* runtime) {
   dkreload::RegisterVars();  // 2026-11-30 (DRK-015): reload.*
   dkwheel::RegisterVars();   // 2026-12-01 (DRK-021): wheel.*
   dkheads::RegisterVars();   // 2026-12-02 (DRK-022): heads.*
+  dktouch::RegisterVars();   // 2026-12-02 (idea 1): touch.*, the hands bump into the body and the gun
   dksnake::RegisterVars();   // 2026-11-29 (DRK-019): ctl.snake_level / ctl.snake_watch settable before the first ride
   if (bridge_start(kHostName, kHostVersion)) {
     g_shot_thread = std::thread(ShotLoop);
