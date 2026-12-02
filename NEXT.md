@@ -1,31 +1,42 @@
 # Next session on The Darkness VR
 
-Written 2026-12-02 18:30 after the b063 run on the pretend headset. Paste the prompt below into a fresh session, or read
-it from here. When a later session starts different work, it replaces this file. MODEL: OPUS · GATE: VR USER.
+Written 2026-12-02 19:55. Two prompts, either first. When a later session starts different work, it replaces this file.
+
+### A. Tefa in the headset: the reloads and the bumping hands (b067) · MODEL: OPUS · GATE: VR USER
 
 ```
 /ms the darkness
 
-The Darkness VR, Build PC, Tefa in the headset. Read the board status/the-darkness-vr.md rows "WEAR PORT b063" and
-"WEAR PORT b062", and the repo's modding-notes/2026-12-02-the-pistol-has-a-slide-and-a-magazine-of-its-own.md (the
-section "The run" and the table "What is NOT established").
+The Darkness VR, Build PC, Tefa in the headset. Read the board status/the-darkness-vr.md rows "WEAR PORT b067",
+"WEAR PORT b063" and "WEAR PORT b062", and the repo's modding-notes/2026-12-02d-hands-bump-into-the-body-and-the-gun.md
+and 2026-12-02-the-pistol-has-a-slide-and-a-magazine-of-its-own.md (section "The run").
 
-The Desktop icon starts port b063 (build-home-xr-b063). It contains b062 (the weapon and power wheels, the HUD easing
-after the head), so one wear covers both rows. b063 ran on the pretend headset 2026-12-02 and all four checks were
-right: the pistol's own slide moves with the pull and stays back while empty; LG at the left hip puts a magazine in the
-left hand; under the gun it goes in half way by itself (no trigger), a small push seats it; LG + LT racks.
+The Desktop icon starts port b067 (build-home-xr-b067). It contains b063 (the pistol's own slide and magazine, the
+reload without the left trigger) and b062 (the wheels, the HUD easing), plus Jackie's hands bumping into his head,
+chest, each other and the gun. All of it ran on the pretend headset 2026-12-02; none of it is worn.
 
 Give Tefa the checks one set at a time, numbered (each with its ID):
-  DRK-015: (1) draw from the right hip, LG + LT on the slide: does it move with the hand? (2) shoot it empty: the slide
-  stays back? (3) LG at the left hip: a magazine in the left hand, where does it sit? (4) under the gun: half way in by
-  itself, a small push seats it? (5) LG + LT rack: fires again?
+  DRK-015 (reloads): slide with LG + LT; stays back when empty; LG at the left hip = a magazine in the left hand (where
+  does it sit?); under the gun it goes in half way by itself, a small push seats it; LG + LT rack fires again.
+  DRK-023 (bumping): the left hand onto the slide or barrel without squeezing stops on it; the hands stop at each other;
+  a hand to the chest and the face stops short (the right place for a real body?).
   DRK-021 / DRK-020 (b062): the wheels (stick clicks held, Y held) and the HUD easing after the head.
-Each "no" has its switch in the note's table (gunmodel.*, well.out, the Grip Zones window). Fixes go into the next
-port number; close rows only on Tefa's word.
+Tuning is live through the bridge (touch.*, gunmodel.*, well.*); fixes go into the next port number; close rows only on
+Tefa's word.
 
-Two fresh ideas on the game's list (hands and guns bump into each other; the Darkness snakes react when hit): Tefa
-has not answered them yet; show them, numbered.
-
-MODEL: OPUS (reading Tefa's reports against the table; FABLE only if the slide or the magazine looks wrong in a way
-the switches cannot reach). GATE: VR USER (Tefa in the headset).
+MODEL: OPUS. GATE: VR USER.
 ```
+
+### B. The Darkness heads at the palette · MODEL: FABLE · GATE: PD
+
+```
+/pd the darkness DRK-022
+
+The heads hooks of port b064/b066 reach the tentacle system's render but not the heads on screen (note
+modding-notes/2026-12-02d-hands-bump-into-the-body-and-the-gun.md, section "The heads"). The skin probe's palette
+nudge moves them. Find where a head's palette is built at draw time (dossier 6e, 6r; sub_825C4C50, sub_8224AB18) and
+how to tell a head's draw there, then write the push of vr_heads_logic.cpp (30 tests) at that place. Compile, test,
+make the next test copy; the run is for an /lm.
+MODEL: FABLE. GATE: PD.
+```
+
