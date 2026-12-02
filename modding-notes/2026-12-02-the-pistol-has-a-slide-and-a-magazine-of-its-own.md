@@ -105,6 +105,44 @@ item, and the place to look is how `sub_82165D20`'s draw loop hands animation st
 4. `dk_reload.py`: at the hip, picture: the old magazine gone from the gun, one in the left hand; at the well, no
    trigger: `well.in` 0, picture; push 3 cm: `[RELOAD] a magazine pushed home`, picture; the rack from the locked spot.
 
+## The run (2026-12-02 18:08-18:24, `/lm`, Opus, pretend headset, NY3_Mansion, session alone)
+
+`[verified-live 2026-12-02, port b063, simulator, n=1 run; the reload done 3 times over 2 launches]`. Pictures (game
+content, kept off GitHub): the build folder's `screens/b063-2026-12-02/`.
+
+| check | seen | verdict |
+| --- | --- | --- |
+| the running pistol | `gunmodel.nodes` 5; pivots 1.887 / 1.056 (slide), 0.328 / 0.771 (magazine); `gunmodel.other` 0, `no_inst` 0 | the file's model, as read |
+| the slide pulled 3 cm | `slide.back` 1.18, `gunmodel.moved` rising; from the side the slide sits back and the bare barrel sticks out in front; let go, it reaches the muzzle again | moves |
+| shot empty (9 pulls) | `reload.empty` 1, `slide.back` 1.2 (75 % of 1.6); the same picture as pulled | locked back |
+| the left hip | "a magazine in the left hand"; `gunmodel.left` 1; a flat magazine seen in the left palm | in the hand |
+| at the well, no trigger | `well.in` 0, `gunmodel.left` 0; from the side the gun's own magazine sticks out of the grip, along the handle, about half its length, the left hand holding its end | half way in |
+| pushed 3 cm | "a magazine pushed home: 7 rounds from the spare, the gun now 7 of 7", rack due; flush | home |
+| the rack from the locked spot | "racked: the gun fires again"; the slide forward | racks |
+| no spare left | "no spare carried, no magazine"; the gun keeps its magazine | refused, as built |
+
+- **The gun always played an animation while held** (`gunmodel.stiff_made` 0 all run; the first draw said "animation
+  playing"): the "instance put back" path (`gunmodel.stiff`) never ran, so whether it draws whole and lit as before is
+  still open. Nothing needs it so far.
+- **A full well and an empty one look alike from outside**: the pistol's magazine sits inside the grip (its lowest
+  point 0.04 units below the frame's). Switching `gunmodel.on` 0 / 1 and `gunmodel.fall_s` 1000 changed nothing at the
+  grip's bottom plate (the frame's). The 0.35 s drop was not caught on a picture.
+- The static reader (this session's helper) read the draw path: the bone table is the whole transform to world and is
+  read at render time, after our hook `[inferred-static]` (dossier 6p). The run agrees.
+- Not judged here (for Tefa in the headset): where the magazine sits in the left hand (it lies across the palm where a
+  pistol grip would be), and whether 2 units "half way out" and a 2.5 cm push feel right.
+
+Mistakes of the run, mine: (1) the pretend head moved to the side for pictures moved the body's hip spot with it, so
+the first hip squeeze gave nothing; (2) the new "show the magazine in front" step brought the hand DOWN into the well,
+so it docked high and the 3 cm push never got home ("the magazine dropped" on letting go). Fixed in the script (the
+hand now comes up from under the well); the port was right both times.
+
+Installed: `build-home-xr-b063` (cloned from `build-test-b063`, same program, the shared data a junction): the Desktop
+icon starts it. Not worn.
+
+New in the tools: `dk_parts.py rack|seat --hold S` (stay at the full pull for a picture); `dk_reload.py` now goes into
+the well WITHOUT the trigger by default (`--trigger` = the old way), from below, and `--pause S` holds each stage.
+
 ## Tools and the one fault found
 
 - `dk_clone.py` now leaves the game-data folder out by name: `build-test-b062` and `build-home-xr-b062` each hold a

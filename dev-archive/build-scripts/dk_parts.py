@@ -4,6 +4,7 @@
     python dk_parts.py seat [push cm]      dock on the well, close the hand, push up the handle (one magazine in)
     python dk_parts.py grip                dock on the front grip for 2 s (the old dock)
     python dk_parts.py pass                free both controllers
+    --hold S                               rack/seat: stay at the full pull/push S seconds before letting go (a picture)
 
 The right hand is held as dk_dock.py holds it (0.15 m right, 12 cm below the eyes, 38 cm ahead, pitched up 60 degrees so
 the pistol shows). The left hand is put at a spot given along the RIGHT controller's own axes (X right, Y up out of its
@@ -82,7 +83,10 @@ def main(argv):
     spot = SPOTS["slide" if what == "rack" else "well" if what == "seat" else "grip"]
     if "--spot" in argv:
         spot = tuple(float(v) for v in argv[argv.index("--spot") + 1].split(","))
-    nums = [a for a in argv[1:] if a.replace(".", "").isdigit()]
+    held_s = 0.0   # 2026-12-02: --hold S keeps the hand at the full pull/push for S seconds (a picture mid-rack)
+    if "--hold" in argv:
+        held_s = float(argv[argv.index("--hold") + 1])
+    nums = [a for i, a in enumerate(argv[1:], 1) if a.replace(".", "").isdigit() and argv[i - 1] not in ("--hold", "--spot")]
     hold(spot, 0.0, 0.0, COME_IN_S)           # come in open
     hold(spot, 1.0, 0.0, DOCK_S)              # left grip: dock
     if what == "grip":
@@ -94,6 +98,9 @@ def main(argv):
         hold(spot, 1.0, 1.0, CLOSE_S)         # left trigger: close
         for n in range(1, steps + 1):
             hold(moved(spot, axis, sign * cm / 100.0 * UNITS_PER_M * n / steps), 1.0, 1.0, STEP_S)
+        if held_s > 0:
+            print(time.strftime("%H:%M:%S"), what, "held at the full %.1f cm for %.1f s" % (cm, held_s), flush=True)
+            hold(moved(spot, axis, sign * cm / 100.0 * UNITS_PER_M), 1.0, 1.0, held_s)
         hold(moved(spot, axis, sign * cm / 100.0 * UNITS_PER_M), 1.0, 0.0, LET_GO_S)   # let go of the trigger
     hold(AWAY, 0.0, 0.0, AWAY_S)              # let go, the hand away
     print(time.strftime("%H:%M:%S"), what, "done", flush=True)

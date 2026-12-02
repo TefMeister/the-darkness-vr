@@ -2149,5 +2149,17 @@ Full note: `modding-notes/2026-12-02-the-pistol-has-a-slide-and-a-magazine-of-it
   timed effect models (record + 80); neither draws the item itself (why the 2026-11-29 skip removed nothing).
 - **Port b063** (`vr_gun_model.cpp`, hook on `sub_821D3DA0`): bone 2 moved back with the hand's pull and locked 75 %
   back while empty; bone 4 dropped, folded away, or part of the way in; the left-hand record drawn with all but bone 4
-  folded away = a magazine in the left hand. `[compile-verified 2026-12-02]`, rules `[verified-numerically]`, **not
-  run**. Open: an instance put back with every bone = the item's matrix draws like no instance `[hypothesis]`.
+  folded away = a magazine in the left hand. `[compile-verified 2026-12-02]`, rules `[verified-numerically]`.
+- **Run** `[verified-live 2026-12-02, b063, simulator, NY3_Mansion, n=1 run, 3 reload cycles over 2 launches]`: the
+  running pistol has the file's 5 bones and pivots (1.887, 1.056 / 0.328, 0.771); `gunmodel.other` 0. The slide is
+  seen back with the pull and locked back while empty (pictures from the side: the bare barrel out in front); the
+  magazine is seen in the left hand, half way out of the grip along the handle at the well with no left trigger
+  (`well.in` 0), flush after a 3 cm push ("7 of 7"), and the rack from the locked spot fires again. The held pistol
+  **always played an animation** (`gunmodel.stiff_made` 0 all run): the "instance put back" path never ran.
+- **The renderer takes the bone table as the whole transform to world** `[inferred-static 2026-12-02, the reader]`:
+  `sub_825C4C50` (`CXR_Model_TriangleMesh` + 104) uses an identity model matrix when animation state + 64 is set and
+  the model has bit 0x20000000 at + 80, and hands the table to the palette by pointer at render time (after our hook).
+  The held item is queued by the engine's vtable + 100 (`sub_825E45B8`) as a 240-byte entry with a shallow copy of
+  the 88-byte state. Consistent with the run (the moved bones show).
+- **Seen from outside, the pistol's well looks the same full or empty**: the magazine sits inside the grip (its lowest
+  point 0.04 units below the frame's); only its way in (and the 0.35 s drop, not caught on a picture) shows.
