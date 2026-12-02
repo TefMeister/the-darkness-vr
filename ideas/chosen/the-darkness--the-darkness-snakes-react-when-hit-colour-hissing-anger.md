@@ -12,3 +12,5 @@ From: the ideas repo, `games/the-darkness.md` (<https://github.com/TefMeister/mo
 Verbatim record: [`inbox/2026-12-02-darkness-hands-guns-collide-snakes-react-when-hit.md`](../inbox/2026-12-02-darkness-hands-guns-collide-snakes-react-when-hit.md)
 
 ---
+
+Chosen by Tefa: 2026-12-02

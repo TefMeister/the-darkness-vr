@@ -11,3 +11,5 @@
 - 2026-11-29 dropped `all-games--bullet-casings-stay-on-the-floor-until-the-level-ends` - Bullet casings stay on the floor until the level ends
 - 2026-11-29 dropped `all-games--left-and-right-handed-profiles` - Left- and right-handed profiles
 - 2026-11-29 dropped `all-games--vr-comfort-options` - VR comfort options
+- 2026-12-02 chosen `the-darkness--jackie-s-hands-and-the-guns-bump-into-each-other` - Jackie's hands and the guns bump into each other
+- 2026-12-02 chosen `the-darkness--the-darkness-snakes-react-when-hit-colour-hissing-anger` - The Darkness snakes react when hit: colour, hissing, anger
