@@ -21,5 +21,9 @@ void Racked();
 bool MagazineInHand();
 // The trigger is held back: the last round held, or a rack due.
 bool HoldFire();
+// 2026-12-02, what is SEEN (vr_gun_model.cpp, vr_gun_parts.cpp): the slide is locked back (the same two states);
+// a magazine sits in the gun; how many old magazines have dropped out so far; one is in the left hand.
+bool SlideLocked();
+void Look(bool* magazine_in_gun, unsigned* drops, bool* magazine_in_hand);
 
 }  // namespace dkreload

@@ -2126,3 +2126,28 @@ Full text: `engine-research/2026-11-29-reload-and-ammo-static.md`. All `[inferre
 - Seen in passing: console names `giveall` / `nextweapon` / `prevweapon` (0x8208065C, 0x82080720, 0x8208072C): a lead
   for the unlock-everything job.
 - 2026-11-30: **equip a weapon by its number:** `sub_8217FF98(character, item + 320)` `[verified-live 2026-11-30, simulator, n=4]` (the holsters, `vr_holsters.cpp`; #0 = the empty hands puts the gun away). The inventory walk and inventory 0 in NY3_Mansion: `modding-notes/2026-11-30b-holsters-slide-and-magazine-well.md`.
+
+## 6p. The pistol's own slide and magazine, and where a held item's bones are set (2026-12-02, `/pd`, static; the game was not launched)
+
+Full note: `modding-notes/2026-12-02-the-pistol-has-a-slide-and-a-magazine-of-its-own.md`.
+
+- **`models\weapons\gun_1911.xmd` has 5 bones, every point tied to one** `[measured 2026-12-02, static, the file's
+  SKELETON / NODES and BONEDEFORM blocks]`: 0 the frame (1,012 points), 1 a parent with no points, **2 the slide**
+  (532 points, pivot 1.89, 0, 1.06), 3 the hammer (98), **4 the magazine** (74 points, pivot 0.33, 0, 0.77, 4.3 long,
+  leaning 0.18, 0, 0.98). Which part is which is read from each bone's box `[inferred-static]`. Model space: +x the
+  barrel, +z up.
+- **File format** `[measured]`: `VERTEXFRAMES` = 52-byte head (box min + 8, box max + 20, count + 48), count x 6 bytes
+  positions (3 x u16 over the box), count x 9 bytes more; `BONEDEFORM` = count, count x 4, count, count x 2 (bone,
+  weight). A model's pieces can be split over archives: the pistol needed `GUIPrecache.XDF` + `GameContext_Create.XDF`.
+- **No magazine model exists**; `models\pickups\ammo.xmd` is in the multiplayer maps only. Every gun has a `_shell`.
+- **A held item's bones** `[inferred-static 2026-12-02]`: `sub_821D4BC8` -> animation state (r9, 88 bytes) + 64 = a
+  skeleton instance (made per frame by `sub_8228E4C0` when the caller passes r5, else kept at record + 108), then
+  `sub_821D3DA0(record, skeleton, animation state, item world 4x4, r7, &time)` (its only caller) -> layers from
+  `sub_82428238` -> `sub_824220E8` fills `*(instance + 36) + 64 * bone`. **No layer playing: animation state + 64 is
+  set to 0 and the item is drawn stiff.**
+- `sub_821D4E18` draws up to three extra models on the item's attach points (record + 44 / 46 / 48), `sub_821D5360`
+  timed effect models (record + 80); neither draws the item itself (why the 2026-11-29 skip removed nothing).
+- **Port b063** (`vr_gun_model.cpp`, hook on `sub_821D3DA0`): bone 2 moved back with the hand's pull and locked 75 %
+  back while empty; bone 4 dropped, folded away, or part of the way in; the left-hand record drawn with all but bone 4
+  folded away = a magazine in the left hand. `[compile-verified 2026-12-02]`, rules `[verified-numerically]`, **not
+  run**. Open: an instance put back with every bone = the item's matrix draws like no instance `[hypothesis]`.

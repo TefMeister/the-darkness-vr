@@ -47,6 +47,23 @@ int main() {
     r.WeaponChanged();
     Check(!r.HoldFire(), "another weapon taken out: its own state is clean");
   }
+  {   // 2026-12-02: the magazine seen in the gun
+    Reload r;
+    Check(r.MagazineInGun() && r.Drops() == 0u, "a fresh gun shows its magazine");
+    r.TakeMagazine(false);
+    Check(r.MagazineInGun() && r.Drops() == 0u, "no spare, no new magazine: the old one stays in");
+    r.TakeMagazine(true);
+    Check(!r.MagazineInGun() && r.Drops() == 1u, "a new magazine taken from the hip: the old one drops out");
+    r.TakeMagazine(true);
+    Check(r.Drops() == 1u, "a second grip with one already in hand: no second drop");
+    r.DropMagazine();
+    Check(!r.MagazineInGun() && !r.MagazineInHand(), "the new one let go: the well stays empty");
+    r.TakeMagazine(true);
+    Check(r.Drops() == 1u && r.Seat() && r.MagazineInGun(), "another taken (nothing left to drop) and pushed home: the gun shows a magazine");
+    r.TakeMagazine(true);
+    r.WeaponChanged();
+    Check(r.MagazineInGun(), "another weapon taken out: it shows its own magazine");
+  }
   std::printf("PASS=%d FAILS=%d\n", g_pass, g_fail);
   return g_fail ? 1 : 0;
 }

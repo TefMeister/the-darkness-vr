@@ -25,8 +25,10 @@ def main(argv):
         sys.exit("refused: the new folder already exists")
     if not os.path.isdir(os.path.join(src, DATA_NAME)) or not os.path.isdir(shared):
         sys.exit("refused: no %s in the old folder, or no %s beside the new one" % (DATA_NAME, SHARED_NAME))
-    # /XJ: never walk into a junction (the game's data); logs stay behind
-    rc = subprocess.run(["robocopy", src, dst, "/E", "/XJ", "/XD", "logs", "/NFL", "/NDL", "/NJH", "/NJS", "/NP"]).returncode
+    # /XJ: never walk into a junction (the game's data); logs stay behind. 2026-12-02: and never into the data folder
+    # by NAME either: build-test-b062 and build-home-xr-b062 turned out to hold a REAL copy of the data (not a
+    # junction), /XJ let it through and a clone from b062 copied 7.2 GB and then stopped at the rmdir below.
+    rc = subprocess.run(["robocopy", src, dst, "/E", "/XJ", "/XD", "logs", DATA_NAME, "/NFL", "/NDL", "/NJH", "/NJS", "/NP"]).returncode
     if rc >= ROBOCOPY_OK_BELOW:
         sys.exit("the copy failed (robocopy %d)" % rc)
     os.makedirs(os.path.join(dst, "logs"), exist_ok=True)

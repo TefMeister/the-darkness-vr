@@ -1,0 +1,147 @@
+// Tests for vr_gun_model_logic.cpp (2026-12-02). See README.txt.
+#include <cmath>
+#include <cstdio>
+
+#include "../../src/vr_gun_model_logic.h"
+
+namespace {
+int g_fail = 0, g_pass = 0;
+void Check(bool ok, const char* what) {
+  std::printf("  %s %s\n", ok ? "PASS" : "FAIL", what);
+  ok ? ++g_pass : ++g_fail;
+}
+bool Zero(const dkgm::Bone& b) { return !b.hide && b.off[0] == 0.0f && b.off[1] == 0.0f && b.off[2] == 0.0f; }
+float Len(const float v[3]) { return std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]); }
+
+// a point (row vector) through the game's kind of matrix: p' = p * M
+void Through(const float m[16], const float p[3], float out[3]) {
+  for (int c = 0; c < 3; ++c) out[c] = p[0] * m[c] + p[1] * m[4 + c] + p[2] * m[8 + c] + m[12 + c];
+}
+// a turned, moved matrix built by hand (not with the code under test): turn a about z, then b about x, then move
+void Build(float a, float b, const float t[3], float m[16]) {
+  const float ca = std::cos(a), sa = std::sin(a), cb = std::cos(b), sb = std::sin(b);
+  const float r[3][3] = {{ca, sa * cb, sa * sb}, {-sa, ca * cb, ca * sb}, {0.0f, -sb, cb}};
+  for (int i = 0; i < 3; ++i) {
+    for (int c = 0; c < 3; ++c) m[4 * i + c] = r[i][c];
+    m[4 * i + 3] = 0.0f;
+  }
+  m[12] = t[0]; m[13] = t[1]; m[14] = t[2]; m[15] = 1.0f;
+}
+dkgm::In Rest() {
+  dkgm::In in{};
+  in.mag_in_gun = true;
+  in.drop_s = -1.0f;
+  in.well_in = -1.0f;
+  return in;
+}
+}  // namespace
+
+int main() {
+  using namespace dkgm;
+  Settings s;
+
+  // 1. the gun at rest is the game's own
+  {
+    const Out o = Step(Rest(), s);
+    bool all = true;
+    for (int b = 0; b < kBones; ++b) all = all && Zero(o.right[b]);
+    Check(!o.right_changes && all && !o.left_draw, "at rest: nothing changed, no magazine in the left hand");
+  }
+  // 2. the slide
+  {
+    In in = Rest();
+    in.slide_back = 1.2f;
+    const Out o = Step(in, s);
+    Check(o.right_changes && std::fabs(o.right[kSlide].off[0] + 1.2f) < 1e-6f && o.right[kSlide].off[2] == 0.0f,
+          "the slide 1.2 back: bone 2 moved 1.2 along -x");
+    Check(Zero(o.right[kFrame]) && Zero(o.right[kHammer]) && Zero(o.right[kMagazine]), "and nothing else moved");
+  }
+  // 3. the old magazine drops: it moves down the handle, faster and faster, then it is gone
+  {
+    In in = Rest();
+    in.mag_in_gun = false;
+    in.drop_s = 0.0f;
+    Out o = Step(in, s);
+    Check(o.right_changes && !o.right[kMagazine].hide && Len(o.right[kMagazine].off) == 0.0f, "the moment it lets go: still in place");
+    in.drop_s = 0.1f;
+    const float d1 = Len(Step(in, s).right[kMagazine].off);
+    in.drop_s = 0.2f;
+    o = Step(in, s);
+    const float d2 = Len(o.right[kMagazine].off);
+    Check(std::fabs(d1 - 0.5f * s.fall * 0.01f * Len(s.mag_down)) < 1e-3f && std::fabs(d2 - 4.0f * d1) < 1e-3f,
+          "0.1 s: half of fall x t squared down; 0.2 s: four times as far");
+    Check(o.right[kMagazine].off[2] < 0.0f && o.right[kMagazine].off[0] < 0.0f, "down and a little back, along the handle");
+    in.drop_s = s.fall_s + 0.01f;
+    o = Step(in, s);
+    Check(o.right[kMagazine].hide && o.right_changes, "after the fall: the well is empty (the magazine folded away)");
+    in.drop_s = -1.0f;
+    Check(Step(in, s).right[kMagazine].hide, "no magazine and none falling: an empty well");
+  }
+  // 4. the new magazine: in the left hand, then half way in the well, then home
+  {
+    In in = Rest();
+    in.mag_in_gun = false;
+    in.drop_s = 5.0f;
+    in.mag_in_hand = true;
+    Out o = Step(in, s);
+    Check(o.left_draw && o.left[kFrame].hide && o.left[kSlide].hide && o.left[kHammer].hide && Zero(o.left[kMagazine]),
+          "a magazine carried: the left-hand pistol drawn with all but its magazine folded away");
+    Check(o.right[kMagazine].hide, "and the right gun's well is empty");
+    in.well_in = 0.0f;
+    o = Step(in, s);
+    Check(!o.left_draw, "docked on the well: the left-hand copy is not drawn");
+    Check(!o.right[kMagazine].hide && std::fabs(Len(o.right[kMagazine].off) - s.mag_out * Len(s.mag_down)) < 1e-5f,
+          "the gun's own magazine shows, sticking mag_out out of the well");
+    in.well_in = 0.5f;
+    Check(std::fabs(Len(Step(in, s).right[kMagazine].off) - 0.5f * s.mag_out * Len(s.mag_down)) < 1e-5f, "pushed half: half as far out");
+    in.well_in = 1.0f;
+    in.mag_in_gun = true;
+    in.mag_in_hand = false;
+    o = Step(in, s);
+    Check(Zero(o.right[kMagazine]) && !o.left_draw, "home: the magazine where the game has it");
+  }
+  // 5. the slide locked back with a magazine going in: both at once
+  {
+    In in = Rest();
+    in.slide_back = 1.2f;
+    in.mag_in_gun = false;
+    in.mag_in_hand = true;
+    in.well_in = 0.25f;
+    const Out o = Step(in, s);
+    Check(o.right[kSlide].off[0] < 0.0f && !o.right[kMagazine].hide && Len(o.right[kMagazine].off) > 0.0f, "slide back and magazine part in, together");
+  }
+  // 6. Move and Fold on the game's kind of matrix, against points pushed through by hand
+  {
+    const float t[3] = {120.0f, -40.0f, 65.0f};
+    float m[16], moved[16];
+    Build(0.7f, -0.4f, t, m);
+    for (int i = 0; i < 16; ++i) moved[i] = m[i];
+    const float off[3] = {-1.2f, 0.3f, 2.0f};
+    Move(moved, off);
+    float worst = 0.0f;
+    const float pts[4][3] = {{0, 0, 0}, {6.0f, 0.5f, 1.7f}, {-1.9f, -0.4f, -3.0f}, {1.89f, 0.0f, 1.06f}};
+    for (const auto& p : pts) {
+      const float shifted[3] = {p[0] + off[0], p[1] + off[1], p[2] + off[2]};
+      float a[3], b[3];
+      Through(m, shifted, a);      // the point moved in the model, through the old matrix
+      Through(moved, p, b);        // the point as it is, through the moved matrix
+      for (int c = 0; c < 3; ++c) worst = std::fmax(worst, std::fabs(a[c] - b[c]));
+    }
+    std::printf("  Move: worst difference %.6f over 4 points\n", worst);
+    Check(worst < 1e-3f, "Move = every point of the bone shifted in the model's own space");
+    bool same_turn = true;
+    for (int i = 0; i < 12; ++i) same_turn = same_turn && moved[i] == m[i];
+    Check(same_turn, "Move leaves the bone's turn alone");
+    const float at[3] = {5.0f, 6.0f, 7.0f};
+    Fold(m, at);
+    float worst_fold = 0.0f;
+    for (const auto& p : pts) {
+      float a[3];
+      Through(m, p, a);
+      for (int c = 0; c < 3; ++c) worst_fold = std::fmax(worst_fold, std::fabs(a[c] - at[c]));
+    }
+    Check(worst_fold == 0.0f, "Fold: every point of the bone lands on the one spot");
+  }
+  std::printf("PASS=%d FAILS=%d\n", g_pass, g_fail);
+  return g_fail ? 1 : 0;
+}

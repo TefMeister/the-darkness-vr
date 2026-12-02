@@ -33,6 +33,12 @@ class Reload {
   bool Empty() const { return empty_; }
   bool RackDue() const { return rack_due_; }
   bool MagazineInHand() const { return magazine_; }
+  // 2026-12-02, the magazine SEEN (vr_gun_model.cpp): one sits in the gun until a new one is taken from the hip (the
+  // old one drops out then; an eject of its own, Village's B, is a later job) and again once the new one is home.
+  // Only the look: the rounds are the game's and stay where they were.
+  bool MagazineInGun() const { return gun_magazine_; }
+  // Counts up by one each time the old magazine drops out of the gun (the drawing starts its fall on a change).
+  unsigned Drops() const { return drops_; }
   // The game thread takes the swap request once.
   bool TakeSwapRequest();
   // Whether the gun was empty (its held-back round not to be counted) when the magazine went home.
@@ -44,6 +50,8 @@ class Reload {
   bool magazine_ = false;
   bool swap_ = false;
   bool was_empty_at_seat_ = false;
+  bool gun_magazine_ = true;
+  unsigned drops_ = 0;
 };
 
 }  // namespace dkrl

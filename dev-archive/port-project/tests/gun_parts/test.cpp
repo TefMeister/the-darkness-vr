@@ -173,24 +173,48 @@ int main() {
     Check(o.racked && o.closed, "pulled back and pushed home with the hand still closed: one rack");
   }
 
-  // 4. the magazine: close in the well, push up the handle (+up) by `push` = seated, once
+  // 4. the magazine (2026-12-02: no left trigger): docked on the well WITH a magazine = half way in; pushed up the
+  //    handle (+up) by `push` = seated, once; the hand rides up with it
   {
     Parts p;
-    In in = DockedAt(&p, s, kWell);
-    in.trigger = true;
+    In in = Base();
+    Along(in, s.spot[kWell], in.left_pt);
+    in.grip = true;
+    in.magazine = true;
     Out o = p.Step(in, s);
-    Check(o.closed && !o.seated, "left trigger in the well: the hand closes");
+    Check(o.zone == kWell && o.closed && !o.seated && o.well_in == 0.0f, "a magazine brought to the well with the left grip: half way in, no trigger");
+    float want[3];
+    const float low[3] = {s.spot[kWell][0], s.spot[kWell][1], s.spot[kWell][2] - s.mag_out};
+    Along(in, low, want);
+    Check(Diff3(o.left_pt, want) < 1e-4f, "the hand holds it mag_out below the well's spot");
+    const float half[3] = {s.spot[kWell][0], s.spot[kWell][1], s.spot[kWell][2] + 0.5f * s.push};
+    Along(in, half, in.left_pt);
+    o = p.Step(in, s);
+    const float mid[3] = {s.spot[kWell][0], s.spot[kWell][1], s.spot[kWell][2] - 0.5f * s.mag_out};
+    Along(in, mid, want);
+    Check(!o.seated && std::fabs(o.well_in - 0.5f) < 1e-4f && Diff3(o.left_pt, want) < 1e-4f, "pushed half the push: half the way in, the hand rides up with it");
     const float up[3] = {s.spot[kWell][0], s.spot[kWell][1], s.spot[kWell][2] + s.push + 0.1f};
     Along(in, up, in.left_pt);
     o = p.Step(in, s);
-    Check(o.seated, "pushed in 1.1 units: the magazine is seated");
+    Check(o.seated && o.well_in == 1.0f, "pushed in 1.1 units: the magazine is seated");
+    in.magazine = false;                       // the reload took it
     o = p.Step(in, s);
-    Check(!o.seated, "held there: not seated twice");
+    Along(in, s.spot[kWell], want);
+    Check(!o.seated && o.well_in < 0.0f && !o.closed && Diff3(o.left_pt, want) < 1e-4f, "after it: not seated twice, the hand on the well's spot");
   }
   {
     Parts p;
     In in = DockedAt(&p, s, kWell);
     in.trigger = true;
+    Out o = p.Step(in, s);
+    const float up[3] = {s.spot[kWell][0], s.spot[kWell][1], s.spot[kWell][2] + s.push + 0.1f};
+    Along(in, up, in.left_pt);
+    Check(!o.closed && !p.Step(in, s).seated, "no magazine in the hand: the trigger and a push in the well do nothing");
+  }
+  {
+    Parts p;
+    In in = DockedAt(&p, s, kWell);
+    in.magazine = true;
     p.Step(in, s);
     const float down[3] = {s.spot[kWell][0], s.spot[kWell][1], s.spot[kWell][2] - 2.0f};
     Along(in, down, in.left_pt);
@@ -206,6 +230,55 @@ int main() {
     in.trigger = true;
     Out o = p.Step(in, s);
     Check(o.zone == kGrip && !o.closed, "left trigger on the front grip: nothing closes");
+  }
+  // 6. the slide locked back (2026-12-02): it sits kLockShare of its travel back, the hand docks on it there, and the
+  //    rack is the rest of the travel
+  {
+    Parts p;
+    In in = Base();
+    in.slide_locked = true;
+    in.left_pt[0] = in.right_pt[0] + 500.0f;   // the left hand far away
+    Out o = p.Step(in, s);
+    const float lock = kLockShare * s.travel;
+    Check(o.zone == kNone && std::fabs(o.slide_back - lock) < 1e-5f, "locked, nobody touching it: the slide shows 75 % back");
+    const float at[3] = {s.spot[kSlide][0], s.spot[kSlide][1] + lock, s.spot[kSlide][2]};
+    Along(in, at, in.left_pt);
+    in.grip = true;
+    o = p.Step(in, s);
+    float want[3];
+    Along(in, at, want);
+    Check(o.zone == kSlide && Diff3(o.left_pt, want) < 1e-4f, "the hand docks on the slide where it sits");
+    in.trigger = true;
+    p.Step(in, s);
+    const float full[3] = {at[0], at[1] + 1.0f, at[2]};
+    Along(in, full, in.left_pt);
+    o = p.Step(in, s);
+    Check(std::fabs(o.slide_back - s.travel) < 1e-4f && !o.racked, "pulled on: the slide stops at its full travel");
+    in.trigger = false;
+    o = p.Step(in, s);
+    Check(o.racked, "let go: one rack");
+    in.slide_locked = false;                   // the reload cleared the lock
+    o = p.Step(in, s);
+    Along(in, at, want);
+    Check(o.slide_back == 0.0f && o.zone == kSlide && Diff3(o.left_pt, want) < 1e-4f, "the slide home, the docked hand does not jump");
+  }
+  {
+    Parts p;
+    In in = Base();
+    in.slide_locked = true;
+    const float lock = kLockShare * s.travel;
+    const float at[3] = {s.spot[kSlide][0], s.spot[kSlide][1] + lock, s.spot[kSlide][2]};
+    Along(in, at, in.left_pt);
+    in.grip = true;
+    p.Step(in, s);
+    in.trigger = true;
+    p.Step(in, s);
+    const float little[3] = {at[0], at[1] + 0.3f * (s.travel - lock), at[2]};
+    Along(in, little, in.left_pt);
+    p.Step(in, s);
+    in.trigger = false;
+    Out o = p.Step(in, s);
+    Check(!o.racked && std::fabs(o.slide_back - lock) < 1e-5f, "locked, pulled too little and let go: no rack, still locked back");
   }
   std::printf("PASS=%d FAILS=%d\n", g_pass, g_fail);
   return g_fail ? 1 : 0;

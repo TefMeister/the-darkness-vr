@@ -41,6 +41,7 @@ extern "C" {
 #include <cstdlib>
 #include <mutex>
 
+#include "vr_gun_model.h"
 #include "vr_gun_parts.h"
 #include "vr_hand_reload.h"
 #include "vr_one_gun.h"
@@ -69,7 +70,7 @@ dkparts::Settings g_set = kBuiltIn;
 constexpr float kTriggerClosed = 0.5f;          // the left trigger past this closes the docked hand
 std::atomic<float> g_lt{0.0f};
 int32_t g_zone_shown = -1, g_closed_shown = 0;
-float g_back_shown = 0.0f;
+float g_back_shown = 0.0f, g_well_in_shown = -1.0f;
 uint32_t g_racks = 0, g_seats = 0;
 float g_units_per_m = 39.37f;                    // the hand hook's ik.scale, handed over by NoteHand
 uint32_t g_right_gun = 0;                        // record A's model in the hand hook's player object (0 = no gun out)
@@ -180,6 +181,9 @@ void RegisterVars() {
   bridge_var("well.dist", BRIDGE_F32, &g_dist_shown[dkparts::kWell], 0, "the left controller's distance from the well spot");
   bridge_var("well.seats", BRIDGE_U32, &g_seats, 0, "magazines pushed home by hand (nothing happens to the gun yet)");
   bridge_var("dock.count", BRIDGE_U32, &g_docks, 0, "times the left hand docked");
+  bridge_var("well.out", BRIDGE_F32, &g_set.mag_out, 1, "how far below the well spot the hand holds a magazine 'half way in' (world units)");
+  bridge_var("well.in", BRIDGE_F32, &g_well_in_shown, 0, "a magazine's way into the well: 0 half way .. 1 home, -1 none there");
+  dkgunmodel::RegisterVars();   // 2026-12-02: the slide and the magazine seen (vr_gun_model.cpp)
   dkzones::Start();          // 2026-11-30: the Grip Zones window's link (vr_zones_link.cpp)
 }
 
@@ -248,7 +252,9 @@ bool DockStep(bool gun_held, const float right_pt[3], const float right_ax[3][3]
   in.gun = gun_held;
   // 2026-11-30 (Tefa: the magazine from the left hip): with a magazine in hand only the well catches; without one
   // the well does not (it would sit 2.5 units from the front grip's spot and take the support hand's place).
-  in.off = dkreload::MagazineInHand() ? ((1u << dkparts::kGrip) | (1u << dkparts::kSlide)) : (1u << dkparts::kWell);
+  in.magazine = dkreload::MagazineInHand();   // 2026-12-02: it goes into the well by itself, no left trigger
+  in.slide_locked = dkreload::SlideLocked();  // and the slide sits back while empty or while a rack is due
+  in.off = in.magazine ? ((1u << dkparts::kGrip) | (1u << dkparts::kSlide)) : (1u << dkparts::kWell);
   for (int i = 0; i < 3; ++i) {
     in.right_pt[i] = right_pt[i];
     in.left_pt[i] = left_pt[i];
@@ -276,6 +282,8 @@ bool DockStep(bool gun_held, const float right_pt[3], const float right_ax[3][3]
   g_zone_shown = o.zone;
   g_closed_shown = o.closed ? 1 : 0;
   g_back_shown = o.slide_back;
+  g_well_in_shown = o.well_in;
+  dkgunmodel::NoteParts(gun_held ? o.slide_back : 0.0f, o.well_in);
   g_docked_shown = docked ? 1 : 0;
   g_grip_shown = in.grip ? 1 : 0;
   for (int z = 0; z < dkparts::kZones; ++z) g_dist_shown[z] = o.dist[z];
@@ -303,6 +311,7 @@ DECLARE_REX_FUNC(sub_821D4BC8);
 REX_HOOK_RAW(sub_821D4BC8) {
   const uint32_t record = ctx.r3.u32;
   bool hide = false;
+  int role = dkgunmodel::kNoRole;             // 2026-12-02: the drawn player's records get their parts moved
   if (record != 0u) {
     std::lock_guard<std::mutex> lock(g_mu);
     uint32_t cd = 0;
@@ -329,6 +338,9 @@ REX_HOOK_RAW(sub_821D4BC8) {
       DumpCallers("ask", g_ask);
     }
     if (e >= 0) {
+      const uint32_t from = static_cast<uint32_t>(ctx.lr);   // only what a character drawer sets up reaches the picture
+      if (from == kDrawerAsk[e][0] || from == kDrawerAsk[e][1])
+        role = e == (g_entry == 0 ? 0 : 1) ? dkgunmodel::kLeftMagazine : dkgunmodel::kRightGun;
       const uint32_t model = REX_LOAD_U16(record + kRecModel), bone = REX_LOAD_U8(record + kRecBone);
       if (model != g_model[e] || bone != g_bone[e]) {
         g_model[e] = model;
@@ -341,14 +353,29 @@ REX_HOOK_RAW(sub_821D4BC8) {
       const int other = 1 - e;
       hide = hide || (g_one == 1 && e == (g_entry == 0 ? 0 : 1) && model != 0u &&
                       REX_LOAD_U16(cd + kEntry[other] + kRecModel) != 0u);   // never the only gun in the hands
+      // the left-hand record is drawn after all while it stands in as the magazine in the left hand (the second
+      // pistol with all but its magazine folded away, vr_gun_model.cpp); only for the drawn body, only with one gun
+      const bool test_hidden = row >= 0 && (g_noask >> row & 1u) != 0u;   // gun.noask: the test readout's own hide
+      if (hide && !test_hidden && g_one == 1 && role == dkgunmodel::kLeftMagazine && dkgunmodel::LeftDrawn())
+        hide = false;
+      else if (role == dkgunmodel::kLeftMagazine)
+        role = dkgunmodel::kNoRole;           // the pair out (gun.one 0), or hidden: the left gun is left as it is
       if (hide) ++g_hidden;
     }
   }
+  const uint32_t out_model = REX_LOAD_U32(ctx.r1.u32 + kCallerOutModel);
   if (hide) {
-    const uint32_t out_model = REX_LOAD_U32(ctx.r1.u32 + kCallerOutModel);
     if (out_model != 0u) REX_STORE_U32(out_model, 0u);
     ctx.r3.u64 = 0;
     return;
   }
+  dkgunmodel::Begin(role);
   __imp__sub_821D4BC8(ctx, base);
+  const bool changed = dkgunmodel::End();
+  // a "magazine" whose other parts could not be folded away would be a whole second pistol: not drawn then
+  if (role == dkgunmodel::kLeftMagazine && !changed && ctx.r3.u32 != 0u) {
+    if (out_model != 0u) REX_STORE_U32(out_model, 0u);
+    ctx.r3.u64 = 0;
+    ++g_hidden;
+  }
 }

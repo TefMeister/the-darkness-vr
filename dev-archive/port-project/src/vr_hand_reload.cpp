@@ -181,6 +181,15 @@ bool HoldFire() {
   return g_on == 1 && g_number != 0u && g_r.HoldFire();
 }
 
+bool SlideLocked() { return HoldFire(); }
+
+void Look(bool* magazine_in_gun, unsigned* drops, bool* magazine_in_hand) {
+  std::lock_guard<std::mutex> lock(g_mu);
+  *magazine_in_gun = g_on != 1 || g_r.MagazineInGun();
+  *drops = g_r.Drops();
+  *magazine_in_hand = g_on == 1 && g_r.MagazineInHand();
+}
+
 }  // namespace dkreload
 
 // sub_82325CA8(r3 = the item, r4 = rounds the shot uses, r7 = the owner's object number, r8 = play the fire animation).

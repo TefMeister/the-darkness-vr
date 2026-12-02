@@ -34,6 +34,8 @@ set(DARKNESSRECOMP_SOURCES
     src/vr_snake_watch.cpp
     src/vr_gun_dock.cpp
     src/vr_gun_parts.cpp
+    src/vr_gun_model.cpp
+    src/vr_gun_model_logic.cpp
     src/vr_one_gun.cpp
     src/vr_zones_link.cpp
     src/vr_holster_logic.cpp

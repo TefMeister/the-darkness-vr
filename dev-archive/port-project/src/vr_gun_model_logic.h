@@ -1,0 +1,64 @@
+// The Darkness VR: the pistol's own moving parts, seen (2026-12-02, DRK-015). Pure logic, no SDK; vr_gun_model.cpp
+// feeds it and writes the result into the game's bone table; tests/gun_model/ covers it.
+//
+// Tefa 2026-12-01: "a mag actually shows up in hand and that also drops out of the gun"; "games own [models] if you can
+// use them"; 2026-12-02: "getting a mag in hand or the slides to move when racking".
+//
+// THE GAME'S OWN PISTOL HAS THE PARTS [measured 2026-12-02, static: models\weapons\gun_1911.xmd read out of
+// GUIPrecache.XDF + GameContext_Create.XDF, its SKELETON / NODES and BONEDEFORM blocks]: 5 bones, every point of the
+// model tied to exactly one of them:
+//   bone 0  1012 points  the frame (x -1.94 .. 6.07, z -2.99 .. 1.61)
+//   bone 1     0 points  the parent of 2, 3, 4
+//   bone 2   532 points  THE SLIDE      (x -0.86 .. 6.00, z 0.46 .. 1.78), pivot (1.89, 0, 1.06)
+//   bone 3    98 points  the hammer     (x -1.30 .. -0.54, z 0.44 .. 1.54), pivot (-0.74, 0, 0.65)
+//   bone 4    74 points  THE MAGAZINE   (x -1.38 .. 0.99, y +-0.25, z -3.03 .. 1.16), pivot (0.33, 0, 0.77); 4.3 long,
+//                        leaning (0.18, 0, 0.98) like the handle
+// The model's own space: +x along the barrel to the muzzle, +z up, units = world units (about inches).
+// So nothing new has to be drawn: the slide is moved back along -x, the magazine is moved down its own length, let
+// fall, or folded away; and the magazine in the LEFT hand is the game's second pistol (the left-hand record the one-gun
+// rule hides) drawn with everything but its magazine folded away.
+#pragma once
+
+namespace dkgm {
+
+constexpr int kBones = 5;
+constexpr int kFrame = 0, kParent = 1, kSlide = 2, kHammer = 3, kMagazine = 4;
+
+struct Settings {
+  float back[3] = {-1.0f, 0.0f, 0.0f};          // the slide's way back in the model
+  float mag_down[3] = {-0.18f, 0.0f, -0.98f};   // the magazine's way out of the well in the model (down the handle)
+  float mag_out = 2.0f;        // "half way in": how far the magazine still sticks out (vr_gun_parts.h has the same number)
+  float fall = 386.0f;         // the dropped magazine speeds up by this (world units a second a second: about 1 g)
+  float fall_s = 0.35f;        // and is gone after this long
+};
+
+struct In {
+  float slide_back;            // how far the slide is back, world units (dkparts::Out::slide_back)
+  bool mag_in_gun;             // a magazine sits in the gun
+  float drop_s;                // seconds since the old magazine left the gun; < 0 = none is falling
+  float well_in;               // a magazine in the well: 0 = half way .. 1 = home; < 0 = none there
+  bool mag_in_hand;            // a magazine is in the left hand
+};
+
+struct Bone {
+  bool hide;                   // folded away (every point of it drawn at one spot: nothing to see)
+  float off[3];                // moved by this in the model's own space
+};
+
+struct Out {
+  bool right_changes;          // the right-hand gun differs from the game's own pose at all
+  Bone right[kBones];
+  bool left_draw;              // the left-hand record is drawn (as a magazine)
+  Bone left[kBones];
+};
+
+Out Step(const In& in, const Settings& s);
+
+// The game's bone-to-world matrix: 16 floats, rows = the bone's axes in the world, row 3 = its position; a point of
+// the model is a row vector, p' = p * M. Moving the bone's points by `off` in the model's space = adding off * M's 3x3
+// to row 3.
+void Move(float m[16], const float off[3]);
+// Folds the bone away: every point lands on `at` (a world position).
+void Fold(float m[16], const float at[3]);
+
+}  // namespace dkgm
