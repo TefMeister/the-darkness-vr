@@ -37,6 +37,7 @@ extern "C" {
 #include <cstring>
 #include <mutex>
 
+#include "vr_heads.h"
 #include "vr_hand_pose.h"
 #include "vr_shot_aim.h"
 #include "vr_hand_poser_link.h"
@@ -369,6 +370,7 @@ void Feed(uint8_t* base, uint32_t ik) {
       if (!have[hand]) continue;
       // BeG0nE: where the hand is meant to be: the controller, or for a docked left hand the dock spot on the gun
       if (ik == g_player) dkbg::HandReal(hand, true, pts[hand]);
+      if (ik == g_player) dkheads::NoteHand(hand, pts[hand]);   // 2026-12-02 (DRK-022): the Darkness heads bend away from it
       const int chain = hand == 1 ? (g_right_chain & 1) : 1 - (g_right_chain & 1);
       WriteChain(base, ik, chain, pts[hand], flags);
       wrote = true;

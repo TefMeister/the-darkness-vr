@@ -48,6 +48,8 @@ set(DARKNESSRECOMP_SOURCES
     src/vr_wheel_logic.cpp
     src/vr_wheel_draw.cpp
     src/vr_wheels.cpp
+    src/vr_heads_logic.cpp
+    src/vr_heads.cpp
 )
 
 if(WIN32)

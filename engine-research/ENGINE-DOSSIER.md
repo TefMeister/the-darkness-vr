@@ -2163,3 +2163,21 @@ Full note: `modding-notes/2026-12-02-the-pistol-has-a-slide-and-a-magazine-of-it
   the 88-byte state. Consistent with the run (the moved bones show).
 - **Seen from outside, the pistol's well looks the same full or empty**: the magazine sits inside the grip (its lowest
   point 0.04 units below the frame's); only its way in (and the 0.35 s drop, not caught on a picture) shows.
+
+## 6q. The Darkness heads: two models, drawn by the tentacle system (2026-12-02, `/pd`, static; the game was not launched)
+
+Full note: `modding-notes/2026-12-02c-the-darkness-heads-are-two-snakes-of-bones.md`.
+
+- **The heads are `models\characters\darkness\hugin_01_00.xmd` (48 bones) and `munin_01_00.xmd` (47)** `[measured
+  2026-12-02, static]`, in every campaign level's `_Common` / `_Precache` archives: bone 0 the root, **1..10 the neck**
+  (one chain, x -12.21 .. -1.75), **11 the head**, 20 / 41 the snout, 25.. the jaw, 35-38 and 46 side bones on the neck,
+  47 (hugin only) in the mouth. Animations `anim\demonhead\*.xsa` (incl. `human_response.xsa`), graph
+  `anim\animgraphs\ag2demonheads.xah`.
+- **They are drawn by `CWObject_TentacleSystem`'s client render `sub_827357E0`** `[inferred-static 2026-12-02]` (name at
+  0x820951D0, function table 0x820952B8; called only from `sub_82716C28`): instance by `sub_8228E4C0` into the state at
+  r1 + 448 (+ 64), layers `sub_82428238`, bones `sub_824220E8`, then `engine->vtbl[+100]` (`sub_825E45B8`) four times
+  with that state; the eaten heart is drawn at the instance's bone 47 when it has more than 47 bones.
+- **Port b064** (`vr_heads.cpp`, hooks on `sub_827357E0` and `sub_825E45B8`): the neck joints are pushed away from the
+  hands and spring back; `[compile-verified 2026-12-02]`, rules `[verified-numerically]` (30 tests), **not run**.
+- Tool: a who-calls-whom index of the generated code made the find quick (scratch scripts `idx.py`, `q.py`, `vtd.py`,
+  `strs_of.py`, kept in `staging/the-darkness-vr/heads-2026-12-02/`).
