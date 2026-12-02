@@ -1,33 +1,31 @@
 # Next session on The Darkness VR
 
-Written 2026-12-02 (evening) after the slide-and-magazine session. Paste the prompt below into a fresh session, or read
-it from here. When a later session starts different work, it replaces this file.
+Written 2026-12-02 18:30 after the b063 run on the pretend headset. Paste the prompt below into a fresh session, or read
+it from here. When a later session starts different work, it replaces this file. MODEL: OPUS · GATE: VR USER.
 
 ```
-/lm the darkness
+/ms the darkness
 
-The Darkness VR, Build PC. Read the board status/the-darkness-vr.md row DRK-015 "RUN PORT b063" and this repo's
-modding-notes/2026-12-02-the-pistol-has-a-slide-and-a-magazine-of-its-own.md (its table "What is NOT established" and
-"The run, in order").
+The Darkness VR, Build PC, Tefa in the headset. Read the board status/the-darkness-vr.md rows "WEAR PORT b063" and
+"WEAR PORT b062", and the repo's modding-notes/2026-12-02-the-pistol-has-a-slide-and-a-magazine-of-its-own.md (the
+section "The run" and the table "What is NOT established").
 
-Port b063 = b062 + the pistol's own slide and magazine moved on the model, a magazine seen in the left hand, the slide
-locked back while empty, the magazine into the well with no left trigger (half way in by itself, a small push seats
-it). It is compiled and its rules are tested, but it has NEVER RUN. It sits in build-test-b063 only; the Desktop icon
-still starts b062 (the wheels, not worn yet).
+The Desktop icon starts port b063 (build-home-xr-b063). It contains b062 (the weapon and power wheels, the HUD easing
+after the head), so one wear covers both rows. b063 ran on the pretend headset 2026-12-02 and all four checks were
+right: the pistol's own slide moves with the pull and stays back while empty; LG at the left hip puts a magazine in the
+left hand; under the gun it goes in half way by itself (no trigger), a small push seats it; LG + LT racks.
 
-Job: the first run of b063 on the pretend headset, session alone (ask Tefa before launching), NY3_Mansion:
-  1. draw the pistol (dk_holster.py); read gunmodel.nodes (5?), the four gunmodel.pivot_* numbers, gunmodel.other
-  2. slide: dk_parts.py, a picture with the slide pulled back; gunmodel.moved, gunmodel.stiff_made
-  3. empty the gun (dk_shoot.py): a picture, the slide locked back
-  4. dk_reload.py: at the hip (old magazine gone, one in the left hand: picture), at the well without the trigger
-     (well.in 0: picture), pushed home, the rack from the locked spot
-Each "no" has its switch in the note's table (gunmodel.any, gunmodel.stiff, the direction numbers). When all four
-look right: install as build-home-xr-b063 (dk_clone.py from build-test-b063) so the Desktop icon starts it, and put
-the wear row on the board for Tefa.
+Give Tefa the checks one set at a time, numbered (each with its ID):
+  DRK-015: (1) draw from the right hip, LG + LT on the slide: does it move with the hand? (2) shoot it empty: the slide
+  stays back? (3) LG at the left hip: a magazine in the left hand, where does it sit? (4) under the gun: half way in by
+  itself, a small push seats it? (5) LG + LT rack: fires again?
+  DRK-021 / DRK-020 (b062): the wheels (stick clicks held, Y held) and the HUD easing after the head.
+Each "no" has its switch in the note's table (gunmodel.*, well.out, the Grip Zones window). Fixes go into the next
+port number; close rows only on Tefa's word.
 
-Also waiting, not for this run: Tefa has not worn b062 (the wheels, the HUD easing); the wheels' live reads.
+Two fresh ideas on the game's list (hands and guns bump into each other; the Darkness snakes react when hit): Tefa
+has not answered them yet; show them, numbered.
 
-MODEL: OPUS (a guided run read against a table; FABLE from here only if the gun's picture breaks in a way the table
-does not cover).
-GATE: FLAT (the pretend headset, session alone).
+MODEL: OPUS (reading Tefa's reports against the table; FABLE only if the slide or the magazine looks wrong in a way
+the switches cannot reach). GATE: VR USER (Tefa in the headset).
 ```
