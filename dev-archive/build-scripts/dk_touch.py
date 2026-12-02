@@ -10,6 +10,7 @@ Cases (the right hand held as dk_parts.py holds it: 15 cm right, 12 cm below the
     face     the left hand 3 cm in front of the eyes                                 -> touch.by_head
     rface    the RIGHT hand 3 cm in front of the eyes, the left hand away            -> touch.by_head, touch.right_push
     open     both hands in the open (the control: nothing should touch)
+    at R U F the left hand R m right, U m up, F m ahead of the eyes (e.g. at a Darkness head: heads.near0 / near1)
 The left grip is never squeezed (no dock). Read touch.* through the bridge and the [TOUCH] lines in the game's log.
 The controllers STAY where they were put (`pass` frees them: do it before closing the game).
 """
@@ -52,8 +53,15 @@ def main(argv):
         I.write(I.Input().mode(poses="pass", buttons="pass"))
         print("controllers free")
         return
-    secs = float(argv[1]) if len(argv) > 1 else 3.0
     right = P.RIGHT
+    if what == "at":  # 2026-12-02: at <right> <up> <forward> metres from the eyes [seconds]: the left hand anywhere
+        rel = tuple(float(v) for v in argv[1:4])
+        secs = float(argv[4]) if len(argv) > 4 else 3.0
+        print(time.strftime("%H:%M:%S"), "left hand at", rel, "held %.1f s" % secs, flush=True)
+        hold(right, world(rel), secs)
+        print(time.strftime("%H:%M:%S"), "at done", flush=True)
+        return
+    secs = float(argv[1]) if len(argv) > 1 else 3.0
     cases = {
         "gun": (right, P.left_at((0.0, -3.0, 2.4))),      # along the right controller: 3 units ahead, on the barrel
         "hand": (right, P.left_at((0.0, 0.0, 0.0))),

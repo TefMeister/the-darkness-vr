@@ -2224,3 +2224,19 @@ unless marked.
   the tentacle draw, or, while none ever matched, by 47 / 48 bones with no list. `[compile-verified 2026-12-02]`,
   rules `[verified-numerically]` (30 tests), **not run**; `build-test-b068`, saved `heads/v0.1.0-b061`.
 - Tool: `dev-archive/tools/vt.py` (where a function's address sits in the image; the functions at a table's offsets).
+
+**The run (2026-12-02 ~20:40-21:05, `/lm`, pretend headset; note `modding-notes/2026-12-02f-the-heads-bend-away-on-the-picture.md`).**
+The drawn head palettes are the tables noted at the engine's call (`heads.pal_hit0` / `pal_hit1` ~12,200 each over
+2,175 tentacle frames, about 5.6 palettes a head a frame, every one with a bone list), and nothing rewrites the table
+between the engine's call and the copy (`heads.changed` 0) `[verified-live 2026-12-02, simulator, n=1 run]`. The push
+onto the shader's numbers after the game's copy SHOWS: `heads.test_z` 20 lifts both heads to the top of the view in
+both eyes, the necks stretched from their roots; 0 puts them back `[verified-live 2026-12-02, simulator, n=1 run]`.
+The table is in world units like the hands (heads 19-23 units from a hand at rest, 3 at the closest of a pretend-hand
+sweep) `[measured 2026-12-02]`. No frame cost: 111.8 on / 111.1 off `[measured 2026-12-02, 3 x 10 s each]`.
+⚠️ `heads.near*`, `depth`, `joint` are read from the table BEFORE the push: they read the same on and off.
+**Dead end kept:** why the b064 write into the very same table at the engine's call did not show is still NOT
+explained (the table is the drawn one and is not rewritten); not needed since b068.
+**The heads' own reaction (the reader, static, `engine-research/inbox/2026-12-02-mod-heads-hiss-colour-anger.md`, to
+be folded in):** `human_response.xsa` and `hitEffect_tentacle` are not it (enemy responses; tentacle blood); the heads
+have their own hiss / snarl / growl sounds, growls in `demonhead.xsa`, an impulse sender `sub_82728B20`, and tattoo glow
+layers in `sub_82739CE0` `[inferred-static 2026-12-02]`.
