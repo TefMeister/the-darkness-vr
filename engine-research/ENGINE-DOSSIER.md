@@ -2196,3 +2196,31 @@ Full note: `modding-notes/2026-12-02d-hands-bump-into-the-body-and-the-gun.md`.
   capsule `[verified-live 2026-12-02, simulator, n=1]`; installed as `build-home-xr-b067`.
 - **The heads** (6q): edits to the tentacle render's skeleton instance do not show, at the engine call or after the
   bone step; the skin probe's palette nudge of bone 11 does `[verified-live 2026-12-02, n=1]`. Next: the palette.
+
+## 6s. From the engine's queue to the shader: the palette descriptor, and the heads pushed there (2026-12-02, `/pd`, static; the game was not launched)
+
+Full note: `modding-notes/2026-12-02e-the-heads-are-pushed-at-the-palette.md`. All `[inferred-static 2026-12-02]`
+unless marked.
+
+- **The engine's "draw this model"** (`sub_825E45B8`, engine table + 100), r7 = 0: a 240-byte queue entry (+ 0 world
+  matrix, + 64 identity, **+ 128 the 88-byte animation state**, + 216 / + 220 the model's answers, + 224 flags). The
+  state is copied by the model's + 44 (`sub_821386E8` -> `sub_8212EC20`), field by field: **the skeleton instance at
+  + 64 goes over as an address, the bones are not copied.** r7 = 1 draws at once (`sub_825DFCC8`).
+- **`CXR_Model_TriangleMesh`'s function table: `0x8208DE20`** (+ 100 `sub_825C4B88` -> + 104 `sub_825C4C50`, the mesh
+  draw; a model with levels of detail passes the same arguments to the chosen level).
+- **The mesh draw makes the palette descriptor per skinned mesh part** (16 bytes from the frame's heap): **+ 0 the
+  table `*(instance + 36)` by address, + 4 the part's u16 bone list or 0, + 8 the bone count** (the part's with a
+  list, else the instance's u16 + 60), + 14 the instance's u16 + 68. Its address goes to the draw's attribute + 640.
+- **The palette writer `sub_8224AB18`** (6e) copies slot i = bone `list[i]` (or i), at most 52, as it is, to c96
+  onward in the shadow `*(RC + 15748) + 3456`; it runs only when the descriptor's address differs from `RC + 17192`.
+- **The skeleton instance** (`sub_8228E4C0`): + 32 and + 36 two 64-byte-a-bone tables, + 40 a float a bone,
+  + 58 / 60 / 62 the count, + 68 a u16 (0xFFFF).
+- **The tentacle draw writes the + 36 table again after its bone step** (loop at `0x82738120`), then queues the head
+  and has `sub_82739CE0` draw the same model up to five more times (layers) with a copy of the state.
+- **Not explained:** why a write into that table at the engine's call (b064) did not show; by this reading it is the
+  table the palette is copied from.
+- **Port b068** (`vr_heads.cpp` rewritten): the push is added to the shader's bone numbers right after the game's
+  copy (hook on `sub_8224AB18`); a head's palette is told by its table's address noted at the engine's call inside
+  the tentacle draw, or, while none ever matched, by 47 / 48 bones with no list. `[compile-verified 2026-12-02]`,
+  rules `[verified-numerically]` (30 tests), **not run**; `build-test-b068`, saved `heads/v0.1.0-b061`.
+- Tool: `dev-archive/tools/vt.py` (where a function's address sits in the image; the functions at a table's offsets).

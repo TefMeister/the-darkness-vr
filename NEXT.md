@@ -1,6 +1,6 @@
 # Next session on The Darkness VR
 
-Written 2026-12-02 19:55. Two prompts, either first. When a later session starts different work, it replaces this file.
+Written 2026-12-02 20:15. Two prompts, either first. When a later session starts different work, it replaces this file.
 
 ### A. Tefa in the headset: the reloads and the bumping hands (b067) · MODEL: OPUS · GATE: VR USER
 
@@ -27,16 +27,24 @@ Tefa's word.
 MODEL: OPUS. GATE: VR USER.
 ```
 
-### B. The Darkness heads at the palette · MODEL: FABLE · GATE: PD
+### B. Session alone: the first run of the heads at the palette (b068) · MODEL: OPUS · GATE: FLAT
 
 ```
-/pd the darkness DRK-022
+/lm the darkness
 
-The heads hooks of port b064/b066 reach the tentacle system's render but not the heads on screen (note
-modding-notes/2026-12-02d-hands-bump-into-the-body-and-the-gun.md, section "The heads"). The skin probe's palette
-nudge moves them. Find where a head's palette is built at draw time (dossier 6e, 6r; sub_825C4C50, sub_8224AB18) and
-how to tell a head's draw there, then write the push of vr_heads_logic.cpp (30 tests) at that place. Compile, test,
-make the next test copy; the run is for an /lm.
-MODEL: FABLE. GATE: PD.
+The Darkness VR, Build PC, session alone, pretend headset. Read the board row "RUN PORT b068" in
+status/the-darkness-vr.md and the repo's modding-notes/2026-12-02e-the-heads-are-pushed-at-the-palette.md (the table
+"What is NOT established" and "The run, in order").
+
+Start build-test-b068 (NOT the Desktop icon, that is b067), NY3_Mansion, after the scripted darkening, the Darkness
+out (Y). Then, through the bridge:
+  1. heads.on 0: read heads.calls, seen0, seen1, pal, pal_hit0, pal_hit1, pal_count, pal_list, changed.
+  2. heads.on 1, heads.test_z 5: a picture (both necks should rise, the root stays); test_z 0: a picture; heads.moved.
+  3. heads.where against ik.last; the pretend left hand to a head: heads.near0 / near1, touches, joint, depth, pictures.
+  4. frame time with heads.on 0 and 1.
+What each outcome means is in the note's table. If the push shows: install as build-home-xr-b068 (it contains b067),
+re-gate DRK-022 to VR USER, then the second half of Tefa's idea (the hiss, the colour, the anger: human_response.xsa,
+hitEffect_tentacle). If it does not: the note names the next place for each way it can fail.
+
+MODEL: OPUS. GATE: FLAT.
 ```
-
