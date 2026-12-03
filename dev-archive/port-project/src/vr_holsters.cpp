@@ -48,6 +48,7 @@ extern "C" {
 
 #include "vr_holster_logic.h"
 #include "vr_holsters.h"
+#include "vr_give.h"
 #include "vr_hand_reload.h"
 #include "vr_one_gun.h"
 #include "vr_wide_view.h"
@@ -305,6 +306,7 @@ REX_HOOK_RAW(sub_8211C540) {
   dkhol::RegisterVars();
   g_char = chr;
   dkreload::GameTick(base);   // a magazine pushed home: the game's own swap
+  dkgive::GameTick(ctx, base, chr);   // 2026-12-03 (DRK-024): the test switch that gives items by name
   const int32_t want = g_want.load();
   const int64_t now = NowMs();
   if (want < 0 && now - g_read_ms < kReadEveryMs) return;

@@ -2240,3 +2240,24 @@ explained (the table is the drawn one and is not rewritten); not needed since b0
 be folded in):** `human_response.xsa` and `hitEffect_tentacle` are not it (enemy responses; tentacle blood); the heads
 have their own hiss / snarl / growl sounds, growls in `demonhead.xsa`, an impulse sender `sub_82728B20`, and tattoo glow
 layers in `sub_82739CE0` `[inferred-static 2026-12-02]`.
+
+## 6t. The game's own "give an item by name", and the cheats' fixed no (2026-12-03, `/pd`, static; the game was not launched)
+
+Full note: `modding-notes/2026-12-03b-the-games-own-give-item.md`. All `[inferred-static 2026-12-03]`; nothing run.
+
+- **`sub_8218B4C0(character, a, b, template name (char*), sender's object number, 0, 0)`** = the character's
+  pick-up-by-name; it hands the name to the RPG character's pickup `sub_82323198([character + 656], ..)`. Called by
+  the world pickup object (`sub_822BCD28`, a = b = 1), by the character's message handler `sub_8214D938` (the level
+  scripts' way; the name is the message's text at msg + 40) and by the cheat `giveall`. `b != 0` also selects the item.
+- **The character's network-command handler is `sub_82126828`**: 24 kinds (table 0x82126A38); the control commands
+  32..61 through a second table at 0x821273D4. 35 `giveall` = 0x82127854: every name of the character's comma list at
+  character + 1432, then weapon_Ancient_1 / _2, the Darkness power flags, the 15 `ai_darkling_*` names (table
+  0x82A472C0, `sub_82187A20`). 55..59 = givedarknesslevel1..5 (`sub_821A8CF0(ClientData + 7668, n - 55)`), 60 / 61
+  the demon arm, 42 `summon` (the server's table slot + 588 makes an object by name, 96 units ahead).
+- **Every one of those cheats first asks the character's table slot + 324 and that is `sub_825B75B8` = "return 0"** in
+  all 11 character tables: the shipped game's cheats are switched off at that one place. (A shared stub: not hooked.)
+- **`cl_additem` is a stub** (note 2026-12-03, section 5).
+- **Port b072** (`vr_give.cpp`, called from the holsters' hook on `sub_8211C540`): giveall's own call made by us,
+  the name on borrowed guest stack; `DK_GIVE`, `give.item`, `give.set`, `give.select`. `[compile-verified 2026-12-03]`,
+  rules 21 of 21 `[verified-numerically]`. NOT RUN. This is the game's unlock-everything route.
+- NOT established: the answer on a name the level does not hold; what `a` does; which class the long guns are.
