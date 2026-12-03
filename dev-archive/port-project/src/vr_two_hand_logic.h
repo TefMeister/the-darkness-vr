@@ -38,9 +38,14 @@ struct Settings {
 // A long gun? The held item's vtable; `gun_too` = treat CRPG_Object_Gun (pistols, maybe SMGs) as long as well (test).
 bool LongKind(uint32_t vtable, bool gun_too);
 
-// The two-hand aim. ax = the right controller's axes (rows); out = the same axes turned so that -out[kBack] points
-// from right_pt to left_pt. False (out untouched) when the hands are nearer than min_sep.
-bool Aim(const float right_pt[3], const float ax[3][3], const float left_pt[3], const Settings& s, float out[3][3]);
+// The two-hand aim. ax = the right controller's axes (rows); out = the same axes turned so that the front grip,
+// grip_spot[kRight] to the side and grip_spot[kUp] up (the fore-end sits BELOW the barrel line through the right
+// grip), lands on left_pt: the barrel then runs parallel to the hands' line, above it, as on a real long gun.
+// 2026-12-03 (the first run, n=1 per placement): b070 turned the barrel itself onto left_pt, which pointed the gun
+// about 8 degrees low with the left hand 30 cm ahead (the grip spot is 1.76 units below the barrel line).
+// False (out untouched) when the hands are nearer than min_sep.
+bool Aim(const float right_pt[3], const float ax[3][3], const float left_pt[3], const float grip_spot[3],
+         const Settings& s, float out[3][3]);
 
 // Where the front-grip spot is on a long gun for this left controller, in the gun's {right, back, up}: the pistol's
 // side and height (grip_spot[0], [2]) and the left controller's place along the barrel, held between back_min and

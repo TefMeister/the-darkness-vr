@@ -52,12 +52,19 @@ bool LongKind(uint32_t vtable, bool gun_too) {
   return gun_too && vtable == kVtGun;
 }
 
-bool Aim(const float right_pt[3], const float ax[3][3], const float left_pt[3], const Settings& s, float out[3][3]) {
+bool Aim(const float right_pt[3], const float ax[3][3], const float left_pt[3], const float grip_spot[3],
+         const Settings& s, float out[3][3]) {
   float to[3] = {left_pt[0] - right_pt[0], left_pt[1] - right_pt[1], left_pt[2] - right_pt[2]};
-  if (std::sqrt(Dot(to, to)) < s.min_sep || !Unit(to)) return false;
-  float barrel[3] = {-ax[kBack][0], -ax[kBack][1], -ax[kBack][2]};
-  if (!Unit(barrel)) return false;
-  for (int r = 0; r < 3; ++r) Turn(barrel, to, ax[r], out[r]);
+  const float len = std::sqrt(Dot(to, to));
+  if (len < s.min_sep || !Unit(to)) return false;
+  // the front grip in the gun's rows at the hands' distance: the side and height of the grip spot, the rest ahead
+  const float side = grip_spot[kRight], up = grip_spot[kUp];
+  const float ahead2 = len * len - side * side - up * up;
+  const float back = ahead2 > 0.0f ? -std::sqrt(ahead2) : 0.0f;
+  float grip[3];
+  for (int i = 0; i < 3; ++i) grip[i] = side * ax[kRight][i] + back * ax[kBack][i] + up * ax[kUp][i];
+  if (!Unit(grip)) return false;
+  for (int r = 0; r < 3; ++r) Turn(grip, to, ax[r], out[r]);
   return true;
 }
 

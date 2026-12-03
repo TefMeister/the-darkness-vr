@@ -341,7 +341,7 @@ void NoteHeldItem(uint32_t vtable, uint32_t cls, uint32_t number) {
 bool TwoHandAim(const float right_pt[3], const float right_ax[3][3], const float left_pt[3], float out[3][3]) {
   std::lock_guard<std::mutex> lock(g_mu);
   const bool was = g_two_active == 1;
-  g_two_valid = LongHeld() && g_docked && g_zone_shown == dkparts::kGrip && dktwo::Aim(right_pt, right_ax, left_pt, g_two, g_two_ax);
+  g_two_valid = LongHeld() && g_docked && g_zone_shown == dkparts::kGrip && dktwo::Aim(right_pt, right_ax, left_pt, g_set.spot[dkparts::kGrip], g_two, g_two_ax);
   g_two_active = g_two_valid ? 1 : 0;
   if (g_two_valid) {
     ++g_two_frames;

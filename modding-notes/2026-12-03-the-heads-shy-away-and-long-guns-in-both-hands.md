@@ -55,3 +55,33 @@ everything" until the shapes were widened; then *"tried with just hands and it w
 | Does the two-hand aim turn the drawn gun and the shot? | `two.active` 1, the gun and the hit point follow the left hand |
 | Is "back" really along the barrel for a long gun's model? | the gun pointing at the left hand, not across it; if not, the barrel row differs per model |
 | Where to get a long gun | the car ride's shotgun (DRK board: "shotgun by hand in the car ride"), or a level whose enemies drop them; the campaign guns are not in NY3_Mansion's inventory (note 2026-11-30b) |
+
+## 4. The run (10:44-11:00, `/lm`-style session alone with Tefa's yes, pretend headset, NY3_Mansion) and port b071
+
+Test copies `build-test-b070` / `-b071` (dk_clone.py), the level jump (dk_place.py --keep), all readings through the bridge.
+
+- **No long gun could be put in Jackie's hands.** The developer menu's own item commands run from the pause-menu doorway
+  (`DK_DEVMENU_GAME_CMD`): `cl_additem("weapon_ShgCombat"); cl_additem("Weapon_Automatic"); cl_additem("weapon_SMG")`
+  and, second run, `cmd_forced(giveall)` (the menu's "Level-kit"): both ran (`[DEVMENU] cheat #2 ... console_found=1`),
+  the inventory stayed the same 5 items `[measured, n=1 each]`. The template names are in `Content/Gui/CubeWnd.xcr`
+  (INGAME_ITEM): weapon_ShgCombat, weapon_ShgRiot, Weapon_Automatic, weapon_SMG, weapon_Tactical, weapon_OW_Rifle_1/2,
+  weapon_Heligun, weapon_nailgun, weapon_Revolver_01..03. Next ways: a level whose enemies drop them, or the car ride.
+- **The class readout works:** the pistol in hand logs `[TWO] in the right hand: item #1 class 3 vtable 8206F578`
+  `[verified-live 2026-12-03]` (the dossier's CRPG_Object_Gun).
+- **The two-hand aim, on the pistol counted long (`two.gun 1`)**, shots read from `[SHOT] final` `[verified-live, n=1 each]`:
+  one hand 26 deg down along the pistol; two hands, the left hand 30 cm ahead on the line: 33 deg down (8 deg LOW: b070
+  laid the barrel through the left hand, but the fore-end sits 1.76 units below the barrel line); the left hand 15 cm
+  higher: level; 15 cm to the side: the shot swings 29 deg (27 expected). `two.active` 1 while docked, 0 on letting go.
+- **Port b071** (`build-home-xr-b071`, saved `two hands/v0.1.0-b064`): the aim turns so the FRONT GRIP lands on the left
+  hand. Run: the left hand on the fore-end at 30 and at 50 cm: the shot exactly as one-handed (0.654 0.618 -0.437 all
+  three); 20 cm higher: about 30 deg up; the dock reads 0.0 units from its spot `[verified-live 2026-12-03, n=1 each]`.
+  Rules `tests/two_hand` 20 of 20.
+- **The heads (b069, inside b070 / b071):** Darkness out, the pretend left hand held in a head 30 s: picture pair with
+  `heads.on` 1 / 0: the touched head lifted well clear of the hand with it on, at the shoulder by the hand with it off;
+  log: `head 1 let go: pushed 10.0 units (about 25 cm)` (the limit), head 0: 13 cm and 6 cm `[verified-live, n=1]`.
+  **Seen:** a hand held still at a head makes it come back into the hand after the hold and flinch again (touches 5..11
+  in 30 s): a pecking loop. Tefa to judge whether that reads as alive or as twitching (`heads.hold` longer calms it).
+- Controls learnt (KNOWN.md): in a level the Quest's **Y is the left controller's** (the Darkness); the menu button
+  tapped = the journal, held 0.8 s = the pause menu, then the left X = the developer doorway.
+- Tool: `build-scripts/dk_two.py <right> <back> <up> [s] [--no-grip] [--fire]`: both hands on a gun, the left hand
+  along the right controller's gun rows, the grip squeezed, one shot.
