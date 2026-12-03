@@ -85,3 +85,22 @@ Test copies `build-test-b070` / `-b071` (dk_clone.py), the level jump (dk_place.
   tapped = the journal, held 0.8 s = the pause menu, then the left X = the developer doorway.
 - Tool: `build-scripts/dk_two.py <right> <back> <up> [s] [--no-grip] [--fire]`: both hands on a gun, the left hand
   along the right controller's gun rows, the grip squeezed, one shot.
+
+## 5. Looking for a long gun (11:10-11:45, session alone, Tefa's yes)
+
+- **`cl_additem` is a stub in the shipped game** `[inferred-static 2026-12-03]`: the name `additem` (0x82080304) is
+  registered in `sub_823FF1D0` with the handler `sub_82401390` = a jump to the client object's table slot +1128 =
+  `sub_823FCA88`, which copies an EMPTY local buffer (not its argument) into the object at + 7884 and destroys the
+  argument. The item name is never read. That is why the debug menu's item entries did nothing (section 4).
+- **`giveall` is control command 35** (`sub_82401178(this, "giveall", 35)` in the same registrar; givedarknesslevel1..5
+  and the demon arm follow); where command 35 is handled was NOT found (`sub_8217B810` compares 35 but as the '#'
+  character of a text parser). It ran and gave nothing; whether it is stubbed or gated is not known.
+- **A level jump always starts Jackie with the same kit** `[measured 2026-12-03, n=3 maps]`: OW1_Trench: the two
+  pistols and the empty hands; NY3_Ship and NY3_Mansion: the same plus the two Darkness guns (#7). Every story level's
+  `_Common.XDF` holds the long guns' templates (weapon_shgcombat, _shgriot, _smg, _automatic, _tactical; NY1_Tunnel only
+  weapon_shgcombatintro), so they exist in the level, but only as pickups or in enemies' hands.
+- So a long gun in hand needs ONE of: (a) Jackie picks one up in a level (an enemy's dropped gun; play), (b) the game's
+  real "add item by template" found and called from our code (a static dig: the pickup path, `autopickup` in the item
+  flags table, dossier 6p), (c) a save from a playthrough that has one.
+- Tool: `build-scripts/dk_kits.py <test build> <map>[:state] ...` jumps to each map and writes what Jackie carries
+  (dk_kits.tsv beside it).
