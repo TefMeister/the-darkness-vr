@@ -31,7 +31,8 @@ void Turn(const float a[3], const float b[3], const float v[3], float o[3]) {
     if (c > 0.0f) { for (int i = 0; i < 3; ++i) o[i] = v[i]; return; }
     // opposite: half a turn about any axis square to a
     float p[3] = {1.0f, 0.0f, 0.0f};
-    if (std::fabs(a[0]) > 0.9f) { p[0] = 0.0f; p[1] = 1.0f; }
+    constexpr float kNearlyAlongX = 0.9f;   // the line lies this much along x: take y as the helper axis instead
+    if (std::fabs(a[0]) > kNearlyAlongX) { p[0] = 0.0f; p[1] = 1.0f; }
     Cross(a, p, k);
     Unit(k);
     const float d = Dot(k, v);
