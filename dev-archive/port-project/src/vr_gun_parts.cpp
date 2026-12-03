@@ -34,12 +34,15 @@ Out Parts::Step(const In& in, const Settings& s) {
     o.dist[z] = std::sqrt(dx * dx + dy * dy + dz * dz);
   }
 
+  if (!in.grip || !in.gun || o.dist[kWell] > s.reach[kWell]) well_away_ = false;
   if (!in.grip || !in.gun) {
     zone_ = kNone;
   } else if (zone_ == kNone) {
     int best = kNone;
     for (int z = 0; z < kZones; ++z)
-      if ((in.off >> z & 1u) == 0u && o.dist[z] <= s.reach[z] && (best == kNone || o.dist[z] < o.dist[best])) best = z;
+      if ((in.off >> z & 1u) == 0u && !(z == kWell && well_away_) && o.dist[z] <= s.reach[z] &&
+          (best == kNone || o.dist[z] < o.dist[best]))
+        best = z;
     if (best != kNone) {
       zone_ = best;
       lock_ = lock_now;
@@ -84,10 +87,18 @@ Out Parts::Step(const In& in, const Settings& s) {
   }
   float in_share = -1.0f;    // the magazine's way in, 0 = half way (just docked) .. 1 = home
   if (closed_ && zone_ == kWell) {
-    in_share = s.push > 0.0f ? Clamp((local[kUp] - grab_[kUp]) / s.push, 0.0f, 1.0f) : 1.0f;
-    if (!seated_once_ && in_share >= 1.0f) {
-      o.seated = true;
-      seated_once_ = true;
+    const float up = local[kUp] - grab_[kUp];
+    if (!seated_once_ && s.pull_out > 0.0f && up <= -s.pull_out) {   // pulled down and out: the hand leaves with it
+      o.pulled_out = true;
+      well_away_ = true;
+      zone_ = kNone;
+      closed_ = false;
+    } else {
+      in_share = s.push > 0.0f ? Clamp(up / s.push, 0.0f, 1.0f) : 1.0f;
+      if (!seated_once_ && in_share >= 1.0f) {
+        o.seated = true;
+        seated_once_ = true;
+      }
     }
   }
 

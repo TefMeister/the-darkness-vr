@@ -220,6 +220,52 @@ int main() {
     Along(in, down, in.left_pt);
     Check(!p.Step(in, s).seated, "pulled down out of the well: nothing");
   }
+  // 4b. 2026-12-03 (DRK-025): a magazine in the well is taken away by pulling it down past pull_out; the hand then
+  //     leaves the well with it and the well cannot catch again until the hand has been out of its reach
+  {
+    Parts p;
+    In in = DockedAt(&p, s, kWell);
+    in.magazine = true;                        // B dropped the gun's own magazine into the docked palm
+    in.off = (1u << kGrip) | (1u << kSlide);   // as vr_one_gun.cpp: with a magazine in hand only the well catches
+    Out o = p.Step(in, s);
+    Check(o.zone == kWell && o.closed && o.well_in == 0.0f, "the magazine in the docked palm: half way out, held at the well");
+    const float bit[3] = {s.spot[kWell][0], s.spot[kWell][1], s.spot[kWell][2] - 0.5f * s.pull_out};
+    Along(in, bit, in.left_pt);
+    o = p.Step(in, s);
+    Check(o.zone == kWell && !o.pulled_out, "pulled half of pull_out: still at the well");
+    const float out[3] = {s.spot[kWell][0], s.spot[kWell][1], s.spot[kWell][2] - s.pull_out - 0.1f};
+    Along(in, out, in.left_pt);
+    o = p.Step(in, s);
+    Check(o.pulled_out && o.zone == kNone && !o.seated && o.well_in < 0.0f, "pulled past pull_out: the hand leaves the well with it");
+    Check(Diff3(o.left_pt, in.left_pt) < 1e-4f, "and follows the controller again");
+    Along(in, s.spot[kWell], in.left_pt);       // straight back up into the well, LG still held
+    o = p.Step(in, s);
+    Check(o.zone == kNone && !o.pulled_out, "back at the well without first leaving its reach: it does not catch");
+    const float far[3] = {s.spot[kWell][0], s.spot[kWell][1], s.spot[kWell][2] - s.reach[kWell] - 1.0f};
+    Along(in, far, in.left_pt);
+    p.Step(in, s);
+    Along(in, s.spot[kWell], in.left_pt);
+    o = p.Step(in, s);
+    Check(o.zone == kWell && o.closed && o.well_in == 0.0f, "out of reach and back: it catches again, half way in");
+    const float up[3] = {s.spot[kWell][0], s.spot[kWell][1], s.spot[kWell][2] + s.push + 0.1f};
+    Along(in, up, in.left_pt);
+    Check(p.Step(in, s).seated, "pushed up: it goes back in");
+  }
+  {
+    Parts p;
+    In in = DockedAt(&p, s, kWell);
+    in.magazine = true;
+    in.off = (1u << kGrip) | (1u << kSlide);
+    p.Step(in, s);
+    const float out[3] = {s.spot[kWell][0], s.spot[kWell][1], s.spot[kWell][2] - s.pull_out - 0.1f};
+    Along(in, out, in.left_pt);
+    p.Step(in, s);
+    in.grip = false;                           // LG let go away from the gun, then squeezed at the well again
+    p.Step(in, s);
+    in.grip = true;
+    Along(in, s.spot[kWell], in.left_pt);
+    Check(p.Step(in, s).zone == kWell, "LG let go after a pull-out: the well catches again at once");
+  }
 
   // 5. the front grip never closes or racks
   {

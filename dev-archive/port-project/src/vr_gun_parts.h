@@ -57,6 +57,10 @@ struct Settings {
   float travel = 1.6f;       // how far the slide goes back (about 4 cm)
   float push = 1.0f;         // how far the hand pushes a magazine in to seat it (about 2.5 cm)
   float mag_out = 2.0f;      // how far a magazine "half way in" still sticks out of the well (the pistol's is 4.3 long)
+  // 2026-12-03 (DRK-025): a magazine in the well is taken away by pulling it down: this far below where the hand
+  // closed on it (about 5 cm) the hand leaves the well with it. Before, the hand stayed docked until LG was let go,
+  // which dropped the magazine: one ejected into the palm could never be carried off.
+  float pull_out = 2.0f;
 };
 
 constexpr float kRackShare = 0.8f;    // pulled back this share of the travel counts toward a rack
@@ -73,6 +77,7 @@ struct Out {
   float well_in;             // a magazine in the well: 0 = half way in (just docked) .. 1 = home; -1 = none there
   bool racked;               // a full rack ended on this sample
   bool seated;               // a magazine was pushed home on this sample
+  bool pulled_out;           // a magazine was pulled down out of the well on this sample (the hand left with it)
 };
 
 class Parts {
@@ -92,6 +97,7 @@ class Parts {
   float lock_ = 0.0f;        // how far back the slide sat when the hand docked on it (the hand's spot rides there)
   bool armed_ = false;       // pulled far enough for a rack
   bool seated_once_ = false; // one "magazine in" per close of the hand
+  bool well_away_ = false;   // pulled out of the well: it cannot catch again until the hand is out of its reach
 };
 
 }  // namespace dkparts

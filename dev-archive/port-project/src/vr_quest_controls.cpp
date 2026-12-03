@@ -10,6 +10,7 @@
 //   left trigger = the power (RB), only while the Darkness is out    right trigger = fire (RT)
 //   left grip + left trigger = the left gun (LT), never the power
 //   B tap = reload (B; the hand reload of job 5 replaces it)   B held 1 s = drop the gun (job 4; nothing yet)
+//   2026-12-03 (DRK-025): with the pistol in hand B is the magazine eject instead, and the game gets no B
 //   menu tap = journal (Back)                                  menu held 0.3 s = pause (Start)
 //   right stick left / right = turn                            right stick up held 0.2 s = jump (Y)
 //   right stick down held 0.2 s = crouch (left stick click)
@@ -100,7 +101,8 @@ PadOut QuestControls::Step(const QuestIn& in) {
   // B: decided when it is let go (a tap reloads; a 1 s hold is the drop, a later job).
   const bool bdown = (b & qB) != 0;
   if (bdown && !b_was_) b_since_ = now;
-  if (!bdown && b_was_ && now - b_since_ < kBHoldMs) b_reads_ = kPulseReads;
+  if (in.b_ejects) b_reads_ = 0;   // the magazine eject has B (DRK-025)
+  else if (!bdown && b_was_ && now - b_since_ < kBHoldMs) b_reads_ = kPulseReads;
   b_was_ = bdown;
   if (b_reads_ > 0) { o.buttons |= pB; --b_reads_; }
 

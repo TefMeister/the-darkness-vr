@@ -9,6 +9,12 @@
 // 2. THE TRIGGER IS HELD BACK while empty or while a rack is due (vr_bridge.cpp: the right trigger is not handed on).
 // 3. A MAGAZINE: the left grip squeezed at the left hip (vr_holsters.cpp has the spot) gives one, while a spare pistol
 //    is carried (inventory 0 holds another of the held number). With it, only the magazine well catches the hand.
+// 3b. B EJECTS THE MAGAZINE (2026-12-03, DRK-025; the shared gun rules of 2026-10-31, vr_reload_logic.h): the press
+//    on the pad thread (NoteB), the catch decided on the hand thread at the press (vr_one_gun.cpp: LG held and the left
+//    hand docked on the well, or free within kCatchScale x the well's reach: Village's lesson of 2026-11-07, where a
+//    catch decided only at the LG press made B drop the magazine on the floor), the eject itself on the game thread
+//    (GameTick: it needs the gun's count). Caught: the magazine sits half out in the palm at the well; pulled down it
+//    comes away (vr_gun_parts.cpp, pull_out), pushed up it goes back with its own rounds. Not caught: it falls.
 // 4. PUSHED HOME in the well (vr_gun_parts.cpp "well"): on the game thread the magazine's rounds come out of the
 //    fullest spare pistol of the same number: the held gun is topped up to its magazine size (from 0 when it was
 //    empty: the held-back round is not counted), the spare loses as many. Was empty = a rack is due; the slide zone's
@@ -29,6 +35,7 @@ extern "C" {
 }
 
 #include <atomic>
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <mutex>
@@ -43,16 +50,26 @@ constexpr uint32_t kItemRounds = 396u;        // s16: rounds in the item (dossie
 constexpr uint32_t kItemSize = 398u;          // s16: magazine size; 0xFFFF = never drawn from
 constexpr uint16_t kNoLimit = 0xFFFFu;
 constexpr int kLogMax = 200;
+constexpr uint32_t kPistolNumber = 1u;        // the pistols' item number (+ 320) [measured 2026-11-30, holster readout]
+constexpr int64_t kEjectDecideMs = 300;       // an eject the hand thread has not decided by then falls (no hand feed)
 
 int32_t g_on = [] { const char* e = std::getenv("DK_VR_HAND_RELOAD"); return e ? std::atoi(e) : 1; }();
 // 2026-12-01 (Tefa: "can you load me into the level with more ammo?"): the spare pistol is never emptied by a hand
 // reload, so the left hip always has a magazine while a spare is carried. Testing only (DK_VR_ENDLESS_AMMO=1).
 int32_t g_endless = [] { const char* e = std::getenv("DK_VR_ENDLESS_AMMO"); return e ? std::atoi(e) : 0; }();
+// 2026-12-03 (DRK-025): B ejects the pistol's magazine (DK_VR_EJECT=0 gives B back to the game's own reload).
+int32_t g_eject_on = [] { const char* e = std::getenv("DK_VR_EJECT"); return e ? std::atoi(e) : 1; }();
+std::atomic<bool> g_b_was{false};
+std::atomic<int> g_eject_ask{0};              // 1 = B pressed, waiting for the hand thread's decision
+std::atomic<int> g_eject_do{0};               // 1 = falls, 2 = into the hand: waiting for the game thread
+std::atomic<int64_t> g_eject_ask_ms{0};
+uint32_t g_ejects = 0, g_caught = 0;
+float g_eject_well_dist = -1.0f;
 std::mutex g_mu;
 dkrl::Reload g_r;
 uint32_t g_item = 0, g_number = 0, g_last_number = 0, g_spare_item = 0;
 int32_t g_spares = 0;
-int32_t g_empty_shown = 0, g_rack_shown = 0, g_mag_shown = 0;
+int32_t g_empty_shown = 0, g_rack_shown = 0, g_mag_shown = 0, g_own_shown = 0, g_chamber_shown = 1;
 uint32_t g_held_back = 0, g_swaps = 0, g_mags = 0, g_refused = 0, g_moved = 0;
 char g_text[160] = "not started";
 int g_log = 0;
@@ -61,6 +78,8 @@ void Show() {   // with g_mu held
   g_empty_shown = g_r.Empty() ? 1 : 0;
   g_rack_shown = g_r.RackDue() ? 1 : 0;
   g_mag_shown = g_r.MagazineInHand() ? 1 : 0;
+  g_own_shown = g_r.OwnMagazineInHand() ? 1 : 0;
+  g_chamber_shown = g_r.Chambered() ? 1 : 0;
 }
 
 void Say(const char* what) {   // with g_mu held
@@ -70,6 +89,10 @@ void Say(const char* what) {   // with g_mu held
     ++g_log;
     REXGPU_INFO("[RELOAD] {}", g_text);
   }
+}
+
+int64_t NowMsR() {
+  return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
 
 }  // namespace
@@ -91,6 +114,12 @@ void RegisterVars() {
   bridge_var("reload.swaps", BRIDGE_U32, &g_swaps, 0, "magazines pushed home and filled from a spare");
   bridge_var("reload.endless", BRIDGE_I32, &g_endless, 1, "test: 1 = a hand reload never empties the spare (DK_VR_ENDLESS_AMMO)");
   bridge_var("reload.moved", BRIDGE_U32, &g_moved, 0, "rounds moved from spares into the held gun, all told");
+  bridge_var("reload.eject", BRIDGE_I32, &g_eject_on, 1, "1 = B ejects the pistol's magazine (DRK-025); 0 = B is the game's reload again");
+  bridge_var("reload.ejects", BRIDGE_U32, &g_ejects, 0, "magazines ejected with B");
+  bridge_var("reload.caught", BRIDGE_U32, &g_caught, 0, "of them, caught in the left palm");
+  bridge_var("reload.eject_dist", BRIDGE_F32, &g_eject_well_dist, 0, "the left controller's distance from the well at the last B (world units)");
+  bridge_var("reload.own", BRIDGE_I32, &g_own_shown, 0, "1 while the left hand holds the gun's own magazine (put back, it keeps its rounds)");
+  bridge_var("reload.chamber", BRIDGE_I32, &g_chamber_shown, 0, "with the magazine out: 1 = a round still in the chamber");
   bridge_var_str("reload.text", g_text, sizeof(g_text), 0, "the hand reload's last event");
 }
 
@@ -109,14 +138,39 @@ void NoteHeld(uint32_t item, uint32_t number, int spares, uint32_t spare_item) {
   if (number != 0u) g_last_number = number;
 }
 
+// The eject, on the game thread (it reads the gun's count).
+void EjectNow(uint8_t* base) {   // with g_mu held
+  int what = g_eject_do.exchange(0);
+  if (what == 0 && g_eject_ask.load() == 1 && NowMsR() - g_eject_ask_ms.load() > kEjectDecideMs &&
+      g_eject_ask.exchange(0) == 1)
+    what = 1;                      // nobody decided (no hand feed): it falls
+  if (what == 0) return;
+  if (g_item == 0u || g_number != kPistolNumber) { Say("B: no pistol in the right hand, nothing ejected"); return; }
+  const int counted = static_cast<int16_t>(REX_LOAD_U16(g_item + kItemRounds));
+  const dkrl::Reload::EjectResult r = g_r.Eject(counted, what == 2);
+  if (r == dkrl::Reload::kNoMagazine) { Say("B: no magazine in the gun to eject"); return; }
+  ++g_ejects;
+  if (r == dkrl::Reload::kToHand) ++g_caught;
+  Show();
+  char what_text[120];
+  if (r == dkrl::Reload::kToHand)
+    std::snprintf(what_text, sizeof(what_text), "B: the magazine into the left palm (%d rounds in it, %s)", g_r.OwnRounds(),
+                  g_r.Chambered() ? "one in the chamber" : "the chamber empty");
+  else
+    std::snprintf(what_text, sizeof(what_text), "B: the magazine falls to the floor (%s)",
+                  g_r.Chambered() ? "one in the chamber" : "the chamber empty");
+  Say(what_text);
+}
+
 void GameTick(uint8_t* base) {
   if (g_on != 1) return;
   std::lock_guard<std::mutex> lock(g_mu);
+  EjectNow(base);
   if (!g_r.TakeSwapRequest()) return;
   const uint32_t item = g_item, spare = g_spare_item;
   if (item == 0u || spare == 0u || spare == item) { Say("a magazine pushed home but no spare to fill it from"); return; }
   const int16_t size = static_cast<int16_t>(REX_LOAD_U16(item + kItemSize));
-  const int16_t have = g_r.WasEmptyAtSeat() ? 0 : static_cast<int16_t>(REX_LOAD_U16(item + kItemRounds));
+  const int16_t have = g_r.HeldRoundAtSeat() ? 0 : static_cast<int16_t>(REX_LOAD_U16(item + kItemRounds));
   const int16_t in_spare = static_cast<int16_t>(REX_LOAD_U16(spare + kItemRounds));
   const int16_t room = static_cast<int16_t>(size - (have > 0 ? have : 0));
   const int16_t take = room < in_spare ? room : in_spare;
@@ -157,9 +211,10 @@ void LeftGripReleased() {
 void Seated() {
   std::lock_guard<std::mutex> lock(g_mu);
   if (g_on != 1) return;
+  const bool own = g_r.OwnMagazineInHand();
   if (g_r.Seat()) {
     Show();
-    Say("a magazine pushed home");
+    Say(own ? "the gun's own magazine pushed back in: its rounds kept, no fill from a spare" : "a magazine pushed home");
   }
 }
 
@@ -182,6 +237,24 @@ bool HoldFire() {
 }
 
 bool SlideLocked() { return HoldFire(); }
+
+bool EjectOwnsB() {
+  return g_on == 1 && g_eject_on == 1 && g_number == kPistolNumber;
+}
+
+void NoteB(bool down) {
+  const bool was = g_b_was.exchange(down);
+  if (!down || was || !EjectOwnsB()) return;
+  g_eject_ask_ms.store(NowMsR());
+  g_eject_ask.store(1);
+}
+
+bool TakeEjectAsk() { return g_eject_ask.exchange(0) == 1; }
+
+void EjectDecided(bool catch_it, float well_dist) {
+  g_eject_well_dist = well_dist;
+  g_eject_do.store(catch_it ? 2 : 1);
+}
 
 void Look(bool* magazine_in_gun, unsigned* drops, bool* magazine_in_hand) {
   std::lock_guard<std::mutex> lock(g_mu);
@@ -214,5 +287,13 @@ REX_HOOK_RAW(sub_82325CA8) {
     }
   }
   if (hold) ctx.r4.u64 = 0;
+  else if (g_on == 1 && item != 0u && static_cast<int32_t>(ctx.r4.u32) > 0) {   // a counted shot (DRK-025: the chamber)
+    std::lock_guard<std::mutex> lock(g_mu);
+    if (item == g_item && REX_LOAD_U16(item + kItemSize) != kNoLimit) {
+      const bool was = g_r.Chambered() && !g_r.MagazineInGun();
+      g_r.Shot();
+      if (was) { Show(); Say("the chamber round fired with the magazine out: the slide locks back"); }
+    }
+  }
   __imp__sub_82325CA8(ctx, base);
 }

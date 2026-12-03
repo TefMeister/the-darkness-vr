@@ -196,6 +196,16 @@ int main() {
     CHECK(!(during & pB));
     CHECK(Run(q, 160, 300, 0) & pB);
   });
+  Test("b_ejects_sends_no_reload", [] {   // 2026-12-03 (DRK-025): the pistol in hand, B is the eject's
+    QuestControls q;
+    uint16_t seen = 0;
+    for (int64_t t = 0; t <= 300; t += 10) {
+      QuestIn in = In(t, t < 150 ? kB : 0);
+      in.b_ejects = true;
+      seen |= q.Step(in).buttons;
+    }
+    CHECK(!(seen & pB));
+  });
   Test("b_hold_no_reload", [] {
     QuestControls q;
     uint16_t seen = Run(q, 0, 1200, kB) | Run(q, 1210, 1500, 0);

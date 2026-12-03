@@ -2261,3 +2261,9 @@ Full note: `modding-notes/2026-12-03b-the-games-own-give-item.md`. All `[inferre
   the name on borrowed guest stack; `DK_GIVE`, `give.item`, `give.set`, `give.select`. `[compile-verified 2026-12-03]`,
   rules 21 of 21 `[verified-numerically]`. NOT RUN. This is the game's unlock-everything route.
 - NOT established: the answer on a name the level does not hold; what `a` does; which class the long guns are.
+
+## 6u. B ejects the magazine (2026-12-03, `/pd`, port b073; the game was not launched)
+
+Note: `modding-notes/2026-12-03c-b-ejects-the-magazine.md`. Built on 6o / 6p (the magazine is the pistol's bone 4;
+the rounds live in item + 396). No new engine facts: the eject is ours, the game's count is not split (a magazine out
+of the gun is our state only), and B is withheld from the pad while the pistol (item #1) is in hand. `[compile-verified 2026-12-03]`, NOT RUN.

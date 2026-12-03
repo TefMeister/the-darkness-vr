@@ -24,6 +24,16 @@ bool HoldFire();
 // 2026-12-02, what is SEEN (vr_gun_model.cpp, vr_gun_parts.cpp): the slide is locked back (the same two states);
 // a magazine sits in the gun; how many old magazines have dropped out so far; one is in the left hand.
 bool SlideLocked();
+// 2026-12-03 (DRK-025, Tefa: "have B eject the mag. no LG docked, it falls on the floor, hand docked on the bottom of
+// the mag + B ejects it into Jackies palm"):
+// B is the eject's while the pistol is in the right hand (reload.eject on): the game then gets no B.
+bool EjectOwnsB();
+// The pad thread, every read: B held (only while EjectOwnsB). Its press asks for an eject.
+void NoteB(bool down);
+// The hand thread (vr_one_gun.cpp, after the zones): an eject asked for? Then it decides whether the left hand catches
+// it and answers with EjectDecided; the game thread does the rest on its next tick.
+bool TakeEjectAsk();
+void EjectDecided(bool catch_it, float well_dist);
 void Look(bool* magazine_in_gun, unsigned* drops, bool* magazine_in_hand);
 
 }  // namespace dkreload

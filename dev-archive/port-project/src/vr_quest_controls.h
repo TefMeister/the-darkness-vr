@@ -27,6 +27,9 @@ struct QuestIn {
   bool wheels = false;
   int wheel_open = -1;
   int64_t y_hold_ms = 300;
+  // 2026-12-03 (DRK-025): B ejects the magazine of the pistol in hand (vr_hand_reload.cpp sees the press itself). While
+  // true, B in a level sends the game nothing (its own reload never swapped the pistols: port b053, 2026-11-30).
+  bool b_ejects = false;
 };
 
 // buttons: XInput bits. Sticks -1..1, triggers 0..1. The left stick is handed through untouched (the caller turns it

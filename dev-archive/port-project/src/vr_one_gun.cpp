@@ -66,6 +66,7 @@ int32_t g_dock_on = [] { const char* e = std::getenv("DK_VR_DOCK"); return e ? s
 // [reported 2026-11-29, n=1 wear]: up from -0.6 to -2.57 (5 cm = 1.97 units). The Grip Zones window moves it from here.
 // 2026-11-30 (DRK-015): two more zones beside the front grip, the slide and the magazine well (vr_gun_parts.h has their
 // first-guess spots); the dock is now vr_gun_parts.cpp, which keeps the front grip's behaviour step for step.
+constexpr float kEjectCatchScale = 2.5f;   // B with LG held catches a free hand this many well reaches away (Village's RELOAD_B_CATCH_SCALE)
 const dkparts::Settings kBuiltIn{};
 dkparts::Settings g_set = kBuiltIn;
 constexpr float kTriggerClosed = 0.5f;          // the left trigger past this closes the docked hand
@@ -278,7 +279,13 @@ bool DockStep(bool gun_held, const float right_pt[3], const float right_ax[3][3]
   // the well does not (it would sit 2.5 units from the front grip's spot and take the support hand's place).
   in.magazine = dkreload::MagazineInHand();   // 2026-12-02: it goes into the well by itself, no left trigger
   in.slide_locked = dkreload::SlideLocked();  // and the slide sits back while empty or while a rack is due
-  in.off = in.magazine ? ((1u << dkparts::kGrip) | (1u << dkparts::kSlide)) : (1u << dkparts::kWell);
+  // 2026-12-03 (DRK-025, Tefa: "hand docked on the bottom of the mag + B ejects it into Jackies palm"): while the gun
+  // still holds its magazine the well catches an empty hand too (the nearer spot wins, so the support hand at the front
+  // grip stays there); with the well empty and no magazine in hand there is nothing there to hold.
+  bool mag_in_gun = true, mag_in_hand = false;
+  unsigned drops_seen = 0;
+  dkreload::Look(&mag_in_gun, &drops_seen, &mag_in_hand);
+  in.off = in.magazine ? ((1u << dkparts::kGrip) | (1u << dkparts::kSlide)) : mag_in_gun ? 0u : (1u << dkparts::kWell);
   for (int i = 0; i < 3; ++i) {
     in.right_pt[i] = right_pt[i];
     in.left_pt[i] = left_pt[i];
@@ -298,6 +305,18 @@ bool DockStep(bool gun_held, const float right_pt[3], const float right_ax[3][3]
   const dkparts::Out o = g_dock.Step(in, s);
   if (o.racked) dkreload::Racked();
   if (o.seated) dkreload::Seated();
+  // 2026-12-03 (DRK-025): B pressed: the left hand catches the magazine when LG is held and the hand is docked on the
+  // well, or free within kEjectCatchScale x the well's reach (decided now, at the press: Village 2026-11-07). Docked on
+  // the front grip or the slide, or LG not held: it falls.
+  if (dkreload::TakeEjectAsk()) {
+    const bool near_free = o.zone == dkparts::kNone && o.dist[dkparts::kWell] <= kEjectCatchScale * s.reach[dkparts::kWell];
+    const bool catch_it = in.grip && in.gun && (o.zone == dkparts::kWell || near_free);
+    dkreload::EjectDecided(catch_it, o.dist[dkparts::kWell]);
+    REXGPU_INFO("[EJECT] B: LG {}, the left hand {} ({:.1f} units from the well): {}", in.grip ? "held" : "not held",
+                o.zone == dkparts::kNone ? "free" : dkparts::ZoneKey(o.zone), o.dist[dkparts::kWell],
+                catch_it ? "caught in the palm" : "it falls");
+  }
+  if (o.pulled_out) REXGPU_INFO("[EJECT] the magazine pulled down out of the well: in the left hand");
   const bool docked = o.zone != dkparts::kNone;
   if (o.zone != g_zone_shown) {
     if (docked) ++g_docks;
