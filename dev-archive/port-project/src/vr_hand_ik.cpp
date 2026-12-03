@@ -365,6 +365,12 @@ void Feed(uint8_t* base, uint32_t ik) {
       // is out" is the right hand's held-item record holding a model [verified-live 2026-11-29, n=1 run]
       const uint32_t right_gun = REX_LOAD_U16(ik - kClientDataBack + kRightGunModel);
       dkgun::NoteHand(g_scale, right_gun);   // 2026-11-30: for the Grip Zones link (metres, the gun in hand)
+      // 2026-12-03 (DRK-024): a long gun docked on its front grip points from the right hand to the left controller
+      // (before the body touch moves the left hand); the dock, the touch and the rotation hook all take the turned axes
+      if (both && right_gun != 0u) {
+        float two_ax[3][3];
+        if (dkgun::TwoHandAim(pts[1], ax[1], pts[0], two_ax)) std::memcpy(ax[1], two_ax, sizeof(two_ax));
+      }
       // 2026-12-02 (idea 1, Tefa: "make Jackies body collide with itself and the guns"): the right hand out of the
       // head and chest first, so the gun and the dock ride on where it is drawn; then the free left hand out of the
       // body, the right hand and the gun (vr_body_touch.cpp)
@@ -488,6 +494,10 @@ REX_HOOK_RAW(sub_821EE4E0) {
       if (picked && dkxr::LastHands(&h) && dkxr::LastView(rows) && (h.flags & (hand ? 0x10u : 0x01u))) {
         float c[3][3];
         ControllerAxes(h, hand, rows, c);
+        if (hand == 1) {   // 2026-12-03 (DRK-024): a long gun in both hands: the right hand turned to aim at the left
+          float two_ax[3][3];
+          if (dkgun::TwoHandAxes(two_ax)) std::memcpy(c, two_ax, sizeof(two_ax));
+        }
         if (hand == 1 && ik == g_player) dkctl::NoteGunDir(c[2]);   // aiming by the gun: where the right controller points
         if (ik == g_player) {   // the shot follows the controller (vr_shot_aim.cpp): both hands, direction and place
           float at[3];

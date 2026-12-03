@@ -49,6 +49,7 @@ extern "C" {
 #include "vr_holster_logic.h"
 #include "vr_holsters.h"
 #include "vr_hand_reload.h"
+#include "vr_one_gun.h"
 #include "vr_wide_view.h"
 #include "vr_xr_head.h"
 
@@ -181,6 +182,8 @@ Carried Readout(uint8_t* base, uint32_t chr, int32_t want) {
     if (rounds > h.spare_rounds) { h.spare_rounds = rounds; h.spare = items[i]; }
   }
   dkreload::NoteHeld(h.item, h.number, h.spares, h.spare);   // the spares: the others of its number with rounds
+  // 2026-12-03 (DRK-024): its class decides whether it is a long gun, held in both hands
+  dkgun::NoteHeldItem(h.item ? REX_LOAD_U32(h.item) : 0u, h.item ? REX_LOAD_U32(h.item + kItemClass) : 0u, h.number);
   std::lock_guard<std::mutex> lock(g_mu);
   g_carried_n = 0;
   for (uint32_t i = 0; i < inv0_n; ++i) {

@@ -45,6 +45,7 @@ extern "C" {
 #include "vr_gun_parts.h"
 #include "vr_hand_reload.h"
 #include "vr_one_gun.h"
+#include "vr_two_hand_logic.h"
 
 namespace {
 
@@ -86,6 +87,19 @@ int64_t g_player_ms[kPlayersMax] = {};
 dkparts::Parts g_dock;
 float g_dock_ax[3][3] = {};
 bool g_docked = false;
+
+// ---- 2026-12-03 (DRK-024): a long gun held in both hands (vr_two_hand_logic.h) ----
+int32_t g_two_on = [] { const char* e = std::getenv("DK_VR_TWO_HAND"); return e ? std::atoi(e) : 1; }();
+int32_t g_two_gun = 0;                           // two.gun: 1 = CRPG_Object_Gun counts as long too (the SMGs / rifles may be that class)
+dktwo::Settings g_two;
+uint32_t g_held_vt = 0, g_held_class = 0, g_held_num = 0;   // the right hand's item, from the holster readout
+int32_t g_long_shown = 0, g_two_active = 0;
+uint32_t g_two_frames = 0;
+float g_two_ax[3][3] = {};
+bool g_two_valid = false;
+
+// Called with g_mu held.
+bool LongHeld() { return g_two_on == 1 && dktwo::LongKind(g_held_vt, g_two_gun == 1); }
 
 // ---- who asks (a test readout, 2026-11-29 /lm: both pistols were still drawn in the first run) ----
 struct Caller { uint32_t lr; uint32_t n[3]; };   // n: record A, record B, anything else
@@ -183,6 +197,16 @@ void RegisterVars() {
   bridge_var("dock.count", BRIDGE_U32, &g_docks, 0, "times the left hand docked");
   bridge_var("well.out", BRIDGE_F32, &g_set.mag_out, 1, "how far below the well spot the hand holds a magazine 'half way in' (world units)");
   bridge_var("well.in", BRIDGE_F32, &g_well_in_shown, 0, "a magazine's way into the well: 0 half way .. 1 home, -1 none there");
+  bridge_var("two.on", BRIDGE_I32, &g_two_on, 1, "1 = a long gun docked with the left grip aims from the right hand to the left (DRK-024)");
+  bridge_var("two.gun", BRIDGE_I32, &g_two_gun, 1, "1 = guns of the pistols' class (CRPG_Object_Gun) count as long too: for SMGs / rifles of that class");
+  bridge_var("two.min_sep", BRIDGE_F32, &g_two.min_sep, 1, "the hands nearer than this: no two-hand aim (world units)");
+  bridge_var("two.back_min", BRIDGE_F32, &g_two.back_min, 1, "the furthest ahead the left hand sits on a long gun (the gun's back coordinate, minus = ahead)");
+  bridge_var("two.back_max", BRIDGE_F32, &g_two.back_max, 1, "the nearest it sits");
+  bridge_var("two.reach", BRIDGE_F32, &g_two.reach, 1, "how near the barrel line the left controller must be to catch a long gun");
+  bridge_var("two.vt", BRIDGE_U32, &g_held_vt, 0, "the right hand's item: its class (vtable); 8206DFF0 shotgun, 8206C490 rifle, 8206F578 pistol class");
+  bridge_var("two.long", BRIDGE_I32, &g_long_shown, 0, "1 while the gun in hand counts as long");
+  bridge_var("two.active", BRIDGE_I32, &g_two_active, 0, "1 while the gun is aimed by both hands");
+  bridge_var("two.frames", BRIDGE_U32, &g_two_frames, 0, "hand solves aimed by both hands");
   dkgunmodel::RegisterVars();   // 2026-12-02: the slide and the magazine seen (vr_gun_model.cpp)
   dkzones::Start();          // 2026-11-30: the Grip Zones window's link (vr_zones_link.cpp)
 }
@@ -263,7 +287,15 @@ bool DockStep(bool gun_held, const float right_pt[3], const float right_ax[3][3]
       in.left_ax[i][j] = left_ax[i][j];
     }
   }
-  const dkparts::Out o = g_dock.Step(in, g_set);
+  // 2026-12-03 (DRK-024): on a long gun the front-grip spot slides along the fore-end with the left hand; the
+  // pistol's slide and magazine well are not there
+  dkparts::Settings s = g_set;
+  if (LongHeld() && gun_held) {
+    dktwo::LongGripSpot(right_pt, right_ax, left_pt, g_set.spot[dkparts::kGrip], g_two, s.spot[dkparts::kGrip]);
+    s.reach[dkparts::kGrip] = g_two.reach;
+    in.off |= (1u << dkparts::kSlide) | (1u << dkparts::kWell);
+  }
+  const dkparts::Out o = g_dock.Step(in, s);
   if (o.racked) dkreload::Racked();
   if (o.seated) dkreload::Seated();
   const bool docked = o.zone != dkparts::kNone;
@@ -292,6 +324,40 @@ bool DockStep(bool gun_held, const float right_pt[3], const float right_ax[3][3]
     for (int j = 0; j < 3; ++j) g_dock_ax[i][j] = o.left_ax[i][j];
   }
   return docked;
+}
+
+void NoteHeldItem(uint32_t vtable, uint32_t cls, uint32_t number) {
+  std::lock_guard<std::mutex> lock(g_mu);
+  const bool changed = vtable != g_held_vt || number != g_held_num;
+  g_held_vt = vtable;
+  g_held_class = cls;
+  g_held_num = number;
+  g_long_shown = LongHeld() ? 1 : 0;
+  if (changed && number != 0u)
+    REXGPU_INFO("[TWO] in the right hand: item #{} class {} vtable {:08X}: {}", number, cls, vtable,
+                g_long_shown ? "a LONG gun, held in both hands with LG" : "not a long gun");
+}
+
+bool TwoHandAim(const float right_pt[3], const float right_ax[3][3], const float left_pt[3], float out[3][3]) {
+  std::lock_guard<std::mutex> lock(g_mu);
+  const bool was = g_two_active == 1;
+  g_two_valid = LongHeld() && g_docked && g_zone_shown == dkparts::kGrip && dktwo::Aim(right_pt, right_ax, left_pt, g_two, g_two_ax);
+  g_two_active = g_two_valid ? 1 : 0;
+  if (g_two_valid) {
+    ++g_two_frames;
+    for (int i = 0; i < 3; ++i)
+      for (int j = 0; j < 3; ++j) out[i][j] = g_two_ax[i][j];
+  }
+  if (was != g_two_valid) REXGPU_INFO("[TWO] the long gun is {} (item #{})", g_two_valid ? "now aimed by both hands" : "back in the right hand alone", g_held_num);
+  return g_two_valid;
+}
+
+bool TwoHandAxes(float out[3][3]) {
+  std::lock_guard<std::mutex> lock(g_mu);
+  if (!g_two_valid) return false;
+  for (int i = 0; i < 3; ++i)
+    for (int j = 0; j < 3; ++j) out[i][j] = g_two_ax[i][j];
+  return true;
 }
 
 bool DockAxes(float out[3][3]) {

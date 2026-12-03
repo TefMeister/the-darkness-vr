@@ -49,6 +49,7 @@ set(DARKNESSRECOMP_SOURCES
     src/vr_wheel_draw.cpp
     src/vr_wheels.cpp
     src/vr_heads_logic.cpp
+    src/vr_two_hand_logic.cpp
     src/vr_heads.cpp
     src/vr_body_touch_logic.cpp
     src/vr_body_touch.cpp

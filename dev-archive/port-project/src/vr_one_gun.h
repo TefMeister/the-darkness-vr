@@ -21,6 +21,13 @@ void NotePlayerKind(uint32_t client_data);
 bool DockStep(bool gun_held, const float right_pt[3], const float right_ax[3][3], const float left_ax[3][3], float left_pt[3]);
 // The rotation hook: the axes the left hand takes while docked (riding with the gun). False = not docked.
 bool DockAxes(float out[3][3]);
+// 2026-12-03 (DRK-024, a long gun in both hands, vr_two_hand_logic.h). The holster readout hands over the right
+// hand's item (its vtable = its class, its + 328 class number, its + 320 number; 0 = none).
+void NoteHeldItem(uint32_t vtable, uint32_t cls, uint32_t number);
+// The hand hook, before the dock: with a long gun docked on its front grip, the right controller's axes turned so the
+// barrel points at the left controller. True = out holds them (and the rotation hook gets them from TwoHandAxes).
+bool TwoHandAim(const float right_pt[3], const float right_ax[3][3], const float left_pt[3], float out[3][3]);
+bool TwoHandAxes(float out[3][3]);
 
 
 // ---- the Grip Zones window's link (vr_zones_link.cpp) ----
