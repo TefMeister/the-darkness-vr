@@ -1,5 +1,5 @@
 // vr_give.cpp -- a test switch: items into Jackie's inventory by template name, through the game's own pickup
-// (2026-12-03, `[ID DRK-024]`, static; NOT RUN). Testing only: off unless DK_GIVE is set or give.* is written.
+// (2026-12-03, `[ID DRK-024]`; run on the pretend headset 2026-12-03 as b073 / b075). Testing only: off unless DK_GIVE is set or give.* is written.
 // This is also the game's "unlock everything" route (the standing rule).
 //
 // WHAT THE GAME HAS [inferred-static 2026-12-03, modding-notes/2026-12-03b-the-games-own-give-item.md]:
@@ -18,7 +18,7 @@
 // The name is written on borrowed guest stack (as vr_devmenu_unlock.cpp does); giveall's own names are temporaries
 // too, so the game does not keep the pointer [inferred-static].
 //
-// HOW TO USE: DK_GIVE=long (or all, numbers, names; vr_give_logic.h) gives that list once per character, a few
+// HOW TO USE: DK_GIVE=long (or all, numbers, names; vr_give_logic.h) gives that list once to each Jackie, a few
 // seconds into a level. Live: give.item <n> gives the table's n-th name; give.set 1 = the five long guns, 2 = the
 // whole table. Then holster.inv / the [HOLSTER] line name what Jackie carries, and the wheel offers it.
 
@@ -36,6 +36,7 @@ extern "C" {
 #include <cstdio>
 #include <cstdlib>
 #include <string>
+#include <vector>
 
 #include "vr_give.h"
 #include "vr_give_logic.h"
@@ -64,7 +65,7 @@ int32_t g_given = 0, g_answer = -1, g_waiting = 0;
 char g_text[160] = "nothing asked";
 bool g_vars = false;
 int g_log = 0;
-uint32_t g_env_char = 0;                          // the character DK_GIVE was last queued for
+dkgive::Once g_env_once;                          // the Jackies (RPG objects) met this level; DK_GIVE queued once for each
 dkgive::Queue g_queue;
 
 int64_t NowMs() {
@@ -119,25 +120,37 @@ void GameTick(PPCContext& ctx, uint8_t* base, uint32_t chr) {
   RegisterVars();
   if (chr == 0u) return;
   const int64_t now = NowMs();
-  // DK_GIVE: once for every new player character (a level jump makes a new one with the level's kit)
-  if (!g_env.empty() && chr != g_env_char && dkview::InLevelNow()) {
-    g_env_char = chr;
-    g_queue.Push(Parse(g_env));
+  // DK_GIVE: once for every new player inventory (a level jump makes a new one with the level's kit).
+  // 2026-12-03 (b074): keyed by the RPG object, remembered in a set: b073 keyed "a character other than the last",
+  // and Jackie and the game's drawn copy take turns at this tick, so every turn queued the list again (4654 waiting
+  // after ~25 s, run 12:55). Out of a level the set is forgotten.
+  // 2026-12-03 (b075): the b074 run gave the 10 names to whichever Jackie ticked next (half each). Every name now
+  // carries its Jackie (the RPG object) and waits for that one's tick; the live give.* go to every Jackie met.
+  const uint32_t key = REX_LOAD_U32(chr + kCharRpg);
+  if (!dkview::InLevelNow()) {
+    g_env_once.Clear();
+  } else if (g_env_once.First(key) && !g_env.empty()) {
+    g_queue.Push(Parse(g_env), key);
     g_queue.HoldUntil(now + kStartDelayMs);
   }
+  std::vector<std::string> live;
   if (g_item >= 0) {
     const char* n = Name(g_item);
-    if (n != nullptr) g_queue.Push({std::string(n)});
+    if (n != nullptr) live.push_back(std::string(n));
     else std::snprintf(g_text, sizeof(g_text), "give.item %d: no such table entry (1 .. %d)", g_item, Count());
     g_item = -1;
   }
   if (g_set == 1 || g_set == 2) {
-    g_queue.Push(Parse(g_set == 1 ? "long" : "all"));
+    live = Parse(g_set == 1 ? "long" : "all");
     g_set = 0;
+  }
+  if (!live.empty()) {
+    if (g_env_once.Keys().empty()) g_queue.Push(live);
+    for (uint32_t k : g_env_once.Keys()) g_queue.Push(live, k);
   }
   g_waiting = g_queue.Waiting();
   std::string name;
-  if (!g_queue.Next(now, kGapMs, &name)) return;
+  if (!g_queue.Next(now, kGapMs, key, &name)) return;
   // the game's own null checks first: no ClientData or no RPG object = not a character that can carry anything
   if (REX_LOAD_U32(chr + kCharClientData) == 0u || REX_LOAD_U32(chr + kCharRpg) == 0u || !SafeName(name)) {
     std::snprintf(g_text, sizeof(g_text), "%s: not given (the character cannot carry now)", name.c_str());
@@ -151,8 +164,8 @@ void GameTick(PPCContext& ctx, uint8_t* base, uint32_t chr) {
                 g_given, g_waiting);
   if (g_log < kLogMax) {
     ++g_log;
-    REXGPU_INFO("[GIVE] {}: the game's pickup answered {} (select {}); {} given, {} waiting", name, g_answer,
-                g_select, g_given, g_waiting);
+    REXGPU_INFO("[GIVE] {}: the game's pickup answered {} (select {}) to Jackie {:08X} ({} met); {} given, {} waiting",
+                name, g_answer, g_select, key, g_env_once.Keys().size(), g_given, g_waiting);
   }
 }
 

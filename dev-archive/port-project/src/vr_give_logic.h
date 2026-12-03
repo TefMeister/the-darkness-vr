@@ -30,18 +30,40 @@ std::vector<std::string> Parse(const std::string& text);
 // True for a name the game may be handed: 1 .. 63 of [A-Za-z0-9_].
 bool SafeName(const std::string& name);
 
+// 2026-12-03 (b074): DK_GIVE once per key (vr_give.cpp: the character's RPG object, its inventories). The first run
+// of b073 queued 4654 names: two player characters (Jackie and the game's drawn copy) take turns at the tick, and
+// "a character other than the last one" read every turn as new. Remembers the newest kOnceKeys keys; 0 never counts.
+constexpr int kOnceKeys = 16;
+class Once {
+ public:
+  bool First(uint32_t key);   // true the first time this key is met (since the last Clear)
+  void Clear() { keys_.clear(); }
+  const std::vector<uint32_t>& Keys() const { return keys_; }
+
+ private:
+  std::vector<uint32_t> keys_;
+};
+
+// A safety net: a queue never holds more than this many names (the whole table twice over).
+constexpr int kMaxWaiting = 28;
+
 // One name per `gap_ms`, never before `not_before_ms`: the game gets a tick between two items.
+// 2026-12-03 (b075): each name may carry its TARGET (a key, as Once): it is handed over only on a tick of that key.
+// The b074 run gave the 10 names to whichever of the two Jackies ticked next, so each got half; the game draws the
+// one and plays the other, so both get the whole list. Target 0 = any tick (the live give.* before b075, the tests).
 class Queue {
  public:
-  void Push(const std::vector<std::string>& names);
+  void Push(const std::vector<std::string>& names, uint32_t target = 0u);
   void HoldUntil(int64_t ms) { not_before_ms_ = ms; }
-  // The next name when its time has come; false = nothing now.
-  bool Next(int64_t now_ms, int64_t gap_ms, std::string* out);
+  // The next name when its time has come and this tick's key is its target; false = nothing now.
+  bool Next(int64_t now_ms, int64_t gap_ms, uint32_t key, std::string* out);
+  bool Next(int64_t now_ms, int64_t gap_ms, std::string* out) { return Next(now_ms, gap_ms, 0u, out); }
   int Waiting() const { return static_cast<int>(names_.size()) - at_; }
   void Clear();
 
  private:
   std::vector<std::string> names_;
+  std::vector<uint32_t> targets_;
   int at_ = 0;
   int64_t last_ms_ = INT64_MIN / 2;
   int64_t not_before_ms_ = 0;

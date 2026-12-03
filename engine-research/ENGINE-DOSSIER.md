@@ -2267,3 +2267,29 @@ Full note: `modding-notes/2026-12-03b-the-games-own-give-item.md`. All `[inferre
 Note: `modding-notes/2026-12-03c-b-ejects-the-magazine.md`. Built on 6o / 6p (the magazine is the pistol's bone 4;
 the rounds live in item + 396). No new engine facts: the eject is ours, the game's count is not split (a magazine out
 of the gun is our state only), and B is withheld from the pad while the pistol (item #1) is in hand. `[compile-verified 2026-12-03]`, NOT RUN.
+
+## 6v. Long guns in hand, their classes, the eject run, the give switch per Jackie (2026-12-03, `/lm`, simulator)
+
+Note: `modding-notes/2026-12-03d-long-guns-in-hand-and-the-eject-run.md`. The reader's two static reads:
+`engine-research/2026-12-03-reader-pickup-refusal.md`, `engine-research/2026-12-03-reader-give-all-templates.md`.
+
+- **The pickup works** `[verified-live 2026-12-03, simulator, n=1 each]`: `sub_8218B4C0` with giveall's arguments adds
+  the item; a new gun goes into the right hand by itself when the hands were empty or held a long gun. All 14 table
+  names given in NY3_Mansion with no crash (the three whose models are not in the level's archives too).
+- **Gun classes by vtable** (live, the reader's names from the type chains `[measured static]`): **ShotGun 8206DFF0**
+  (ShgCombat #21, ShgRiot #20), **Rifle 8206C490** (Automatic #13, Tactical #14, OW_Rifle_1 #9, OW_Rifle_2 #10),
+  **Gun 8206F578** (the pistols #1, SMG #4, revolvers, nailgun). Class 6 = the long guns. **The SMG is dual-wielded by
+  the game** (a second one in inv2), so it stays a one-hand gun. Weapon base 0x8206BE48; MiniGun, PhysControl,
+  Flashbang, AngelusChain also derive from Weapon.
+- **The pickup's refusals** `[inferred-static]`: no template (a clean 0, a plain CRPG_Object stand-in, no crash), not
+  an item, the item's accept says 0, no inventory for its number. No "full" check. The same number already carried:
+  a = 0 merges (rounds and spare magazines move across; no new entry), a != 0 replaces. **Its answer does not prove
+  a give: count `holster.inv`.**
+- **Two player-kind characters tick at the holsters' hook** `[measured 2026-12-03, n=2 runs]`: each with its own RPG
+  object and inventory (the log's alternating `[HOLSTER]` lists). Port b075 gives each its own list (DK_GIVE once per
+  RPG object, a name waits for its Jackie's tick). Only one of them follows `holster.want`.
+- **The two-hand aim on real long guns** (b071's rule): the shotgun on the line = one-handed to 0.1 deg; the assault
+  rifle about 2 deg low; 15 cm aside = about 20 deg for both `[verified-live, n=1 each]`.
+- **DRK-025 b073 run:** falls with no LG, caught in the palm at the well with LG, pulled down, pushed back with its own
+  rounds, falls with LG on the front grip; one chamber round then held `[verified-live, simulator, n=1-2]`.
+- Bones of the held gun (`gunmodel.nodes`): pistol 5, ShgCombat 5, Automatic 4, SMG 4, ShgRiot 3 `[measured, n=1]`.

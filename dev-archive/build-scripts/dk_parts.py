@@ -4,6 +4,9 @@
     python dk_parts.py seat [push cm]      dock on the well, close the hand, push up the handle (one magazine in)
     python dk_parts.py grip                dock on the front grip for 2 s (the old dock)
     python dk_parts.py pass                free both controllers
+    python dk_parts.py catch [pull cm]     DRK-025: dock on the well (LG held), the right B, the magazine half out in the palm;
+                                           pull down [pull cm] (default 6), then back up and push it home
+    python dk_parts.py eject grip|free     DRK-025: B with the left hand docked on the front grip / with no LG (it falls)
     --hold S                               rack/seat: stay at the full pull/push S seconds before letting go (a picture)
 
 The right hand is held as dk_dock.py holds it (0.15 m right, 12 cm below the eyes, 38 cm ahead, pitched up 60 degrees so
@@ -37,6 +40,10 @@ RACK_STEPS, SEAT_STEPS = 10, 6
 RACK_CM, SEAT_CM = 5.0, 3.0   # default pull and push
 AWAY = (-6.0, 0.0, -8.0)  # where the hand goes after: left of and behind the gun (world units along the right controller)
 AWAY_S = 0.5
+B_PRESS_S = 0.2           # 2026-12-03: the right B tapped (DRK-025, the magazine eject)
+EJECT_WAIT_S = 1.0        # after B: the 0.35 s drop or the catch shows
+CATCH_PULL_CM = 6.0       # the pull down out of the well (the port lets go at 2 units, about 5 cm)
+LOW_OUT_U = 8.0           # below the well, out of its reach (3.5), before coming back up (as dk_reload.py's LOW_U)
 
 
 def axes():
@@ -52,13 +59,13 @@ def left_at(local):
     return tuple(RIGHT[i] + (local[0] * x[i] + local[1] * y[i] + local[2] * f[i]) / UNITS_PER_M for i in range(3))
 
 
-def hold(local, squeeze, trigger, secs):
+def hold(local, squeeze, trigger, secs, b=False):
     pr = I.pose_from_ypr(RIGHT, 0.0, PITCH_DEG)
     pl = I.pose_from_ypr(left_at(local), 0.0, PITCH_DEG)
     end = time.time() + secs
     while True:
         inp = I.Input().mode(poses="set", buttons="set")
-        inp.hand(S.HAND_RIGHT, grip=pr, aim=pr)
+        inp.hand(S.HAND_RIGHT, grip=pr, aim=pr, b=b)
         inp.hand(S.HAND_LEFT, grip=pl, aim=pl, squeeze=squeeze, trigger=trigger)
         I.write(inp)
         if time.time() >= end:
@@ -80,7 +87,17 @@ def main(argv):
         I.write(I.Input().mode(poses="pass", buttons="pass"))
         print("controllers free")
         return
-    spot = SPOTS["slide" if what == "rack" else "well" if what == "seat" else "grip"]
+    if what == "eject":   # 2026-12-03 (DRK-025): B with the left hand on the front grip (LG held) or free (no LG)
+        on_grip = len(argv) > 1 and argv[1] == "grip"
+        spot = SPOTS["grip"] if on_grip else AWAY
+        hold(spot, 0.0, 0.0, COME_IN_S)
+        hold(spot, 1.0 if on_grip else 0.0, 0.0, DOCK_S)
+        hold(spot, 1.0 if on_grip else 0.0, 0.0, B_PRESS_S, b=True)
+        hold(spot, 1.0 if on_grip else 0.0, 0.0, EJECT_WAIT_S)
+        hold(AWAY, 0.0, 0.0, AWAY_S)
+        print(time.strftime("%H:%M:%S"), "eject", "with LG on the front grip" if on_grip else "with no LG", "done", flush=True)
+        return
+    spot = SPOTS["slide" if what == "rack" else "well" if what in ("seat", "catch") else "grip"]
     if "--spot" in argv:
         spot = tuple(float(v) for v in argv[argv.index("--spot") + 1].split(","))
     held_s = 0.0   # 2026-12-02: --hold S keeps the hand at the full pull/push for S seconds (a picture mid-rack)
@@ -91,6 +108,20 @@ def main(argv):
     hold(spot, 1.0, 0.0, DOCK_S)              # left grip: dock
     if what == "grip":
         hold(spot, 1.0, 0.0, GRIP_HOLD_S)
+    elif what == "catch":   # 2026-12-03 (DRK-025): LG held at the well, B: the magazine half out in the palm
+        pull = float(nums[0]) if nums else CATCH_PULL_CM
+        hold(spot, 1.0, 0.0, B_PRESS_S, b=True)
+        print(time.strftime("%H:%M:%S"), "catch: B pressed, the hand at the well, held %.1f s" % max(held_s, EJECT_WAIT_S), flush=True)
+        hold(spot, 1.0, 0.0, max(held_s, EJECT_WAIT_S))
+        for n in range(1, SEAT_STEPS + 1):     # pull down, out of the well
+            hold(moved(spot, UP_ROW, -pull / 100.0 * UNITS_PER_M * n / SEAT_STEPS), 1.0, 0.0, STEP_S)
+        print(time.strftime("%H:%M:%S"), "catch: pulled down %.1f cm, held %.1f s" % (pull, max(held_s, EJECT_WAIT_S)), flush=True)
+        hold(moved(spot, UP_ROW, -pull / 100.0 * UNITS_PER_M), 1.0, 0.0, max(held_s, EJECT_WAIT_S))
+        hold(moved(spot, UP_ROW, -LOW_OUT_U), 1.0, 0.0, EJECT_WAIT_S)   # out of the well's reach, so it may catch again
+        for n in range(1, SEAT_STEPS + 1):     # back up and push it home
+            hold(moved(spot, UP_ROW, -LOW_OUT_U + (LOW_OUT_U + SEAT_CM / 100.0 * UNITS_PER_M) * n / SEAT_STEPS), 1.0, 1.0, STEP_S)
+        print(time.strftime("%H:%M:%S"), "catch: back up and pushed %.1f cm past the well" % SEAT_CM, flush=True)
+        hold(moved(spot, UP_ROW, SEAT_CM / 100.0 * UNITS_PER_M), 1.0, 0.0, LET_GO_S)
     elif what in ("rack", "seat"):
         rack = what == "rack"
         cm = float(nums[0]) if nums else (RACK_CM if rack else SEAT_CM)

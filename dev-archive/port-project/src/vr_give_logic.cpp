@@ -77,14 +77,28 @@ std::vector<std::string> Parse(const std::string& text) {
   return out;
 }
 
-void Queue::Push(const std::vector<std::string>& names) {
+void Queue::Push(const std::vector<std::string>& names, uint32_t target) {
   if (at_ >= static_cast<int>(names_.size())) Clear();
-  for (const std::string& n : names) names_.push_back(n);
+  for (const std::string& n : names) {
+    if (Waiting() >= kMaxWaiting) break;   // 2026-12-03 (b074): the safety net
+    names_.push_back(n);
+    targets_.push_back(target);
+  }
 }
 
-bool Queue::Next(int64_t now_ms, int64_t gap_ms, std::string* out) {
+bool Once::First(uint32_t key) {
+  if (key == 0u) return false;
+  for (uint32_t k : keys_) if (k == key) return false;
+  if (static_cast<int>(keys_.size()) >= kOnceKeys) keys_.erase(keys_.begin());
+  keys_.push_back(key);
+  return true;
+}
+
+bool Queue::Next(int64_t now_ms, int64_t gap_ms, uint32_t key, std::string* out) {
   if (at_ >= static_cast<int>(names_.size())) return false;
   if (now_ms < not_before_ms_ || now_ms - last_ms_ < gap_ms) return false;
+  const uint32_t target = targets_[static_cast<size_t>(at_)];
+  if (target != 0u && target != key) return false;   // 2026-12-03 (b075): only on its own character's tick
   *out = names_[static_cast<size_t>(at_)];
   ++at_;
   last_ms_ = now_ms;
@@ -93,6 +107,7 @@ bool Queue::Next(int64_t now_ms, int64_t gap_ms, std::string* out) {
 
 void Queue::Clear() {
   names_.clear();
+  targets_.clear();
   at_ = 0;
 }
 
