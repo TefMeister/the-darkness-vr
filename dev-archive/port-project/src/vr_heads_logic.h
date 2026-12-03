@@ -26,10 +26,16 @@ constexpr int kMaxBones = 48;
 constexpr int kMinBones = 47;
 
 struct Settings {
-  float hand_r = 2.0f;        // a hand's ball, world units (about 5 cm)
-  float neck_r = 1.6f;        // the neck's thickness as a ball at each joint
-  float head_r = 2.8f;        // the head's ball, at the head bone and at the snout
-  float max_push = 7.0f;      // no joint is ever moved further than this
+  // 2026-12-03 (b069): Tefa wore b068, "snakes ... did not react to touch"; the log had 30 touches 0.1-2.3 units deep,
+  // so the head only slid a few cm out of the hand. As RE8's hand wall (works once the shapes were widened): the balls
+  // bigger, and the head shies away by MORE than the overlap and holds there a moment before it springs back.
+  // b068's values were 2.0 / 1.6 / 2.8, max 7, no gain, no hold.
+  float hand_r = 3.0f;        // a hand's ball, world units (about 7.5 cm)
+  float neck_r = 2.4f;        // the neck's thickness as a ball at each joint
+  float head_r = 4.0f;        // the head's ball, at the head bone and at the snout
+  float gain = 2.5f;          // the head moves away this many times the overlap (1 = just out of the hand)
+  float hold = 0.35f;         // seconds the head stays shied away after the hand has left it
+  float max_push = 10.0f;     // no joint is ever moved further than this
   float stiff = 220.0f;       // the spring: how hard the push is followed (1 / s^2)
   float damp = 16.0f;         // and how fast the swing dies (1 / s); below 2 * sqrt(stiff) = it swings past a little
 };
@@ -46,6 +52,10 @@ struct State {
   float off[kChain][3] = {};  // the push each joint has now
   float vel[kChain][3] = {};
   bool touching = false;
+  float held[kChain][3] = {}; // the last push asked while touching, kept for `hold` seconds after
+  float hold_left = 0.0f;
+  float peak = 0.0f;          // the furthest the head (joint 10) has been pushed since this touch began
+  bool active = false;        // touching, or still holding
 };
 
 struct Out {
@@ -54,6 +64,8 @@ struct Out {
   bool touched;               // ... and was not on the step before (one per touch)
   int joint;                  // the joint pushed deepest (0 .. 10 = bones 1 .. 11), -1 none
   float depth;                // how deep the deepest overlap is, world units
+  bool ended;                 // a touch and its hold are over this step (one per touch)
+  float peak;                 // with `ended`: how far the head was pushed at most during it, world units
 };
 
 // Which chain joint's push bone `b` of a head takes: 0 .. 10 (= bones 1 .. 11), or -1 = the bone is not moved.

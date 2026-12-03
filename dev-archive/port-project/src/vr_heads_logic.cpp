@@ -25,7 +25,7 @@ void Contact(const float at[3], float r, const float hand[3], int k, const Setti
     float w = 1.0f;
     if (j < k) { const float t = static_cast<float>(j) / static_cast<float>(k); w = t * t; }
     if (k == 0) w = j == 0 ? 0.0f : 1.0f;
-    for (int c = 0; c < 3; ++c) target[j][c] += w * over * d[c];
+    for (int c = 0; c < 3; ++c) target[j][c] += w * over * s.gain * d[c];
   }
 }
 
@@ -70,6 +70,22 @@ Out Step(const In& in, const Settings& s, State* st) {
   o.touched = o.touching && !st->touching;
   st->touching = o.touching;
 
+  // the hold: the head stays shied away a moment after the hand has left, then the spring takes it back
+  const float dt_hold = in.dt < 0.0f ? 0.0f : (in.dt > kDtMax ? kDtMax : in.dt);
+  if (o.touching) {
+    for (int j = 0; j < kChain; ++j)
+      for (int c = 0; c < 3; ++c) st->held[j][c] = target[j][c];
+    st->hold_left = s.hold;
+  } else if (st->hold_left > 0.0f) {
+    for (int j = 0; j < kChain; ++j)
+      for (int c = 0; c < 3; ++c) target[j][c] = st->held[j][c];
+    st->hold_left -= dt_hold;
+  }
+  const bool active = o.touching || st->hold_left > 0.0f;
+  if (active && !st->active) st->peak = 0.0f;
+  o.ended = st->active && !active;
+  st->active = active;
+
   float left = in.dt < 0.0f ? 0.0f : (in.dt > kDtMax ? kDtMax : in.dt);
   while (left > 0.0f) {
     const float h = left > kStepMax ? kStepMax : left;
@@ -88,6 +104,12 @@ Out Step(const In& in, const Settings& s, State* st) {
       for (int c = 0; c < 3; ++c) st->off[j][c] *= s.max_push / len;
     for (int c = 0; c < 3; ++c) o.off[j][c] = st->off[j][c];
   }
+  {
+    const float* h = st->off[kChain - 1];
+    const float len = std::sqrt(h[0] * h[0] + h[1] * h[1] + h[2] * h[2]);
+    if (len > st->peak) st->peak = len;
+  }
+  o.peak = st->peak;
   return o;
 }
 

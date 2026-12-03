@@ -27,7 +27,9 @@ void Hand(dkheads::In* in, int h, float x, float y, float z) {
 }  // namespace
 
 int main() {
-  const dkheads::Settings s;
+  // the geometry tests below were worked out by hand on b068's values: keep them on those (gain 1, no hold)
+  dkheads::Settings s;
+  s.hand_r = 2.0f; s.neck_r = 1.6f; s.head_r = 2.8f; s.max_push = 7.0f; s.gain = 1.0f; s.hold = 0.0f;
   float t[dkheads::kChain][3];
   int joint; float depth;
 
@@ -111,6 +113,33 @@ int main() {
   dkheads::State st3;
   o = dkheads::Step(in, s, &st3);
   Check(Len(o.off[10]) == 0.0f, "no time passed: nothing moves yet");
+
+  std::printf("b069: the shipped values, the flinch and the hold (Tefa 2026-12-03: b068 \"did not react to touch\")\n");
+  const dkheads::Settings d;   // the shipped defaults
+  Check(d.hand_r > 2.0f && d.neck_r > 1.6f && d.head_r > 2.8f, "the balls are bigger than b068's");
+  in = Neck(); Hand(&in, 1, 0, 6.0f, 12.0f);          // 6 to the side of the head: outside b068's 4.8, inside 3 + 4
+  dkheads::Target(in, s, t, &joint, &depth);
+  Check(joint == -1, "b068's values: a hand 6 to the side of the head is no touch");
+  dkheads::Target(in, d, t, &joint, &depth);
+  Check(joint == 10 && Near(depth, 1.0f, 1e-4f), "the shipped values: the same hand is a touch, 1.0 deep");
+  Check(Near(Len(t[10]), d.gain * depth, 1e-3f) && Len(t[10]) > depth, "the head is asked away by gain x the overlap");
+  in = Neck(); Hand(&in, 1, 0, 0.5f, 12.0f);          // deep in the head
+  dkheads::Target(in, d, t, &joint, &depth);
+  Check(Len(t[10]) <= d.max_push + 1e-4f, "a deep hand: never past the limit");
+  dkheads::State sh;
+  in = Neck(); Hand(&in, 1, 0, 5.0f, 12.0f);          // 2 deep with the shipped values
+  for (int i = 0; i < 45; ++i) o = dkheads::Step(in, d, &sh);       // half a second in the head
+  const float away = Len(o.off[10]);
+  Check(away > 2.0f, "half a second touched: the head has gone further than the overlap");
+  in.hand[1] = false;
+  bool ended_early = false;
+  for (int i = 0; i < 27; ++i) { o = dkheads::Step(in, d, &sh); ended_early = ended_early || o.ended; }   // 0.3 s
+  Check(!ended_early && Len(o.off[10]) > 0.8f * away, "the hand gone 0.3 s: the head still holds away");
+  bool ended = false; float peak = 0.0f;
+  for (int i = 0; i < 9; ++i) { o = dkheads::Step(in, d, &sh); if (o.ended) { ended = true; peak = o.peak; } }
+  Check(ended && peak >= away - 1e-3f, "the hold ends once, with the furthest push reported");
+  for (int i = 0; i < 180; ++i) o = dkheads::Step(in, d, &sh);
+  Check(Len(o.off[10]) < 0.05f && !o.ended, "two seconds later it is back, and no second end");
 
   std::printf("PASSES=%d FAILS=%d\n", g_pass, g_fail);
   return g_fail == 0 ? 0 : 1;

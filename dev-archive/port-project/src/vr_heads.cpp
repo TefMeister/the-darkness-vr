@@ -187,6 +187,12 @@ void StepHead(uint8_t* base, uint32_t table, int head, int64_t now) {
                   out.depth, g_touches);
     Say(what);
   }
+  if (out.ended) {   // b069: how far the head really went, so a wear can be read from the log alone
+    char what[160];
+    std::snprintf(what, sizeof(what), "head %d let go: it was pushed %.1f units at most (about %.0f cm)", head, out.peak,
+                  out.peak * 2.54f);
+    Say(what);
+  }
 }
 
 // Right after the game's palette writer: is this a head's palette, and if so, push it.
@@ -253,7 +259,9 @@ void RegisterVars() {
   bridge_var("heads.hand_r", BRIDGE_F32, &g_set.hand_r, 1, "a hand's ball, world units (about inches)");
   bridge_var("heads.neck_r", BRIDGE_F32, &g_set.neck_r, 1, "the neck's ball at each joint");
   bridge_var("heads.head_r", BRIDGE_F32, &g_set.head_r, 1, "the head's ball (at the head bone and at the snout)");
-  bridge_var("heads.max_push", BRIDGE_F32, &g_set.max_push, 1, "no joint is moved further than this");
+  bridge_var("heads.gain", BRIDGE_F32, &g_set.gain, 1, "the head shies away this many times the overlap (b069)");
+  bridge_var("heads.hold", BRIDGE_F32, &g_set.hold, 1, "seconds the head stays away after the hand leaves (b069)");
+  bridge_var("heads.max_push",BRIDGE_F32, &g_set.max_push, 1, "no joint is moved further than this");
   bridge_var("heads.stiff", BRIDGE_F32, &g_set.stiff, 1, "the spring: how hard the push is followed");
   bridge_var("heads.damp", BRIDGE_F32, &g_set.damp, 1, "the spring: how fast the swing dies");
   bridge_var("heads.test_z", BRIDGE_F32, &g_test_z, 1, "test: every joint of both heads moved up by this (needs heads.on 1)");
