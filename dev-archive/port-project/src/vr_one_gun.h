@@ -51,3 +51,7 @@ void NoteHand(float units_per_metre, uint32_t right_gun_model);
 namespace dkzones {
 void Start();   // starts the Grip Zones link's file thread; safe to call more than once
 }
+
+namespace dkevp {
+void Start();   // 2026-12-06: Enhanced VR Presence's link (vr_evp_link.cpp): the fly camera, evp_state.json; safe to call more than once
+}

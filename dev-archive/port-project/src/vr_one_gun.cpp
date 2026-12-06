@@ -210,6 +210,7 @@ void RegisterVars() {
   bridge_var("two.frames", BRIDGE_U32, &g_two_frames, 0, "hand solves aimed by both hands");
   dkgunmodel::RegisterVars();   // 2026-12-02: the slide and the magazine seen (vr_gun_model.cpp)
   dkzones::Start();          // 2026-11-30: the Grip Zones window's link (vr_zones_link.cpp)
+  dkevp::Start();            // 2026-12-06: Enhanced VR Presence's link (vr_evp_link.cpp)
 }
 
 bool OneGunOn() { return g_one == 1; }

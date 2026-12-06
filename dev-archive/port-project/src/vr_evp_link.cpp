@@ -1,0 +1,186 @@
+// vr_evp_link.cpp -- The Darkness VR: the game's half of Enhanced VR Presence (2026-12-06; Tefa: "can you try to get the
+// very basic functions to work with The Darkness with EVP app, we will need to do a whole lot of tuning there too").
+//
+// Enhanced VR Presence (repo enhanced-vr-presence) was made for Visceral RE8 (puppet.h there). It talks through small
+// files in the game's data folder; for The Darkness that is the Grip Zones folder this port already shares with the
+// Grip Zones window (vr_zones_link.cpp), <folder of darknessrecomp.exe>\reframework\data\grip_zones\:
+//   evp.json        WRITTEN BY THE APP, twice a second and at every change. Read here every kPollMs. Only "fly" is
+//                   taken in this first step: the fly camera (vr_xr_head.h SetFly). A file older than kStaleMs (the
+//                   app closed or hung) = fly off, so a closed app never leaves the picture flying.
+//   evp_state.json  WRITTEN HERE every kStateMs: the gun in the right hand (its model number), fly, and the three
+//                   zones of vr_one_gun.cpp (grip, part, well) with their sizes, which the app's Grip zones tab lists,
+//                   and the head, the gun and the left hand in the ROOM (see WriteState) for the app's fly helpers.
+//                   "w" (a zone's middle in the world) is not measured here yet: always 0 0 0, which the app uses only
+//                   for the picking it no longer has switched on.
+// The zones themselves are moved through zones.json, read by vr_zones_link.cpp as before.
+// NOT in this step (RE8's EVP has them): puppet mode (a hand placed by the app), the moves on the slider, key frames,
+// the hand onto a zone, the zone spheres. [compile-verified 2026-12-06]
+
+#include "generated/default/darknessrecomp_pch.h"
+
+#include <rex/logging/api.h>
+#include <rex/logging/macros.h>
+
+extern "C" {
+#include "bridge/bridge.h"
+}
+
+#include <atomic>
+#include <chrono>
+#include <cstdint>
+#include <cstdio>
+#include <string>
+#include <thread>
+
+#include "vr_gun_parts.h"
+#include "vr_one_gun.h"
+#include "vr_xr_head.h"
+
+namespace {
+
+// ---- the settings table ------------------------------------------------------------------------------------------
+constexpr int kPollMs = 50;          // evp.json read this often (RE8's b213 pace: the app's changes show at once)
+constexpr int kStateEvery = 5;       // evp_state.json written every 5th poll (a quarter second)
+constexpr uint64_t kStaleMs = 2000;  // evp.json older than this = the app is gone: fly off
+constexpr size_t kFileMax = 64u * 1024u;
+
+int32_t g_on = 1;                    // evp.on
+int32_t g_fly_said = 0;              // evp.fly: what the app last said
+char g_text[120] = "not started";    // evp.text
+
+std::wstring DataDir() {
+  wchar_t exe[MAX_PATH];
+  const DWORD n = GetModuleFileNameW(nullptr, exe, MAX_PATH);
+  std::wstring dir(exe, n);
+  dir = dir.substr(0, dir.find_last_of(L"\\/") + 1);
+  for (const wchar_t* part : {L"reframework\\", L"data\\", L"grip_zones\\"}) {
+    dir += part;
+    CreateDirectoryW(dir.c_str(), nullptr);   // already there is fine
+  }
+  return dir;
+}
+
+void WriteWhole(const std::wstring& file, const std::string& text) {
+  const std::wstring tmp = file + L".game.tmp";
+  if (FILE* f = _wfopen(tmp.c_str(), L"wb")) {
+    std::fwrite(text.data(), 1, text.size(), f);
+    std::fclose(f);
+    MoveFileExW(tmp.c_str(), file.c_str(), MOVEFILE_REPLACE_EXISTING);
+  }
+}
+
+// evp.json: its age in milliseconds (or ~0 when missing) and its text
+uint64_t ReadSaid(const std::wstring& file, std::string* out) {
+  WIN32_FILE_ATTRIBUTE_DATA fa;
+  if (!GetFileAttributesExW(file.c_str(), GetFileExInfoStandard, &fa)) return ~0ull;
+  FILETIME now_ft;
+  GetSystemTimeAsFileTime(&now_ft);
+  const uint64_t now = (uint64_t(now_ft.dwHighDateTime) << 32) | now_ft.dwLowDateTime;
+  const uint64_t wrote = (uint64_t(fa.ftLastWriteTime.dwHighDateTime) << 32) | fa.ftLastWriteTime.dwLowDateTime;
+  const uint64_t age_ms = now > wrote ? (now - wrote) / 10000ull : 0ull;
+  out->clear();
+  if (FILE* f = _wfopen(file.c_str(), L"rb")) {   // the app writes it in place and shares it for reading
+    char buf[4096];
+    size_t n;
+    while ((n = std::fread(buf, 1, sizeof(buf), f)) > 0 && out->size() < kFileMax) out->append(buf, n);
+    std::fclose(f);
+  }
+  return age_ms;
+}
+
+// "key": true / false in a flat JSON object (evp.json's shape: no nesting before its plain keys)
+bool FindBool(const std::string& s, const char* key, bool* out) {
+  const std::string want = std::string("\"") + key + "\"";
+  const size_t at = s.find(want);
+  if (at == std::string::npos) return false;
+  size_t i = s.find(':', at + want.size());
+  if (i == std::string::npos) return false;
+  ++i;
+  while (i < s.size() && (s[i] == ' ' || s[i] == '\t' || s[i] == '\r' || s[i] == '\n')) ++i;
+  if (s.compare(i, 4, "true") == 0) { *out = true; return true; }
+  if (s.compare(i, 5, "false") == 0) { *out = false; return true; }
+  return false;
+}
+
+void WriteState(const std::wstring& file) {
+  std::string zones;
+  uint32_t gun = 0;
+  bool docked = false;
+  for (int z = 0; z < dkparts::kZones; ++z) {
+    dkgun::ZoneNow now;
+    dkgun::ZoneGet(z, &now);
+    gun = now.gun;
+    docked = docked || now.docked;
+    if (now.gun == 0u) continue;   // no gun out: no zones to list
+    char one[160];
+    std::snprintf(one, sizeof(one), "%s{\"id\":\"%s\",\"w\":[0,0,0],\"r\":%.4f,\"fitted\":true,\"hand_m\":%.4f}",
+                  zones.empty() ? "" : ",", dkparts::ZoneKey(z), now.r_m, now.hand_m);
+    zones += one;
+  }
+  char head[200];
+  std::snprintf(head, sizeof(head),
+                "{\"game\":\"the-darkness\",\"gun\":%u,\"puppet\":false,\"fly\":%s,\"hands\":true,\"lg\":false,\"step\":0,"
+                "\"steps\":0,\"mag\":0,\"dock\":%d,\"zone\":\"\",",
+                gun, dkxr::FlyNow() ? "true" : "false", docked ? 1 : 0);
+  // THE PLACES, for the app's "Look at the gun", "Look at left hand" and "round" (they fly round a place). Given in the
+  // ROOM (the simulator's metres, +Y up), not in the game's world: the app maps its world to the room from "cam_w" against
+  // "hmd_room", so with both the same head the map is the room itself. The drawn hands sit where the controllers are
+  // (vr_hand_ik.cpp lays each controller's place against the head along the camera's rows), so the right controller is
+  // the gun's place and the left one the left hand's. While flying, the head is the one the game keeps (LastHands).
+  std::string places;
+  dkxr::HandSample h;
+  if (dkxr::LastHands(&h)) {
+    auto seven = [](const char* key, const float p[3], const float q[4]) {
+      char s[200];
+      std::snprintf(s, sizeof(s), "\"%s\":[%.4f,%.4f,%.4f,%.5f,%.5f,%.5f,%.5f],", key, p[0], p[1], p[2], q[0], q[1], q[2], q[3]);
+      return std::string(s);
+    };
+    places += seven("cam_w", h.head_p, h.head_q) + seven("hmd_room", h.head_p, h.head_q);
+    if (h.flags & 0x20u) places += seven("gun_w", h.grip[1], h.grip[1] + 3) + seven("rhand_w", h.grip[1], h.grip[1] + 3);
+    if (h.flags & 0x02u) places += seven("lhand_w", h.grip[0], h.grip[0] + 3);
+  }
+  WriteWhole(file, std::string(head) + places + "\"zones\":[" + zones + "]}\n");
+}
+
+void FileThread() {
+  const std::wstring dir = DataDir(), said = dir + L"evp.json", state = dir + L"evp_state.json";
+  REXGPU_INFO("[EVP] link folder ready (reframework\\data\\grip_zones beside the exe): evp.json in, evp_state.json out");
+  std::string text;
+  bool fly_was = false;
+  for (uint64_t tick = 0;; ++tick) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(kPollMs));
+    bool fly = false;
+    if (g_on == 1) {
+      const uint64_t age = ReadSaid(said, &text);
+      bool f = false;
+      fly = age <= kStaleMs && FindBool(text, "fly", &f) && f;
+      if (tick % kStateEvery == 0) WriteState(state);
+      std::snprintf(g_text, sizeof(g_text), "evp.json %s, fly %s",
+                    age == ~0ull ? "not there" : age <= kStaleMs ? "fresh" : "old (the app is gone)", fly ? "on" : "off");
+    }
+    g_fly_said = fly ? 1 : 0;
+    dkxr::SetFly(fly);
+    if (fly != fly_was) {
+      fly_was = fly;
+      REXGPU_INFO("[EVP] the app says fly {}", fly ? "ON" : "off");
+    }
+  }
+}
+
+}  // namespace
+
+namespace dkevp {
+
+void Start() {
+  static std::atomic<bool> done{false};
+  if (done.exchange(true)) return;
+  if (const char* v = std::getenv("DK_EVP")) g_on = v[0] == '1' ? 1 : 0;
+  bridge_var("evp.on", BRIDGE_I32, &g_on, 1, "1 = talk to Enhanced VR Presence (evp.json in, evp_state.json out)");
+  bridge_var("evp.fly", BRIDGE_I32, &g_fly_said, 0, "1 = the app says the camera flies");
+  bridge_var_str("evp.text", g_text, sizeof(g_text), 0, "the link as last seen");
+  dkxr::RegisterFlyVars();
+  std::thread(FileThread).detach();
+  REXGPU_INFO("[EVP] link started, evp.on={}", g_on);
+}
+
+}  // namespace dkevp

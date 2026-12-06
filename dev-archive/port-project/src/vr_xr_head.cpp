@@ -16,6 +16,8 @@
 // DK_XR_TAN_X / DK_XR_TAN_Y: the player view's half-width tangents (default from the authored
 // projection, dossier: P00 = 1.07111 at 16:9). DK_XR_FOV=0 stops the export.
 // Head POSITION is not applied: the world unit is not measured yet (board row).
+// 2026-12-06: except by the FLY CAMERA (Enhanced VR Presence): while it flies, the picture alone takes the head's
+// turn and walk away from where it was when FLY went on (FlyView, at fly.scale world units a metre).
 // [compile-verified] at most until it has run.
 
 #include "generated/default/darknessrecomp_pch.h"
@@ -28,6 +30,10 @@
 #include <mutex>
 
 #include <windows.h>
+
+extern "C" {
+#include "bridge/bridge.h"
+}
 
 #include "vr_xr_head.h"
 #include "vr_wide_view.h"
@@ -89,6 +95,7 @@ struct PairHead {
   std::atomic<uint32_t> pair{dkxr::kNoPair};
   std::atomic<uint32_t> id{0};
   Rot rot;
+  float eye_q[4] = {0, 0, 0, 1}, eye_p[3] = {0, 0, 0};   // the real head of this pair (differs from rot while flying)
 };
 PairHead g_pairs[kPairRing];
 
@@ -143,6 +150,19 @@ void SampleHands(const float o[4], const float p[3]) {
   g_hands = h;
 }
 
+// ---- THE FLY CAMERA (2026-12-06, Enhanced VR Presence on The Darkness; vr_evp_link.cpp switches it) --------------
+// Tefa: "get the very basic functions to work with The Darkness with EVP app". The app flies the simulator's head round
+// the hands and the gun while they stay where they are (Visceral RE8's puppet.h does the same). Here the head is split
+// in two while flying: EVERYTHING in the game (the hands' IK, the holsters, the wheels, walking where the head looks,
+// the HUD panel, the camera rows the hand hooks read) keeps the head as it was when FLY went on (the anchor); only the
+// drawn picture follows the real, flying head (FlyView, after NoteView in the camera hook). Off = as before, at once.
+std::atomic<bool> g_fly_want{false};   // set by the app's link thread
+bool g_fly_on = false;                 // game thread: flying now
+float g_fly_q0[4] = {0, 0, 0, 1}, g_fly_p0[3] = {0, 0, 0};   // the anchor: the head when FLY went on (raw sample)
+float g_eye_q[4] = {0, 0, 0, 1}, g_eye_p[3] = {0, 0, 0};     // the newest real head
+float g_fly_scale = 39.37f;            // fly.scale: world units per metre (ik.scale's 39.37: 1 unit ~ 1 inch)
+float g_fly_cm = 0.0f;                 // fly.cm: how far the drawn eye is from the anchor now, centimetres
+
 // Samples the head; returns the SDK's sample id (0 = none) and updates g_last.
 uint32_t Sample() {
   uint32_t id = 0;
@@ -151,6 +171,24 @@ uint32_t Sample() {
   const bool ok = fn && fn(&id, o, p);
   ++(ok ? g_samples : g_none);
   if (ok) dkbg::Head(o, p);   // BeG0nE: the head pose was just read
+  if (ok) {
+    for (int i = 0; i < 4; ++i) g_eye_q[i] = o[i];
+    for (int i = 0; i < 3; ++i) g_eye_p[i] = p[i];
+    const bool want = g_fly_want.load(std::memory_order_relaxed);
+    if (want != g_fly_on) {
+      g_fly_on = want;
+      if (want) {
+        for (int i = 0; i < 4; ++i) g_fly_q0[i] = o[i];
+        for (int i = 0; i < 3; ++i) g_fly_p0[i] = p[i];
+      }
+      REXGPU_INFO("[EVP] fly {}: {}", want ? "ON" : "off",
+                  want ? "the game keeps this head; only the picture follows the flying head" : "the game has the head again");
+    }
+    if (g_fly_on) {   // the game sees the anchor, not the flying head
+      for (int i = 0; i < 4; ++i) o[i] = g_fly_q0[i];
+      for (int i = 0; i < 3; ++i) p[i] = g_fly_p0[i];
+    }
+  }
   if (ok) SampleHands(o, p);
   if (ok) {
     float x = o[0], y = o[1], z = o[2];
@@ -176,6 +214,8 @@ const Rot* RotFor(bool first_eye, uint32_t pair) {
     const uint32_t id = Sample();
     if (!g_have) return nullptr;
     slot.rot = g_last;
+    for (int i = 0; i < 4; ++i) slot.eye_q[i] = g_eye_q[i];
+    for (int i = 0; i < 3; ++i) slot.eye_p[i] = g_eye_p[i];
     slot.id.store(id, std::memory_order_relaxed);
     slot.pair.store(pair, std::memory_order_release);
     // 2026-11-30 (DRK-020): the HUD panel steps its heading once per pair, with the head both eyes are drawn with
@@ -247,6 +287,58 @@ bool LastView(float rows[16]) {
   if (!g_view_have.load(std::memory_order_acquire)) return false;
   for (int i = 0; i < 16; ++i) rows[i] = g_view[i];
   return true;
+}
+
+void SetFly(bool on) { g_fly_want.store(on, std::memory_order_relaxed); }
+bool FlyNow() { return g_fly_on; }
+
+void RegisterFlyVars() {
+  bridge_var("fly.scale", BRIDGE_F32, &g_fly_scale, 1, "the fly camera: world units per metre the flying head moves the picture (ik.scale's 39.37)");
+  bridge_var("fly.cm", BRIDGE_F32, &g_fly_cm, 0, "the fly camera: how far the drawn eye is from the head the game keeps, centimetres");
+}
+
+// The view buffer was turned with the anchor (TurnCamera while flying) and handed to the hand hooks (NoteView). Now the
+// picture alone is moved to the real head: its turn away from the anchor in the anchor's own axes, and its walk away
+// from the anchor, laid along the anchor-turned rows (a head-local (a, b, c) in OpenXR axes lands at a*right + b*up -
+// c*fwd, as in TurnCamera), times fly.scale.
+void FlyView(uint8_t* base, uint32_t out, uint32_t pair) {
+  if (!g_fly_on) { g_fly_cm = 0.0f; return; }
+  const float* eq = g_eye_q;
+  const float* ep = g_eye_p;
+  if (pair != kNoPair) {
+    const PairHead& slot = g_pairs[pair % kPairRing];
+    if (slot.pair.load(std::memory_order_acquire) == pair) { eq = slot.eye_q; ep = slot.eye_p; }
+  }
+  const bool mirror = Get().mirror;   // mirrored in X: the turn about up and forward reverses, and x walks the other way
+  const Rot a = FromQuat(g_fly_q0[0], mirror ? -g_fly_q0[1] : g_fly_q0[1], mirror ? -g_fly_q0[2] : g_fly_q0[2], g_fly_q0[3]);
+  const Rot e = FromQuat(eq[0], mirror ? -eq[1] : eq[1], mirror ? -eq[2] : eq[2], eq[3]);
+  float m[3][3];   // the real head's axes in the anchor's own axes: a^T e
+  for (int i = 0; i < 3; ++i)
+    for (int j = 0; j < 3; ++j) m[i][j] = a.m[0][i] * e.m[0][j] + a.m[1][i] * e.m[1][j] + a.m[2][i] * e.m[2][j];
+  const float d[3] = {(mirror ? -1.0f : 1.0f) * (ep[0] - g_fly_p0[0]), ep[1] - g_fly_p0[1], ep[2] - g_fly_p0[2]};
+  float l[3];      // the walk in the anchor's own axes
+  for (int i = 0; i < 3; ++i) l[i] = a.m[0][i] * d[0] + a.m[1][i] * d[1] + a.m[2][i] * d[2];
+  constexpr uint32_t kRowRight = 0u, kRowDown = 16u, kRowFwd = 32u, kPos = 48u;   // the view buffer (dossier 6d)
+  auto load = [&](uint32_t at) { const uint32_t bits = REX_LOAD_U32(out + at); float f; std::memcpy(&f, &bits, 4); return f; };
+  auto store = [&](uint32_t at, float f) { uint32_t bits; std::memcpy(&bits, &f, 4); REX_STORE_U32(out + at, bits); };
+  float r[3], u[3], f[3], p[3];
+  for (uint32_t i = 0; i < 3u; ++i) {
+    r[i] = load(kRowRight + 4u * i);
+    u[i] = -load(kRowDown + 4u * i);
+    f[i] = load(kRowFwd + 4u * i);
+    p[i] = load(kPos + 4u * i);
+  }
+  for (uint32_t i = 0; i < 3u; ++i) {
+    const float nr = m[0][0] * r[i] + m[1][0] * u[i] - m[2][0] * f[i];
+    const float nu = m[0][1] * r[i] + m[1][1] * u[i] - m[2][1] * f[i];
+    const float nf = -(m[0][2] * r[i] + m[1][2] * u[i] - m[2][2] * f[i]);
+    const float np = p[i] + (l[0] * r[i] + l[1] * u[i] - l[2] * f[i]) * g_fly_scale;
+    store(kRowRight + 4u * i, nr);
+    store(kRowDown + 4u * i, -nu);
+    store(kRowFwd + 4u * i, nf);
+    store(kPos + 4u * i, np);
+  }
+  g_fly_cm = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]) * 100.0f;
 }
 
 }  // namespace dkxr

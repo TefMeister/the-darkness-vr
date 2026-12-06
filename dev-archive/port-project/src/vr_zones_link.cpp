@@ -43,7 +43,7 @@ extern "C" {
 namespace {
 
 // ---- the settings table ------------------------------------------------------------------------------------------
-constexpr int kPollMs = 250;                  // the window polls at the same pace
+constexpr int kPollMs = 50;                   // 2026-12-06: was 250; Enhanced VR Presence moves a zone at once (RE8's b213 pace)
 constexpr size_t kFileMax = 1u << 20;         // a zones.json bigger than this is not ours
 constexpr float kCmPerMetre = 100.0f;
 

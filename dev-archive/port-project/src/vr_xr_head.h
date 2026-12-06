@@ -38,4 +38,12 @@ struct HandSample {
 // Copies the newest controller sample; false until the SDK has given one.
 bool LastHands(HandSample* out);
 
+// THE FLY CAMERA (2026-12-06, Enhanced VR Presence; vr_evp_link.cpp switches it). While on, everything in the game
+// that reads the head (LastHands, the turned rows NoteView keeps) gets the head as it was when it went on; FlyView then
+// moves the view buffer to the real, flying head, for the picture only. Called in the camera hook after NoteView.
+void SetFly(bool on);
+bool FlyNow();
+void FlyView(uint8_t* base, uint32_t out, uint32_t pair);
+void RegisterFlyVars();   // fly.scale, fly.cm
+
 }  // namespace dkxr

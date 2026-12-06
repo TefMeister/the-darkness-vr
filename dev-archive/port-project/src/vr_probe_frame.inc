@@ -332,6 +332,13 @@ REX_HOOK_RAW(sub_823F9B00) {
   }
 
   dkxr::NoteView(base, out);  // the hand hooks read the newest camera from here (2026-10-28)
+  // 2026-12-06 (Enhanced VR Presence): the fly camera moves the PICTURE only, after the hand hooks' copy was taken
+  if (dkxr::HeadOn()) {
+    const int fly_period = Stereo().period;
+    dkxr::FlyView(base, out, (ByPacket() && t_packet.has && t_packet.game_seq != 0u && fly_period > 0)
+                                 ? t_packet.game_seq / (2u * static_cast<uint32_t>(fly_period))
+                                 : dkxr::kNoPair);
+  }
 
   if (sign > 0.0f) {  // BeG0nE: the game camera was just written (once per pair, at its first eye)
     float r[3], d[3], f[3], pp[3];
