@@ -2,6 +2,8 @@
 // 2026-12-02, DRK-015.
 #pragma once
 
+#include "vr_gun_table.h"
+
 namespace dkgunmodel {
 
 enum Role { kNoRole = 0, kRightGun = 1, kLeftMagazine = 2 };
@@ -16,5 +18,8 @@ bool LeftDrawn();
 void Begin(int role);
 // True = the record's bones were changed as wanted (or nothing had to change).
 bool End();
+// 2026-12-07 (DRK-027): the gun the drawn right hand holds, as vr_gun_table.h knows it (-1 = none of them, or not drawn
+// in the last kGunFreshMs), and where its model sits in the right hand (rel; Sane() says whether it can be used).
+int HeldGun(dkgt::Rel* rel);
 
 }  // namespace dkgunmodel

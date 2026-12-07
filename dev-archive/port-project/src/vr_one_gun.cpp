@@ -37,12 +37,15 @@ extern "C" {
 
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <cstdint>
 #include <cstdlib>
+#include <cstring>
 #include <mutex>
 
 #include "vr_gun_model.h"
 #include "vr_gun_parts.h"
+#include "vr_gun_table.h"
 #include "vr_hand_reload.h"
 #include "vr_one_gun.h"
 #include "vr_two_hand_logic.h"
@@ -101,6 +104,23 @@ bool g_two_valid = false;
 
 // Called with g_mu held.
 bool LongHeld() { return g_two_on == 1 && dktwo::LongKind(g_held_vt, g_two_gun == 1); }
+
+// ---- 2026-12-07 (DRK-027): every gun its own zones, on its own model (vr_gun_table.h) ----
+int32_t g_guns_on = [] { const char* e = std::getenv("DK_VR_GUN_ZONES"); return e ? std::atoi(e) : 1; }();
+constexpr int64_t kHandFreshMs = 100;            // the hand solve the draw learns from is at most this old
+constexpr float kHandStill = 0.5f;               // and the right controller moved less than this since the one before (world units, ~1 cm)
+bool g_own_spot[dkparts::kZones] = {}, g_own_r[dkparts::kZones] = {};
+bool g_on_file[dkparts::kZones] = {true, true, true};
+dkparts::Settings g_eff = kBuiltIn;              // the zones as the last DockStep used them (the window and the two-hand aim read these)
+bool g_eff_on[dkparts::kZones] = {true, true, true};
+const char* g_eff_label[dkparts::kZones] = {"", "", ""};
+float g_model_spot[dkparts::kZones][3] = {};     // a placed gun's zones from its model alone (what RESET gives in the window)
+float g_model_r[dkparts::kZones] = {};
+bool g_placed = false;                           // the gun in hand has its zones on its model now
+int32_t g_gun_shown = -1, g_placed_shown = 0;
+float g_last_pt[3] = {}, g_last_ax[3][3] = {}, g_prev_pt[3] = {};
+int64_t g_last_ms = -1;
+bool g_last_still = false;
 
 // ---- who asks (a test readout, 2026-11-29 /lm: both pistols were still drawn in the first run) ----
 struct Caller { uint32_t lr; uint32_t n[3]; };   // n: record A, record B, anything else
@@ -208,6 +228,12 @@ void RegisterVars() {
   bridge_var("two.long", BRIDGE_I32, &g_long_shown, 0, "1 while the gun in hand counts as long");
   bridge_var("two.active", BRIDGE_I32, &g_two_active, 0, "1 while the gun is aimed by both hands");
   bridge_var("two.frames", BRIDGE_U32, &g_two_frames, 0, "hand solves aimed by both hands");
+  bridge_var("guns.on", BRIDGE_I32, &g_guns_on, 1, "1 = every gun its own zones, on its own model (vr_gun_table.cpp, DRK-027); 0 = the one set for every gun, as before");
+  bridge_var("guns.gun", BRIDGE_I32, &g_gun_shown, 0, "the gun in hand in vr_gun_table.cpp's list, as the dock last used it (-1 = none of them)");
+  bridge_var("guns.placed", BRIDGE_I32, &g_placed_shown, 0, "1 while the gun in hand has its zones placed on its model");
+  bridge_var("guns.grip_x", BRIDGE_F32, &g_eff.spot[dkparts::kGrip][0], 0, "the front grip as used now, to the gun's right (world units)");
+  bridge_var("guns.grip_y", BRIDGE_F32, &g_eff.spot[dkparts::kGrip][1], 0, "the front grip as used now, along the barrel (+ = back)");
+  bridge_var("guns.grip_z", BRIDGE_F32, &g_eff.spot[dkparts::kGrip][2], 0, "the front grip as used now, along the gun's up");
   dkgunmodel::RegisterVars();   // 2026-12-02: the slide and the magazine seen (vr_gun_model.cpp)
   dkzones::Start();          // 2026-11-30: the Grip Zones window's link (vr_zones_link.cpp)
   dkevp::Start();            // 2026-12-06: Enhanced VR Presence's link (vr_evp_link.cpp)
@@ -224,17 +250,23 @@ void NoteHand(float units_per_metre, uint32_t right_gun_model) {
 void ZoneGet(int z, ZoneNow* out) {
   std::lock_guard<std::mutex> lock(g_mu);
   const float u = g_units_per_m;
-  *out = ZoneNow{-g_set.spot[z][dkparts::kRight] / u, g_set.spot[z][dkparts::kUp] / u, -g_set.spot[z][dkparts::kBack] / u,
-                 g_set.reach[z] / u, g_dist_shown[z] / u,
-                 g_right_gun, g_docked && g_zone_shown == z};
+  // 2026-12-07 (DRK-027): the zone where it is used (a placed gun's from its model), and whether the gun has it
+  *out = ZoneNow{-g_eff.spot[z][dkparts::kRight] / u, g_eff.spot[z][dkparts::kUp] / u, -g_eff.spot[z][dkparts::kBack] / u,
+                 g_eff.reach[z] / u, g_dist_shown[z] / u,
+                 g_right_gun, g_docked && g_zone_shown == z, g_eff_on[z], g_eff_label[z]};
 }
 
 void ZoneBuiltIn(int z, ZoneNow* out) {
   std::lock_guard<std::mutex> lock(g_mu);
   const float u = g_units_per_m;
+  if (g_placed) {   // 2026-12-07 (DRK-027): a gun placed on its model: RESET gives the model's place
+    *out = ZoneNow{-g_model_spot[z][dkparts::kRight] / u, g_model_spot[z][dkparts::kUp] / u, -g_model_spot[z][dkparts::kBack] / u,
+                   g_model_r[z] / u, 0.0f, g_right_gun, false, g_eff_on[z], g_eff_label[z]};
+    return;
+  }
   *out = ZoneNow{-kBuiltIn.spot[z][dkparts::kRight] / u, kBuiltIn.spot[z][dkparts::kUp] / u, -kBuiltIn.spot[z][dkparts::kBack] / u,
                  kBuiltIn.reach[z] / u, 0.0f,
-                 g_right_gun, false};
+                 g_right_gun, false, g_eff_on[z], g_eff_label[z]};
 }
 
 void ZoneSet(int z, float x_m, float y_m, float z_m, float r_m) {
@@ -246,6 +278,24 @@ void ZoneSet(int z, float x_m, float y_m, float z_m, float r_m) {
   g_set.spot[z][dkparts::kUp] = y_m * u;
   g_set.spot[z][dkparts::kBack] = -z_m * u;
   g_set.reach[z] = r_m * u;
+}
+
+void ZoneOwn(int z, bool own_spot, bool own_r, bool on) {
+  if (z < 0 || z >= dkparts::kZones) return;
+  std::lock_guard<std::mutex> lock(g_mu);
+  g_own_spot[z] = own_spot;
+  g_own_r[z] = own_r;
+  g_on_file[z] = on;
+}
+
+bool LastHandFrame(float pt[3], float ax[3][3]) {
+  std::lock_guard<std::mutex> lock(g_mu);
+  if (g_last_ms < 0 || NowMs() - g_last_ms > kHandFreshMs || !g_last_still) return false;
+  for (int i = 0; i < 3; ++i) {
+    pt[i] = g_last_pt[i];
+    for (int j = 0; j < 3; ++j) ax[i][j] = g_last_ax[i][j];
+  }
+  return true;
 }
 
 void NoteLeftTrigger(float v) { g_lt.store(v, std::memory_order_relaxed); }
@@ -298,10 +348,55 @@ bool DockStep(bool gun_held, const float right_pt[3], const float right_ax[3][3]
   // 2026-12-03 (DRK-024): on a long gun the front-grip spot slides along the fore-end with the left hand; the
   // pistol's slide and magazine well are not there
   dkparts::Settings s = g_set;
+  // 2026-12-07 (DRK-027, vr_gun_table.h): the gun in hand by its skeleton. A gun in the table has only its own zones
+  // (the rest neither show nor take the hand) and only its live ones take the hand; one placed on its model has them
+  // where its parts are, carried by where the game draws it (its own zones.json entry still wins). A gun not in the
+  // table, or one whose place in the hand did not come out sane: everything exactly as before.
+  dktwo::Settings tw = g_two;
+  {
+    dkgt::Rel rel;
+    const int gi = (g_guns_on == 1 && gun_held) ? dkgunmodel::HeldGun(&rel) : -1;
+    const dkgt::Gun* g = gi >= 0 ? &dkgt::At(gi) : nullptr;
+    g_placed = g != nullptr && !g->hand_space && dkgt::Sane(rel);
+    g_gun_shown = gi;
+    g_placed_shown = g_placed ? 1 : 0;
+    for (int z = 0; z < dkparts::kZones; ++z) {
+      g_eff_on[z] = (g == nullptr || g->zone[z].on) && g_on_file[z];
+      g_eff_label[z] = g != nullptr ? g->zone[z].label : "";
+      if (!g_eff_on[z] || (g != nullptr && !g->zone[z].live)) in.off |= 1u << z;
+      if (!g_placed || !g->zone[z].on) continue;
+      dkgt::ToHand(rel, g->zone[z].at, g_model_spot[z]);
+      g_model_r[z] = g->zone[z].r;
+      if (!g_own_spot[z]) std::memcpy(s.spot[z], g_model_spot[z], sizeof(s.spot[z]));
+      if (!g_own_r[z]) s.reach[z] = g->zone[z].r;
+    }
+    float bmin = 0.0f, bmax = 0.0f;
+    if (g_placed && dkgt::ForeRange(*g, rel, &bmin, &bmax)) {
+      // the fore-end the left hand slides along, from the model: its own spot moved by the window shifts it with it
+      const float shift = s.spot[dkparts::kGrip][dkparts::kBack] - g_model_spot[dkparts::kGrip][dkparts::kBack];
+      tw.back_min = bmin + shift;
+      tw.back_max = bmax + shift;
+    }
+  }
   if (LongHeld() && gun_held) {
-    dktwo::LongGripSpot(right_pt, right_ax, left_pt, g_set.spot[dkparts::kGrip], g_two, s.spot[dkparts::kGrip]);
+    const float side_up[3] = {s.spot[dkparts::kGrip][0], s.spot[dkparts::kGrip][1], s.spot[dkparts::kGrip][2]};
+    dktwo::LongGripSpot(right_pt, right_ax, left_pt, side_up, tw, s.spot[dkparts::kGrip]);
     s.reach[dkparts::kGrip] = g_two.reach;
     in.off |= (1u << dkparts::kSlide) | (1u << dkparts::kWell);
+  }
+  g_eff = s;
+  // the right controller this solve placed the gun from: the draw learns the model's place in the hand from it
+  {
+    float moved2 = 0.0f;
+    for (int i = 0; i < 3; ++i) {
+      const float d = right_pt[i] - g_prev_pt[i];
+      moved2 += d * d;
+      g_prev_pt[i] = right_pt[i];
+      g_last_pt[i] = right_pt[i];
+      for (int j = 0; j < 3; ++j) g_last_ax[i][j] = right_ax[i][j];
+    }
+    g_last_still = moved2 <= kHandStill * kHandStill;
+    g_last_ms = NowMs();
   }
   const dkparts::Out o = g_dock.Step(in, s);
   if (o.racked) dkreload::Racked();
@@ -323,8 +418,8 @@ bool DockStep(bool gun_held, const float right_pt[3], const float right_ax[3][3]
     if (docked) ++g_docks;
     const int z = docked ? o.zone : (g_zone_shown >= 0 ? g_zone_shown : 0);
     REXGPU_INFO("[DOCK] the left hand {} {} (the left controller {:.1f} units from its spot; spot {:.1f} {:.1f} {:.1f}, reach {:.1f})",
-                docked ? "docked on" : "let go of", dkparts::ZoneKey(z), o.dist[z], g_set.spot[z][0], g_set.spot[z][1],
-                g_set.spot[z][2], g_set.reach[z]);
+                docked ? "docked on" : "let go of", dkparts::ZoneKey(z), o.dist[z], s.spot[z][0], s.spot[z][1],
+                s.spot[z][2], s.reach[z]);
   }
   if ((o.closed ? 1 : 0) != g_closed_shown)
     REXGPU_INFO("[DOCK] the left hand {} on {}", o.closed ? "closed" : "opened", dkparts::ZoneKey(o.zone));
@@ -361,7 +456,7 @@ void NoteHeldItem(uint32_t vtable, uint32_t cls, uint32_t number) {
 bool TwoHandAim(const float right_pt[3], const float right_ax[3][3], const float left_pt[3], float out[3][3]) {
   std::lock_guard<std::mutex> lock(g_mu);
   const bool was = g_two_active == 1;
-  g_two_valid = LongHeld() && g_docked && g_zone_shown == dkparts::kGrip && dktwo::Aim(right_pt, right_ax, left_pt, g_set.spot[dkparts::kGrip], g_two, g_two_ax);
+  g_two_valid = LongHeld() && g_docked && g_zone_shown == dkparts::kGrip && dktwo::Aim(right_pt, right_ax, left_pt, g_eff.spot[dkparts::kGrip], g_two, g_two_ax);
   g_two_active = g_two_valid ? 1 : 0;
   if (g_two_valid) {
     ++g_two_frames;

@@ -36,6 +36,7 @@ set(DARKNESSRECOMP_SOURCES
     src/vr_gun_parts.cpp
     src/vr_gun_model.cpp
     src/vr_gun_model_logic.cpp
+    src/vr_gun_table.cpp
     src/vr_one_gun.cpp
     src/vr_zones_link.cpp
     src/vr_evp_link.cpp

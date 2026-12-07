@@ -1,0 +1,134 @@
+// Tests for vr_gun_table.cpp (2026-12-07, DRK-027). See README.txt.
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+
+#include "../../src/vr_gun_table.h"
+
+namespace {
+int g_fail = 0, g_pass = 0;
+void Check(bool ok, const char* what) {
+  std::printf("  %s %s\n", ok ? "PASS" : "FAIL", what);
+  ok ? ++g_pass : ++g_fail;
+}
+bool Near(float a, float b, float tol) { return std::fabs(a - b) <= tol; }
+
+// a skeleton's pivots with only the table's two telling bones set (the rest 0, as the game's root bones are)
+int FindOwn(const dkgt::Gun& g, float shift = 0.0f) {
+  float piv[dkgt::kMaxNodes][3] = {};
+  for (int k = 0; k < 2; ++k)
+    if (g.pivot_bone[k] >= 0)
+      for (int a = 0; a < 3; ++a) piv[g.pivot_bone[k]][a] = g.pivot[k][a] + shift;
+  return dkgt::Find(g.nodes, piv);
+}
+
+// an item matrix for a model whose axes are given in the controller's axes (rows right, back, up of `ax`), its origin
+// `t` in the controller's axes, the controller at `pt`
+void Item(const float pt[3], const float ax[3][3], const float model_in_ctl[3][3], const float t[3], float scale, float m[16]) {
+  std::memset(m, 0, 16 * sizeof(float));
+  for (int a = 0; a < 3; ++a)
+    for (int i = 0; i < 3; ++i) {
+      float v = 0.0f;
+      for (int k = 0; k < 3; ++k) v += model_in_ctl[a][k] * ax[k][i];
+      m[4 * a + i] = scale * v;
+    }
+  for (int i = 0; i < 3; ++i) m[12 + i] = pt[i] + t[0] * ax[0][i] + t[1] * ax[1][i] + t[2] * ax[2][i];
+  m[15] = 1.0f;
+}
+}  // namespace
+
+int main() {
+  std::printf("the table\n");
+  bool every_found = true, grips_live = true, long_ranges = true;
+  for (int i = 0; i < dkgt::Count(); ++i) {
+    const dkgt::Gun& g = dkgt::At(i);
+    every_found = every_found && FindOwn(g) == i;
+    grips_live = grips_live && g.zone[0].on && g.zone[0].live;
+    if (g.fore_x[1] > g.fore_x[0])
+      long_ranges = long_ranges && g.zone[0].at[0] >= g.fore_x[0] && g.zone[0].at[0] <= g.fore_x[1];
+  }
+  Check(every_found, "every gun is found from its own skeleton, and as itself (no two alike)");
+  Check(grips_live, "every gun has a live front grip / grip handle (RE8: every gun the left hand can hold)");
+  Check(long_ranges, "a long gun's front grip sits inside its fore-end range");
+  Check(FindOwn(dkgt::At(0), 0.2f) == 0, "pivots 0.2 off still find the pistol");
+  Check(FindOwn(dkgt::At(0), 0.4f) == -1, "pivots 0.4 off do not");
+  {
+    float piv[dkgt::kMaxNodes][3] = {};
+    Check(dkgt::Find(5, piv) == -1, "a 5-bone skeleton with nothing where a gun has its parts: none");
+    Check(dkgt::Find(7, piv) == -1, "a bone count no gun has: none");
+  }
+  bool pistols_as_before = true;
+  for (int i = 0; i < dkgt::Count(); ++i) {
+    const dkgt::Gun& g = dkgt::At(i);
+    if (g.kind == dkgt::kPistol)
+      pistols_as_before = pistols_as_before && g.hand_space && g.zone[1].live && g.zone[2].live;
+  }
+  Check(pistols_as_before, "the magazine pistols keep the worn spots and their live slide and well");
+  bool rev = false;
+  for (int i = 0; i < dkgt::Count(); ++i)
+    if (dkgt::At(i).kind == dkgt::kRevolver) rev = !dkgt::At(i).zone[1].on && !dkgt::At(i).zone[2].on;
+  Check(rev, "the revolver: a grip handle, no slide, no magazine well (RE8)");
+  int pump = -1;
+  for (int i = 0; i < dkgt::Count(); ++i)
+    if (dkgt::At(i).kind == dkgt::kPumpShotgun) pump = i;
+  Check(pump >= 0 && std::strcmp(dkgt::At(pump).zone[0].label, "pump") == 0 && !dkgt::At(pump).zone[1].on,
+        "the pump shotgun: the pump IS the front grip, no second zone on it (RE8 2026-11-01)");
+
+  std::printf("where the model sits in the hand\n");
+  const float pt[3] = {100.0f, -40.0f, 25.0f};
+  const float s = std::sqrt(0.5f);
+  const float ax[3][3] = {{s, s, 0}, {-s, s, 0}, {0, 0, 1}};          // the controller turned 45 degrees about up
+  const float model_in_ctl[3][3] = {{0, -1, 0}, {-1, 0, 0}, {0, 0, 1}};   // x = ahead (-back), y = the gun's left (-right), z = up
+  const float t[3] = {0.3f, -0.5f, -1.2f};
+  float m[16];
+  Item(pt, ax, model_in_ctl, t, 1.0f, m);
+  dkgt::Rel rel;
+  dkgt::Learn(&rel, m, pt, ax);
+  Check(rel.samples == 1 && Near(rel.t[0], 0.3f, 1e-4f) && Near(rel.t[1], -0.5f, 1e-4f) && Near(rel.t[2], -1.2f, 1e-4f),
+        "the first sample is taken whole: the origin in the controller's axes");
+  Check(Near(rel.rot[1][0], -1.0f, 1e-4f) && Near(rel.rot[0][1], -1.0f, 1e-4f) && Near(rel.rot[2][2], 1.0f, 1e-4f),
+        "and the model's axes along the controller's");
+  Check(dkgt::Sane(rel), "a gun at the grip, barrel ahead: sane");
+  float spot[3];
+  const float fore[3] = {12.3f, 0.0f, 1.8f};
+  dkgt::ToHand(rel, fore, spot);
+  Check(Near(spot[0], 0.3f, 1e-4f) && Near(spot[1], -0.5f - 12.3f, 1e-4f) && Near(spot[2], -1.2f + 1.8f, 1e-4f),
+        "the assault rifle's front grip: 12.3 ahead, 1.8 up from the model's origin");
+  const float side[3] = {0.0f, 1.0f, 0.0f};
+  dkgt::ToHand(rel, side, spot);
+  Check(Near(spot[0], 0.3f - 1.0f, 1e-4f), "the model's +y is the controller's -right here");
+  float bmin = 0, bmax = 0;
+  int rifle = -1;
+  for (int i = 0; i < dkgt::Count(); ++i)
+    if (std::strcmp(dkgt::At(i).file, "ass_automatic.xmd") == 0) rifle = i;
+  Check(rifle >= 0 && dkgt::ForeRange(dkgt::At(rifle), rel, &bmin, &bmax) && Near(bmin, -0.5f - 15.0f, 1e-4f) &&
+            Near(bmax, -0.5f - 9.5f, 1e-4f),
+        "its fore-end range in the controller's back coordinate (15 and 9.5 ahead)");
+  Check(!dkgt::ForeRange(dkgt::At(0), rel, &bmin, &bmax), "the pistol has no fore-end range");
+
+  const float t2[3] = {0.5f, -0.5f, -1.2f};
+  Item(pt, ax, model_in_ctl, t2, 1.0f, m);
+  dkgt::Learn(&rel, m, pt, ax);
+  Check(Near(rel.t[0], 0.3f + dkgt::kRelBlend * 0.2f, 1e-4f) && rel.samples == 2, "a later sample moves it by kRelBlend");
+
+  dkgt::Rel far;
+  const float tf[3] = {0.0f, -20.0f, 0.0f};
+  Item(pt, ax, model_in_ctl, tf, 1.0f, m);
+  dkgt::Learn(&far, m, pt, ax);
+  Check(!dkgt::Sane(far), "an origin 20 units away: not a gun in this hand");
+  dkgt::Rel back;
+  const float rev_ctl[3][3] = {{0, 1, 0}, {1, 0, 0}, {0, 0, 1}};   // barrel toward the player
+  Item(pt, ax, rev_ctl, t, 1.0f, m);
+  dkgt::Learn(&back, m, pt, ax);
+  Check(!dkgt::Sane(back), "a barrel pointing back at the player: not sane");
+  dkgt::Rel big;
+  Item(pt, ax, model_in_ctl, t, 2.0f, m);
+  dkgt::Learn(&big, m, pt, ax);
+  Check(!dkgt::Sane(big) && Near(big.scale, 2.0f, 1e-3f) && Near(big.rot[1][0], -1.0f, 1e-4f),
+        "a scaled item matrix: the axes still unit, the scale kept and not sane");
+  Check(!dkgt::Sane(dkgt::Rel{}), "nothing learned: not sane");
+  Check(std::strcmp(dkgt::KindName(dkgt::kDrumShotgun), "drum shotgun") == 0, "kind names");
+
+  std::printf("PASSES=%d FAILS=%d\n", g_pass, g_fail);
+  return g_fail == 0 ? 0 : 1;
+}

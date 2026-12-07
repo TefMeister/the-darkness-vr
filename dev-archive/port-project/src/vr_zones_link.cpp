@@ -37,7 +37,9 @@ extern "C" {
 #include <string>
 #include <thread>
 
+#include "vr_gun_model.h"
 #include "vr_gun_parts.h"
+#include "vr_gun_table.h"
 #include "vr_one_gun.h"
 
 namespace {
@@ -122,9 +124,23 @@ bool FindNumber(const std::string& s, size_t from, size_t to, const std::string&
   return true;
 }
 
+// "key": true / false inside s[from, to) (2026-12-07, DRK-027: a zone's "on", RE8's zones.json switch)
+bool FindBool(const std::string& s, size_t from, size_t to, const std::string& key, bool* out) {
+  const std::string want = "\"" + key + "\"";
+  const size_t at = s.find(want, from);
+  if (at == std::string::npos || at >= to) return false;
+  size_t i = s.find(':', at + want.size());
+  if (i == std::string::npos || i >= to) return false;
+  ++i;
+  while (i < to && (s[i] == ' ' || s[i] == '\t' || s[i] == '\r' || s[i] == '\n')) ++i;
+  if (s.compare(i, 4, "true") == 0) { *out = true; return true; }
+  if (s.compare(i, 5, "false") == 0) { *out = false; return true; }
+  return false;
+}
+
 // One group's ("default" or a gun's number) grip zone: which of its numbers are there.
 struct Entry {
-  bool offset = false, radius = false;
+  bool offset = false, radius = false, has_on = false, on = true;
   float x = 0, y = 0, z = 0, r = 0;
 };
 
@@ -135,6 +151,7 @@ Entry ReadEntry(const std::string& s, const std::string& group, const char* zone
   const bool hx = FindNumber(s, za, zb, "x", &e.x), hy = FindNumber(s, za, zb, "y", &e.y), hz = FindNumber(s, za, zb, "z", &e.z);
   e.offset = hx || hy || hz;   // taken together once any is set; a missing one is 0, as the window writes all three
   e.radius = FindNumber(s, za, zb, "r", &e.r);
+  e.has_on = FindBool(s, za, zb, "on", &e.on);
   return e;
 }
 
@@ -150,6 +167,9 @@ void Apply(const std::string& text, uint32_t gun, int zone) {
   const float x = off.offset ? off.x : built.x_m, y = off.offset ? off.y : built.y_m, z = off.offset ? off.z : built.z_m;
   const float r = rad.radius && rad.r > 0.0f ? rad.r : built.r_m;
   dkgun::ZoneSet(zone, x, y, z, r);
+  // 2026-12-07 (DRK-027): a gun placed on its model takes only its OWN entry's numbers ("default" is the pistols'
+  // spots); "on" the gun's own, else every gun's, else on
+  dkgun::ZoneOwn(zone, own.offset, own.radius, own.has_on ? own.on : all.has_on ? all.on : true);
   ++g_reads;
   std::snprintf(g_text, sizeof(g_text), "%s, gun %u: x %.3f y %.3f z %.3f r %.3f m (%s offsets, %s size)", key, gun, x, y, z, r,
                 own.offset ? "the gun's own" : all.offset ? "all guns'" : "built-in",
@@ -166,15 +186,19 @@ void WriteState(const std::wstring& dir) {
     dkgun::ZoneGet(z, &now);
     gun = now.gun;
     docked = docked || now.docked;
-    char one[160];
-    std::snprintf(one, sizeof(one), "%s{\"key\":\"%s\",\"on\":%s,\"r_cm\":%.1f,\"hand_cm\":%.1f}", z ? "," : "",
-                  dkparts::ZoneKey(z), now.gun != 0u ? "true" : "false", now.r_m * kCmPerMetre,
-                  now.gun != 0u ? now.hand_m * kCmPerMetre : -1.0f);
+    if (!now.on) continue;   // 2026-12-07 (DRK-027): a zone this gun does not have is not listed
+    char one[200];
+    std::snprintf(one, sizeof(one), "%s{\"key\":\"%s\",\"label\":\"%s\",\"on\":%s,\"r_cm\":%.1f,\"hand_cm\":%.1f}",
+                  zones.empty() ? "" : ",", dkparts::ZoneKey(z), now.label != nullptr ? now.label : "",
+                  now.gun != 0u ? "true" : "false", now.r_m * kCmPerMetre, now.gun != 0u ? now.hand_m * kCmPerMetre : -1.0f);
     zones += one;
-    only += std::string(z ? "," : "") + "\"" + dkparts::ZoneKey(z) + "\"";
+    only += std::string(only.empty() ? "" : ",") + "\"" + dkparts::ZoneKey(z) + "\"";
   }
-  char head[96];
-  std::snprintf(head, sizeof(head), "{\"game\":\"the-darkness\",\"gun\":%u,\"spot\":%d,", gun, docked ? 1 : 0);
+  dkgt::Rel rel;
+  const int gi = dkgunmodel::HeldGun(&rel);
+  char head[200];
+  std::snprintf(head, sizeof(head), "{\"game\":\"the-darkness\",\"gun\":%u,\"gun_name\":\"%s\",\"spot\":%d,", gun,
+                gi >= 0 ? dkgt::At(gi).name : "", docked ? 1 : 0);
   WriteWhole(dir + L"zones_state.json", std::string(head) + "\"only\":[" + only + "],\"zones\":[" + zones + "]}");
 }
 

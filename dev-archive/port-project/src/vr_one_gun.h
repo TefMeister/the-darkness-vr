@@ -39,10 +39,22 @@ struct ZoneNow {
   float hand_m;      // the left controller's distance from the spot at the last hand solve
   uint32_t gun;      // the model in the right hand's held-item record (0 = no gun out)
   bool docked;       // docked on THIS zone
+  // 2026-12-07 (DRK-027, vr_gun_table.h): the gun in hand has this zone at all (an unknown gun: every zone, as before),
+  // and what the part is on it ("pump", "bolt", ...; "" = the zone's old name)
+  bool on;
+  const char* label;
 };
 void ZoneGet(int zone, ZoneNow* out);
 void ZoneBuiltIn(int zone, ZoneNow* out);             // the port's own numbers (what RESET in the window gives)
 void ZoneSet(int zone, float x_m, float y_m, float z_m, float r_m);
+// 2026-12-07 (DRK-027): whether those numbers are the gun's OWN in zones.json (its number's entry) or only "default" /
+// built in, and the gun's "on" for the zone there (true when the file says nothing). A gun placed on its model
+// (vr_gun_table.h) takes its own entry's numbers, and the model's place otherwise ("default" is the pistols' spots).
+void ZoneOwn(int zone, bool own_spot, bool own_r, bool on);
+// 2026-12-07 (DRK-027): the right controller as the last hand solve placed the gun from (its point and axes as rows
+// {right, back, up}, the two-hand turn included). False = none in the last kHandFreshMs, or it was moving (then a draw
+// a frame later would not match it).
+bool LastHandFrame(float pt[3], float ax[3][3]);
 // The hand hook hands over its world units per metre (ik.scale) and the right hand's gun (record A's model).
 void NoteHand(float units_per_metre, uint32_t right_gun_model);
 

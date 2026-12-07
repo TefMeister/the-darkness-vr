@@ -40,10 +40,13 @@ extern "C" {
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <mutex>
 
 #include "vr_gun_model.h"
 #include "vr_gun_model_logic.h"
+#include "vr_gun_table.h"
 #include "vr_hand_reload.h"
+#include "vr_one_gun.h"
 
 namespace {
 
@@ -72,6 +75,17 @@ float g_pivot_shown[2][3] = {};
 int32_t g_left_shown = 0, g_mag_gun_shown = 1;
 char g_text[160] = "not started";
 std::atomic<int> g_log{0};
+
+// ---- 2026-12-07 (DRK-027): which gun the drawn right hand holds, and where its model sits in that hand ----
+constexpr int64_t kGunFreshMs = 500;          // a gun not drawn for this long is not in the hand any more
+constexpr int kRelLogAt = 30;                 // the place is logged once this many samples are in (about half a second)
+std::mutex g_gun_mu;                          // the draw thread writes, the hand hook reads
+int g_gun = -1;                               // dkgt index of the right hand's gun
+int64_t g_gun_ms = -1;
+dkgt::Rel g_rel;
+int32_t g_gun_shown = -1;                     // gunmodel.gun
+uint32_t g_rel_samples = 0;                   // gunmodel.rel_n
+char g_gun_text[200] = "no gun seen yet";     // gunmodel.gun_text
 
 thread_local int tl_role = dkgunmodel::kNoRole;
 thread_local bool tl_done = false;
@@ -141,9 +155,55 @@ bool IsPistol(uint8_t* base, uint32_t skel) {
   return fits || g_any == 1;
 }
 
+// Which gun this skeleton is (vr_gun_table.h): its bone count and every bone's pivot.
+int Identify(uint8_t* base, uint32_t skel) {
+  const uint32_t block = REX_LOAD_U32(skel + kSkelNodes);
+  if (block == 0u) return -1;
+  const uint32_t nodes = REX_LOAD_U32(block);
+  if (nodes == 0u || nodes > static_cast<uint32_t>(dkgt::kMaxNodes)) return -1;
+  float piv[dkgt::kMaxNodes][3] = {};
+  for (uint32_t b = 0; b < nodes; ++b)
+    for (int i = 0; i < 3; ++i) piv[b][i] = GuestFloat(base, block + kNodeFirst + kNodeSize * b + 4u * i);
+  return dkgt::Find(static_cast<int>(nodes), piv);
+}
+
+// The right hand's gun was drawn with this item matrix: note which gun it is and learn where it sits in the hand.
+void NoteRightGun(int gun, const float item[16]) {
+  float pt[3], ax[3][3];
+  const bool still = dkgun::LastHandFrame(pt, ax);
+  std::lock_guard<std::mutex> lock(g_gun_mu);
+  if (gun != g_gun) {
+    g_gun = gun;
+    g_rel = dkgt::Rel{};
+    g_rel_samples = 0;
+    std::snprintf(g_gun_text, sizeof(g_gun_text), "%s", gun >= 0 ? dkgt::At(gun).name : "a gun not in the table (the old zones)");
+    REXGPU_INFO("[GUNS] in the drawn right hand: {}{}{}", g_gun_text, gun >= 0 ? ", a " : "", gun >= 0 ? dkgt::KindName(dkgt::At(gun).kind) : "");
+  }
+  g_gun_ms = NowMs();
+  g_gun_shown = gun;
+  if (gun < 0 || !still) return;
+  dkgt::Learn(&g_rel, item, pt, ax);
+  g_rel_samples = static_cast<uint32_t>(g_rel.samples);
+  if (g_rel.samples == kRelLogAt) {
+    const bool sane = dkgt::Sane(g_rel);
+    std::snprintf(g_gun_text, sizeof(g_gun_text),
+                  "%s: its origin %.2f right %.2f back %.2f up of the right grip, barrel along back %.2f, scale %.2f: %s",
+                  dkgt::At(gun).name, g_rel.t[0], g_rel.t[1], g_rel.t[2], g_rel.rot[1][0], g_rel.scale,
+                  sane ? "its zones ride on it" : "NOT a gun held in this hand: the old zones");
+    REXGPU_INFO("[GUNS] {}", g_gun_text);
+  }
+}
+
 }  // namespace
 
 namespace dkgunmodel {
+
+int HeldGun(dkgt::Rel* rel) {
+  std::lock_guard<std::mutex> lock(g_gun_mu);
+  if (g_gun < 0 || g_gun_ms < 0 || NowMs() - g_gun_ms > kGunFreshMs) return -1;
+  if (rel != nullptr) *rel = g_rel;
+  return g_gun;
+}
 
 void RegisterVars() {
   static std::atomic<bool> done{false};
@@ -169,6 +229,9 @@ void RegisterVars() {
   bridge_var("gunmodel.left", BRIDGE_I32, &g_left_shown, 0, "1 while the left-hand record is drawn as a magazine");
   bridge_var("gunmodel.mag_in_gun", BRIDGE_I32, &g_mag_gun_shown, 0, "1 while a magazine sits in the gun (the look only)");
   bridge_var_str("gunmodel.text", g_text, sizeof(g_text), 0, "the gun model's last event");
+  bridge_var("gunmodel.gun", BRIDGE_I32, &g_gun_shown, 0, "the drawn right hand's gun in vr_gun_table.cpp's list (-1 = not in it)");
+  bridge_var("gunmodel.rel_n", BRIDGE_U32, &g_rel_samples, 0, "samples of where that gun's model sits in the right hand");
+  bridge_var_str("gunmodel.gun_text", g_gun_text, sizeof(g_gun_text), 0, "the gun in the right hand and where its model sits");
 }
 
 void NoteParts(float slide_back, float well_in) {
@@ -209,6 +272,11 @@ REX_HOOK_RAW(sub_821D3DA0) {
   const uint32_t made = state != 0u ? REX_LOAD_U32(state + kStateInstance) : 0u;   // the instance the caller made
   __imp__sub_821D3DA0(ctx, base);
   if (ctx.r3.u32 == 0u || skel == 0u || state == 0u || world == 0u) return;
+  if (role == dkgunmodel::kRightGun) {   // 2026-12-07 (DRK-027): every gun, before the pistol's own parts below
+    float item[16];
+    LoadMatrix(base, world, item);
+    NoteRightGun(Identify(base, skel), item);
+  }
   if (!IsPistol(base, skel)) {
     if (g_other_model++ == 0u) {
       char what[150];

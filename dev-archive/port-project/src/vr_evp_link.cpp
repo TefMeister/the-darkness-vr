@@ -111,7 +111,7 @@ void WriteState(const std::wstring& file) {
     dkgun::ZoneGet(z, &now);
     gun = now.gun;
     docked = docked || now.docked;
-    if (now.gun == 0u) continue;   // no gun out: no zones to list
+    if (now.gun == 0u || !now.on) continue;   // no gun out: no zones to list; 2026-12-07 (DRK-027): nor one this gun lacks
     char one[160];
     std::snprintf(one, sizeof(one), "%s{\"id\":\"%s\",\"w\":[0,0,0],\"r\":%.4f,\"fitted\":true,\"hand_m\":%.4f}",
                   zones.empty() ? "" : ",", dkparts::ZoneKey(z), now.r_m, now.hand_m);
