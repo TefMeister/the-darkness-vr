@@ -273,6 +273,11 @@ REX_HOOK_RAW(sub_823F9B00) {
     }
     const float fz = f[2] > 1.0f ? 1.0f : (f[2] < -1.0f ? -1.0f : f[2]);
     dkctl::NoteGamePitch(std::asin(fz) * 57.29578f);
+    {   // 2026-12-07 (DRK-028): the body follows the headset; it reads the game's own camera before the head turns it
+      float pos[3];
+      for (uint32_t i = 0; i < 3u; ++i) pos[i] = LoadGuestFloat(base, out + 48u + 4u * i);
+      dkbody::Frame(f, r, pos);
+    }
     dkctl::GuestTick(base);
     const float flat = std::sqrt(f[0] * f[0] + f[1] * f[1]);
     // The Creeping Dark's ride (vr_snake_view.cpp, ctl.snake_level, off by default): level on walls and ceilings too.

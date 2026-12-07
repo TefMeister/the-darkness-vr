@@ -29,6 +29,7 @@
 #include "vr_heads.h"
 #include "vr_body_touch.h"
 #include "vr_bridge.h"
+#include "vr_body_turn.h"
 #include "vr_ctl.h"
 #include "vr_wide_view.h"
 #include "vr_xr_head.h"
@@ -493,6 +494,18 @@ class BridgePadDriver final : public rex::input::InputDriver {
               out->gamepad.thumb_rx = axis(p.rx);
               out->gamepad.thumb_ry = axis(p.ry);
             }
+            // 2026-12-07 (DRK-028, vr_body_turn.cpp): the body turns after the head and steps after the headset, through
+            // the game's own sticks; the player's own stick always wins
+            if (in_level) {
+              float brx = 0.0f, blx = 0.0f, bly = 0.0f;
+              if (dkbody::Pad(p.rx, p.lx, p.ly, &brx, &blx, &bly)) {
+                if (std::fabs(p.rx) <= kXrStickDead && brx != 0.0f) out->gamepad.thumb_rx = axis(brx);
+                if (std::fabs(p.lx) <= kXrStickDead && std::fabs(p.ly) <= kXrStickDead && (blx != 0.0f || bly != 0.0f)) {
+                  out->gamepad.thumb_lx = axis(blx);
+                  out->gamepad.thumb_ly = axis(bly);
+                }
+              }
+            }
             if (in_level && g_no_pitch == 1 && g_level == 1) out->gamepad.thumb_ry = axis(LevelStick());
             return X_ERROR_SUCCESS;
           }
@@ -515,6 +528,18 @@ class BridgePadDriver final : public rex::input::InputDriver {
             out->gamepad.thumb_ry = (in_level && g_no_pitch == 1) ? int16_t(0) : axis(ax[5]);
           }
           if (in_level && g_no_pitch == 1 && g_level == 1) out->gamepad.thumb_ry = axis(LevelStick());
+          // 2026-12-07 (DRK-028, vr_body_turn.cpp): the body turns after the head and steps after the headset, through
+          // the game's own sticks; the player's own stick always wins
+          if (in_level) {
+            float brx = 0.0f, blx = 0.0f, bly = 0.0f;
+            if (dkbody::Pad(ax[4], ax[2], ax[3], &brx, &blx, &bly)) {
+              if (std::fabs(ax[4]) <= kXrStickDead && brx != 0.0f) out->gamepad.thumb_rx = axis(brx);
+              if (std::fabs(ax[2]) <= kXrStickDead && std::fabs(ax[3]) <= kXrStickDead && (blx != 0.0f || bly != 0.0f)) {
+                out->gamepad.thumb_lx = axis(blx);
+                out->gamepad.thumb_ly = axis(bly);
+              }
+            }
+          }
         }
       }
     }

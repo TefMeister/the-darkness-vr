@@ -36,6 +36,7 @@ extern "C" {
 }
 
 #include "vr_xr_head.h"
+#include "vr_body_turn.h"
 #include "vr_wide_view.h"
 #include "vr_begone.h"
 
@@ -143,6 +144,11 @@ void SampleHands(const float o[4], const float p[3]) {
   if (const AimFn af = AimSampler(); !af || !af(id, h.aim[0], h.aim[1])) h.flags &= ~0x300u;
   dkbg::Hand(0, (h.flags & 0x02u) != 0u, h.grip[0]);   // BeG0nE: one line per controller read
   dkbg::Hand(1, (h.flags & 0x20u) != 0u, h.grip[1]);
+  // 2026-12-07 (DRK-028): the room turned back by what the body turned by itself, the controllers about the head
+  for (int k = 0; k < 2; ++k) {
+    dkbody::TurnPose(h.grip[k], p);
+    dkbody::TurnPose(h.aim[k], p);
+  }
   for (int i = 0; i < 4; ++i) h.head_q[i] = o[i];
   for (int i = 0; i < 3; ++i) h.head_p[i] = p[i];
   std::lock_guard<std::mutex> lock(g_hands_mu);
@@ -188,6 +194,12 @@ uint32_t Sample() {
       for (int i = 0; i < 4; ++i) o[i] = g_fly_q0[i];
       for (int i = 0; i < 3; ++i) p[i] = g_fly_p0[i];
     }
+  }
+  // 2026-12-07 (DRK-028, vr_body_turn.cpp): the raw head for the step's neck, then the room turned back by what the
+  // body turned by itself, before the hands, the picture and everything else see this head
+  if (ok) {
+    dkbody::NoteRawHead(o, p);
+    dkbody::TurnQuat(o);
   }
   if (ok) SampleHands(o, p);
   if (ok) {

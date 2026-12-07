@@ -122,6 +122,7 @@
 #include <rex/hook.h>
 
 #include "vr_xr_head.h"
+#include "vr_body_turn.h"
 #include "vr_wide_view.h"
 #include "vr_begone.h"
 #include "vr_ctl.h"
