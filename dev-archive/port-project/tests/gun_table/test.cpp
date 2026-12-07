@@ -43,12 +43,13 @@ int main() {
   for (int i = 0; i < dkgt::Count(); ++i) {
     const dkgt::Gun& g = dkgt::At(i);
     every_found = every_found && FindOwn(g) == i;
-    grips_live = grips_live && g.zone[0].on && g.zone[0].live;
+    // 2026-12-07 (Tefa: "switch to village way please"): magazine pistols have no front grip, the magazine is the hold
+    grips_live = grips_live && (g.kind == dkgt::kPistol ? (!g.zone[0].on && g.zone[2].live) : (g.zone[0].on && g.zone[0].live));
     if (g.fore_x[1] > g.fore_x[0])
       long_ranges = long_ranges && g.zone[0].at[0] >= g.fore_x[0] && g.zone[0].at[0] <= g.fore_x[1];
   }
   Check(every_found, "every gun is found from its own skeleton, and as itself (no two alike)");
-  Check(grips_live, "every gun has a live front grip / grip handle (RE8: every gun the left hand can hold)");
+  Check(grips_live, "every gun has a live front grip / grip handle, the magazine pistols the magazine instead (Village's way)");
   Check(long_ranges, "a long gun's front grip sits inside its fore-end range");
   Check(FindOwn(dkgt::At(0), 0.2f) == 0, "pivots 0.2 off still find the pistol");
   Check(FindOwn(dkgt::At(0), 0.4f) == -1, "pivots 0.4 off do not");

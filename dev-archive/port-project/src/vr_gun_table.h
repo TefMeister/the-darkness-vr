@@ -19,7 +19,8 @@
 // what is read from its shape [inferred-static]: the pump is the part on the tube under the barrel that only slides,
 // the magazine the part hanging under the receiver, the cocking handle the small part on the side.
 //
-// THE PISTOLS keep the zones Tefa wore and tuned around the right hand (2026-11-30: the front grip 6 cm down and 3 cm
+// THE PISTOLS (2026-12-07, Tefa: "switch to village way please"): no front grip, the left hand holds the magazine, as
+// on Village. Their slide and magazine keep the zones Tefa wore and tuned around the right hand (2026-11-30: the front grip 6 cm down and 3 cm
 // right): `hand_space`, the old dkparts spots, nothing moves for them. Every other gun's zones are placed on its model
 // and carried to the right hand by where the game draws that model (Rel below), so a zone sits on the part whatever the
 // gun's length.

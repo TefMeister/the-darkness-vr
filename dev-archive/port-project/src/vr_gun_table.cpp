@@ -18,16 +18,19 @@ constexpr ZoneDef kOff = {false, false, {0, 0, 0}, 0, ""};
 constexpr ZoneDef kHandLive(const char* label) { return ZoneDef{true, true, {0, 0, 0}, 0, label}; }
 
 const Gun kGuns[] = {
-    // ---- the pistols: the zones Tefa wore, around the right hand (dkparts' spots), all live as before ----
+    // ---- the magazine pistols: the slide and the magazine around the right hand (dkparts' spots), live as before. NO
+    // front grip: Tefa 2026-12-07 "switch to village way please" (Village 2026-10-30: "for pistols ... left hand actually
+    // grips the mag itself"): the support hand holds the magazine (the well zone, which catches an empty hand while the
+    // gun holds its magazine, DRK-025) ----
     // gun_1911: bone 2 the slide (x -0.86..6.00), bone 4 the magazine (z down to -3.03); the one the 2026-12-02 parts are built for
     {"gun_1911.xmd", "the pistol (1911)", kPistol, 5, {2, 4}, {{1.89f, 0, 1.06f}, {0.33f, 0, 0.77f}}, true,
-     {kHandLive("front grip"), kHandLive("slide"), kHandLive("magazine well")}, {0, 0}},
+     {kOff, kHandLive("slide"), kHandLive("magazine")}, {0, 0}},
     // gun_50cal: bone 3 the slide (x -1.52..5.10, z 0.72..2.25), bone 4 the magazine (z down to -3.12), bone 2 the hammer
     {"gun_50cal.xmd", "the .50 pistol", kPistol, 5, {3, 4}, {{1.15f, 0, 1.60f}, {0.32f, 0, 1.31f}}, true,
-     {kHandLive("front grip"), kHandLive("slide"), kHandLive("magazine well")}, {0, 0}},
+     {kOff, kHandLive("slide"), kHandLive("magazine")}, {0, 0}},
     // gun_so2: the slide (x -1.17..4.25, z 0.42..1.58, pivot 1.42 / 1.13), the magazine (z down to -2.69, pivot 0.32 / 0.77)
     {"gun_so2.xmd", "the SO2 pistol", kPistol, 4, {2, 3}, {{1.42f, 0, 1.13f}, {0.32f, 0, 0.77f}}, true,
-     {kHandLive("front grip"), kHandLive("slide"), kHandLive("magazine well")}, {0, 0}},
+     {kOff, kHandLive("slide"), kHandLive("magazine")}, {0, 0}},
     // ---- guns held like a pistol with no slide or magazine to work: the grip handle only (RE8: revolvers) ----
     // gun_revolver_01..03 (14 bones, all three the same skeleton): bone 4 the cylinder (x 2.68..3.92), bone 5..11 its chambers
     {"gun_revolver_01.xmd", "the revolver", kRevolver, 14, {2, 3}, {{0.83f, 0, 1.21f}, {3.67f, 0.12f, 0.73f}}, true,
