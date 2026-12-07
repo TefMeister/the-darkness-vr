@@ -91,3 +91,13 @@ b050 / b055; that is Tefa's call (asked).
 - Every other gun's recognition (the table's pivots are the files'; the 1911's matched the running game to 0.01 on
   2026-12-02) and its place in the hand.
 - How it feels (Tefa).
+
+## 6. Port b078: the magazine pistols the Village way (2026-12-07 19:5x)
+
+Tefa, asked whether the pistol keeps its front grip or goes Village's way: *"switch to village way please"*. In
+`vr_gun_table.cpp` the 1911, the .50 and the SO2 have no front grip any more; their "well" zone (labelled "magazine")
+is the left hand's hold: it catches an empty hand while the gun holds its magazine (DRK-025's rule), takes a magazine in
+as before, and B with the hand there still catches the magazine in the palm. The revolvers and the Mauser keep their grip
+handle (Village: revolvers have no magazine to hold). Tests 23 of 23, compiled; test copy `build-test-b078`, not run,
+not installed. Where the hand sits on the magazine is the well's old spot (the bottom of the handle, a first guess on
+2026-11-30): for the Grip Zones window once it is worn.
