@@ -49,6 +49,7 @@ extern "C" {
 
 #include <windows.h>
 
+#include "vr_gun_lineup.h"
 #include "vr_hand_pose.h"
 
 namespace {
@@ -194,6 +195,7 @@ void Start() {
   if (done) return;
   done = true;
   Load();
+  dklineup::Start();   // 2026-12-07 late (DRK-027): each gun's own right-hand pose
   UpdateText();
   bridge_var("pose.on", BRIDGE_I32, &g_mode, 1, "1 = pose mode (the hands show the game's angle until lined up)");
     bridge_var("pose.auto", BRIDGE_I32, &g_auto, 1, "1 = the slot follows the held gun by itself (0 = empty hands)");
@@ -359,6 +361,18 @@ bool HandRows(int hand, const float h[3][3], const float c[3][3], float out[3][3
     UpdateText();
   }
   if (g_mode && !g_lined[hand]) return false;   // pose mode: the game's own angle until this hand is lined up
+  // 2026-12-07 late (DRK-027, port b080): the right hand holding a gun of the table (drawn in it in the last half
+  // second, vr_gun_model.cpp) takes that gun's own pose, the barrel along the controller's line (vr_gun_lineup.cpp),
+  // unless its slot was lined up by hand (Tefa's pose wins). Slot 0 counts as "no gun pose": the held-gun word that
+  // picks the slot read 0 with the riot shotgun, the tactical rifle and the SMG in hand [verified-live 2026-12-07].
+  if (hand == 1 && !g_mode && g_have[0][1] && (g_set == 0 || !g_have[g_set][1])) {
+    float own[3][3];
+    if (dklineup::RightPose(g_o[0][1], own)) {
+      for (int k = 0; k < 3; ++k)
+        for (int i = 0; i < 3; ++i) out[k][i] = own[k][0] * c[0][i] + own[k][1] * c[1][i] + own[k][2] * c[2][i];
+      return true;
+    }
+  }
   if (!g_have[g_set][hand]) {
     // a gun slot not lined up yet: the empty hands' pose (slot 0), left as it is (no turns are applied to it here)
     if (g_set == 0 || !g_have[0][hand]) return false;

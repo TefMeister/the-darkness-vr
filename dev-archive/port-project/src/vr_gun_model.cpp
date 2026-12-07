@@ -85,7 +85,7 @@ int64_t g_gun_ms = -1;
 dkgt::Rel g_rel;
 int32_t g_gun_shown = -1;                     // gunmodel.gun
 uint32_t g_rel_samples = 0;                   // gunmodel.rel_n
-char g_gun_text[200] = "no gun seen yet";     // gunmodel.gun_text
+char g_gun_text[400] = "no gun seen yet";     // gunmodel.gun_text (2026-12-07 b079: the full learned place too)
 
 thread_local int tl_role = dkgunmodel::kNoRole;
 thread_local bool tl_done = false;
@@ -184,13 +184,19 @@ void NoteRightGun(int gun, const float item[16]) {
   if (gun < 0 || !still) return;
   dkgt::Learn(&g_rel, item, pt, ax);
   g_rel_samples = static_cast<uint32_t>(g_rel.samples);
-  if (g_rel.samples == kRelLogAt) {
+  // b079: the text is refreshed every kRelLogAt samples with the whole learned place (rot[k][a] = model axis a along
+  // the controller's axis k: k = right, back, up; a = barrel x, side y, up z), so a run can read it at any time; the
+  // log line is written once, at the first kRelLogAt.
+  if (g_rel.samples % kRelLogAt == 0) {
     const bool sane = dkgt::Sane(g_rel);
+    const float(&r)[3][3] = g_rel.rot;
     std::snprintf(g_gun_text, sizeof(g_gun_text),
-                  "%s: its origin %.2f right %.2f back %.2f up of the right grip, barrel along back %.2f, scale %.2f: %s",
-                  dkgt::At(gun).name, g_rel.t[0], g_rel.t[1], g_rel.t[2], g_rel.rot[1][0], g_rel.scale,
+                  "%s: origin %.2f right %.2f back %.2f up of the right grip; barrel x -> %.2f %.2f %.2f, side y -> %.2f %.2f "
+                  "%.2f, up z -> %.2f %.2f %.2f (right back up); scale %.2f; n %d: %s",
+                  dkgt::At(gun).name, g_rel.t[0], g_rel.t[1], g_rel.t[2], r[0][0], r[1][0], r[2][0], r[0][1], r[1][1],
+                  r[2][1], r[0][2], r[1][2], r[2][2], g_rel.scale, g_rel.samples,
                   sane ? "its zones ride on it" : "NOT a gun held in this hand: the old zones");
-    REXGPU_INFO("[GUNS] {}", g_gun_text);
+    if (g_rel.samples == kRelLogAt) REXGPU_INFO("[GUNS] {}", g_gun_text);
   }
 }
 

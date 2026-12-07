@@ -101,3 +101,62 @@ as before, and B with the hand there still catches the magazine in the palm. The
 handle (Village: revolvers have no magazine to hold). Tests 23 of 23, compiled; test copy `build-test-b078`, not run,
 not installed. Where the hand sits on the magazine is the well's old spot (the bottom of the handle, a first guess on
 2026-11-30): for the Grip Zones window once it is worn.
+
+## 7. The b078 run, and port b081: every gun its own hand pose, the barrel along the controller (2026-12-07 19:2x-19:5x, session alone, Opus)
+
+Pretend headset (OpenXR Simulator + VR Bench), NY3_Mansion, `dk_place.py --keep`. Logs kept at `%TEMP%\dk-b079`,
+`dk-b080`, `dk-b081` (game content, off GitHub). Port b079 = b078 + `gunmodel.gun_text` with the whole learned place
+(all nine axis numbers, the origin, the sample count; refreshed every 30 samples).
+
+**Step 1, is the shotgun really there? Yes, and the reason is the hand, not the shotgun** `[verified-live 2026-12-07,
+simulator, n=1 run, 8 weapon numbers]`. The learned place is steady (thousands of samples, axes unit length and square)
+and the same shape for every gun: the barrel (model +x) points **28 degrees right** of the controller's barrel line for
+the pistol (1911) and the SMG (`0.47 right -0.88 back 0.00 up`), **34-35 degrees right** for both shotguns and both
+rifles (`0.56 -0.83 0.00`), and every gun is rolled (its up `-0.50 / -0.62` toward the right). So the pump zone sat ON
+the drawn pump (14 cm right of the line because the whole gun is turned). Why: the hand poser's gun slots 1-8 hold no
+pose of their own (`pose.text` "saved: left no right no"), so every gun is held with the EMPTY HANDS' pose (slot 0),
+and the game holds a gun with the wrist turned. This fits Tefa's "hands and guns aim a little to the right"
+(2026-11-28) and the pistol's front grip worn "3 cm too much to left" (2026-11-30: 6.5 cm ahead at 28 degrees is 3 cm).
+Also seen: right after a give the game holds a long gun differently (21 degrees, not 34) until it is put away and drawn
+again.
+
+**Step 2** (combat shotgun, `dk_two.py 5.41 -12 -5.35 8`, foreground): `[DOCK] the left hand docked on grip`, `dock.zone`
+0, `[TWO] the long gun is now aimed by both hands (item #21)`, `two.active` 1. Pass.
+
+**Step 3** (`give.set 2`, then `dk_gun_places.py`, a new tool): told apart and placed (`guns.placed` 1): the combat
+shotgun, the riot shotgun, the assault rifle, the tactical rifle, the SMG; the 1911 (hand-space zones, `guns.placed`
+0 as built). Weapon numbers 9 and 10 draw the assault rifle's model too (`gun.model_a` 1021 for 13, 9, 10). **Not
+reached:** the revolver, the .50, the SO2, the Mauser, the WW1 rifle: `holster.want 1` always brings the 1911 (all the
+pistols share number 1), and no other number drew the WW1 rifle.
+
+**Step 4** (the 1911, Village's way): LG at the old front grip spot: no dock (`dock.zone` -1, `two.active` 0); LG on the
+magazine: `[DOCK] docked on well`, `dock.zone` 2; B there (`dk_two.py ... --b`, new): `[EJECT] ... caught in the palm`,
+`reload.own` 1; pushed back up: `the gun's own magazine pushed back in`. Pass.
+
+**Port b080 / b081: each gun its own right-hand pose** (`vr_gun_lineup.cpp` new, `dkgt::LineUp` in `vr_gun_table.cpp`,
+`vr_hand_pose.cpp`). The hand's rows are O x C and the gun's are A x hand, so the learned place is A x O; the pose
+O' = O x rot x kAligned = A^T x kAligned lays the barrel along the controller's line, upright (Village's way), and is
+the same whatever slot 0 holds. Taken by itself the first time a gun has been held for 300 samples (about 2 s), kept in
+`dk_gun_lineup.txt` beside the game (one line per gun), used from the first frame at later launches. A slot Tefa lines
+up by hand in the poser keeps his pose. `guns.lineup` (`DK_VR_GUN_LINEUP`, default 1; 2 = not the pistols; 0 = off),
+`guns.lineup_redo` (take the held gun's again), `guns.lineup_text`. Tests `tests/gun_table` 26/26
+`[verified-numerically 2026-12-07]`. b080 missed three guns: the held-gun word that picks the pose slot read 0 (empty
+hands) with the riot shotgun, the tactical rifle and the SMG in hand; b081 counts slot 0 as "no gun pose".
+- b081 run `[verified-live 2026-12-07, simulator, n=1 run]`: every gun reached reads `barrel x -> 0.00 -1.00 0.00, up z
+  -> 0.00 0.00 1.00` (the 1911, the SMG, both shotguns, both rifles). The riot shotgun was first taken in the give's hold
+  (0.19 right after); `guns.lineup_redo` with it held took it again: along the line.
+- With the shotgun straight, its pump zone sits 4 cm left, 29 cm ahead and 9 cm below the right controller (was 14 cm
+  right, 13 cm below).
+- **Installed:** `build-home-xr-b081` (the Desktop icon picks it; b075's headset script with `DK_GIVE=long`, Tefa's
+  hand poses kept, `dk_gun_lineup.txt` with the six guns). Saved build `gun zones/v0.1.0-b068`.
+
+**Not established (for the wear):**
+- How it looks and feels: the guns now point where the hand points, so Jackie's hand is turned against the empty
+  hands' pose (Tefa can fine-tune a gun's slot in the poser; that pose then wins).
+- **Where the long guns sit along the hand:** the shotgun's and the rifles' grip top (the model's origin) is about 12 cm
+  BELOW the right controller, the pistol's 3.5 cm above. Whether the drawn right hand is on the long gun's grip, or the
+  gun hangs below it, needs eyes: in-game pictures of the hands came out as sleeves (the bridge's `shot` does show the
+  game's frame, both eyes; the head turn did not reach it).
+- The give's hold (21 degrees): whether a gun picked up in the world comes in that hold too; a pose taken in it is off
+  by about 13 degrees (`guns.lineup_redo` fixes it).
+- The revolvers, the .50, the SO2, the Mauser, the WW1 rifle: recognition, place and line-up.

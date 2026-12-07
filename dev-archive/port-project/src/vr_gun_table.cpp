@@ -162,4 +162,12 @@ bool ForeRange(const Gun& g, const Rel& rel, float* back_min, float* back_max) {
   return true;
 }
 
+void LineUp(const Rel& rel, const float o_used[3][3], float o_out[3][3]) {
+  float ot[3][3];   // O_used * rot
+  for (int h = 0; h < 3; ++h)
+    for (int a = 0; a < 3; ++a) ot[h][a] = o_used[h][0] * rel.rot[0][a] + o_used[h][1] * rel.rot[1][a] + o_used[h][2] * rel.rot[2][a];
+  for (int h = 0; h < 3; ++h)
+    for (int j = 0; j < 3; ++j) o_out[h][j] = ot[h][0] * kAligned[0][j] + ot[h][1] * kAligned[1][j] + ot[h][2] * kAligned[2][j];
+}
+
 }  // namespace dkgt

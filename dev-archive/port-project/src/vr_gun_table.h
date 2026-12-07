@@ -87,4 +87,15 @@ void ToHand(const Rel& rel, const float model_pt[3], float spot[3]);
 // side and height; false = not a long gun
 bool ForeRange(const Gun& g, const Rel& rel, float* back_min, float* back_max);
 
+// 2026-12-07 late (DRK-027, port b080): THE GUN'S OWN HAND POSE. Measured live [verified-live 2026-12-07, simulator]:
+// with the empty hands' pose (the hand poser's slot 0, which every gun has used), the game draws the pistol and the SMG
+// with their barrels 28 degrees to the right of the controller's barrel line (and rolled), the shotguns and rifles
+// 34-35 degrees: the game holds a gun with the wrist turned. The hand's rows are O * C (vr_hand_pose.cpp: O = the hand
+// in the controller's axes, C = the controller's axes in the world), the gun's are A * hand (A = the game's own hold),
+// so rel's rows (rot transposed) are A * O_used. The pose that lays the gun's barrel along the controller's line
+// (model +x along -back, model +z along up, model +y to the left: kAligned, the model's axes are a mirror set) is
+// O' = O_used * rot * kAligned = A^T * kAligned (the same whatever slot 0 holds).
+constexpr float kAligned[3][3] = {{0.0f, -1.0f, 0.0f}, {-1.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 1.0f}};
+void LineUp(const Rel& rel, const float o_used[3][3], float o_out[3][3]);
+
 }  // namespace dkgt

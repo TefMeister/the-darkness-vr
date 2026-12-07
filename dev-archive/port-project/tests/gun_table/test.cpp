@@ -130,6 +130,50 @@ int main() {
   Check(!dkgt::Sane(dkgt::Rel{}), "nothing learned: not sane");
   Check(std::strcmp(dkgt::KindName(dkgt::kDrumShotgun), "drum shotgun") == 0, "kind names");
 
+  std::printf("the gun's own hand pose (port b080)\n");
+  {
+    // the place measured live 2026-12-07 for the shotguns (model axes in the controller's right, back, up)
+    const float seen[3][3] = {{0.56f, -0.83f, 0.0f}, {-0.55f, -0.37f, -0.75f}, {-0.62f, -0.42f, 0.66f}};
+    // an empty-hands pose: 25 degrees about the controller's up, then 10 about its right
+    const float cy = std::cos(0.436f), sy = std::sin(0.436f), cx = std::cos(0.175f), sx = std::sin(0.175f);
+    const float o_used[3][3] = {{cy, sy * cx, sy * sx}, {-sy, cy * cx, cy * sx}, {0.0f, -sx, cx}};
+    const float pt[3] = {10.0f, 20.0f, 30.0f};
+    const float ax[3][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
+    const float t[3] = {-1.2f, -2.3f, -3.9f};
+    float item[16];
+    Item(pt, ax, seen, t, 1.0f, item);
+    dkgt::Rel rel;
+    for (int i = 0; i < 40; ++i) dkgt::Learn(&rel, item, pt, ax);
+    float o2[3][3];
+    dkgt::LineUp(rel, o_used, o2);
+    // A = seen * o_used^T (the game's hold); the gun under the new pose = A * o2 must be kAligned
+    float a[3][3], g[3][3];
+    for (int i = 0; i < 3; ++i)
+      for (int j = 0; j < 3; ++j) a[i][j] = seen[i][0] * o_used[j][0] + seen[i][1] * o_used[j][1] + seen[i][2] * o_used[j][2];
+    for (int i = 0; i < 3; ++i)
+      for (int j = 0; j < 3; ++j) g[i][j] = a[i][0] * o2[0][j] + a[i][1] * o2[1][j] + a[i][2] * o2[2][j];
+    bool aligned = true, ortho = true;
+    for (int i = 0; i < 3; ++i)
+      for (int j = 0; j < 3; ++j) {
+        if (!Near(g[i][j], dkgt::kAligned[i][j], 0.03f)) aligned = false;
+        const float d = o2[i][0] * o2[j][0] + o2[i][1] * o2[j][1] + o2[i][2] * o2[j][2];
+        if (!Near(d, i == j ? 1.0f : 0.0f, 0.03f)) ortho = false;
+      }
+    Check(aligned, "the shotgun under its own pose: barrel along the controller's line, upright");
+    Check(ortho, "its pose is a turn (rows unit length, square to each other)");
+    // the same pose whatever the empty hands' pose was: O' = A^T * kAligned
+    const float id[3][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
+    dkgt::Rel rel2;
+    float item2[16], o3[3][3];
+    Item(pt, ax, a, t, 1.0f, item2);   // what rel reads with the identity pose: A itself
+    for (int i = 0; i < 40; ++i) dkgt::Learn(&rel2, item2, pt, ax);
+    dkgt::LineUp(rel2, id, o3);
+    bool same = true;
+    for (int i = 0; i < 3; ++i)
+      for (int j = 0; j < 3; ++j)
+        if (!Near(o3[i][j], o2[i][j], 0.03f)) same = false;
+    Check(same, "the gun's pose does not depend on the empty hands' pose it was measured under");
+  }
   std::printf("PASSES=%d FAILS=%d\n", g_pass, g_fail);
   return g_fail == 0 ? 0 : 1;
 }
