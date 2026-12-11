@@ -214,6 +214,23 @@ void RegisterVars() {
   static std::atomic<bool> done{false};
   if (done.exchange(true)) return;
   bridge_var("holster.on", BRIDGE_I32, &g_on, 1, "1 = the right grip at a body spot takes that spot's weapon out");
+  // 2026-12-11 (DRK-039, the Enhanced VR Presence port, step 2): the four spots' places and the reach, tunable (the app's
+  // Game tab keeps what is changed and puts it back at the next start). Metres from the head, turning with its left / right.
+  static const char* const kSpotVar[dkhol::kSpots] = {"rhip", "rshoulder", "lshoulder", "lhip"};
+  static const char* const kSpotSay[dkhol::kSpots] = {"the right hip spot", "the right shoulder spot", "the left shoulder spot", "the left hip spot (also the magazine pouch)"};
+  static char names[dkhol::kSpots][3][40], helps[dkhol::kSpots][3][120];
+  for (int k = 0; k < dkhol::kSpots; ++k) {
+    float* v[3] = {&g_set.spot[k].right_m, &g_set.spot[k].up_m, &g_set.spot[k].forward_m};
+    const char* axis[3] = {"right", "up", "fwd"};
+    const char* say[3] = {"to the right of the head (minus = left)", "above the head (minus = below: a hip is about -0.35)", "in front of the head (minus = behind)"};
+    for (int a = 0; a < 3; ++a) {
+      std::snprintf(names[k][a], sizeof(names[k][a]), "holster.%s_%s", kSpotVar[k], axis[a]);
+      std::snprintf(helps[k][a], sizeof(helps[k][a]), "%s: metres %s", kSpotSay[k], say[a]);
+      bridge_var(names[k][a], BRIDGE_F32, v[a], 1, helps[k][a]);
+    }
+  }
+  bridge_var("holster.enter", BRIDGE_F32, &g_set.enter_m, 1, "the hand counts as in a spot this near it, metres");
+  bridge_var("holster.leave", BRIDGE_F32, &g_set.leave_m, 1, "and stays in it until this far, metres");
   bridge_var("holster.id0", BRIDGE_I32, &g_id[0], 1, "the right hip's weapon: the item's number (+ 320; pistols = 1; 0 = empty)");
   bridge_var("holster.id1", BRIDGE_I32, &g_id[1], 1, "the right shoulder's weapon (item number; 0 = empty)");
   bridge_var("holster.id2", BRIDGE_I32, &g_id[2], 1, "the left shoulder's weapon (item number; 0 = empty)");

@@ -117,9 +117,9 @@ void WriteState(const std::wstring& file) {
                   zones.empty() ? "" : ",", dkparts::ZoneKey(z), now.r_m, now.hand_m);
     zones += one;
   }
-  char head[200];
+  char head[260];   // 2026-12-11 (DRK-039): "tabs" = the app's tabs this port answers (the app shows the others as not yet)
   std::snprintf(head, sizeof(head),
-                "{\"game\":\"the-darkness\",\"gun\":%u,\"puppet\":false,\"fly\":%s,\"hands\":true,\"lg\":false,\"step\":0,"
+                "{\"game\":\"the-darkness\",\"tabs\":[\"zones\",\"freeze\",\"game\"],\"gun\":%u,\"puppet\":false,\"fly\":%s,\"hands\":true,\"lg\":false,\"step\":0,"
                 "\"steps\":0,\"mag\":0,\"dock\":%d,\"zone\":\"\",",
                 gun, dkxr::FlyNow() ? "true" : "false", docked ? 1 : 0);
   // THE PLACES, for the app's "Look at the gun", "Look at left hand" and "round" (they fly round a place). Given in the
