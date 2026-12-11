@@ -111,6 +111,9 @@ constexpr int64_t kHandFreshMs = 100;            // the hand solve the draw lear
 constexpr float kHandStill = 0.5f;               // and the right controller moved less than this since the one before (world units, ~1 cm)
 bool g_own_spot[dkparts::kZones] = {}, g_own_r[dkparts::kZones] = {};
 bool g_on_file[dkparts::kZones] = {true, true, true};
+std::atomic<int> g_app_zone{dkparts::kNone};      // 2026-12-11 (DRK-039): the zone the app holds the left hand on
+std::atomic<bool> g_app_lg{false};
+uint32_t g_app_solves = 0;                       // dock.app_solves
 dkparts::Settings g_eff = kBuiltIn;              // the zones as the last DockStep used them (the window and the two-hand aim read these)
 bool g_eff_on[dkparts::kZones] = {true, true, true};
 const char* g_eff_label[dkparts::kZones] = {"", "", ""};
@@ -190,6 +193,7 @@ void RegisterVars() {
   bridge_var("gun.drawn_cd", BRIDGE_U32, &g_drawn_cd, 0, "the drawn body's ClientData of the player's kind, last met by a character drawer");
   bridge_var("gun.dump", BRIDGE_I32, &g_dump, 1, "test: 1 = write who asks for the held items to the log once ([GUNWHO])");
   bridge_var("gun.noask", BRIDGE_U32, &g_noask, 1, "test: bit k = every call of [GUNWHO] ask row k is answered 'nothing held'");
+  bridge_var("dock.app_solves", BRIDGE_U32, &g_app_solves, 0, "hand solves where Enhanced VR Presence held the left hand on a zone");
   bridge_var("dock.on", BRIDGE_I32, &g_dock_on, 1, "1 = the left grip docks the left hand on the gun in the right hand");
   bridge_var("dock.x", BRIDGE_F32, &g_set.spot[dkparts::kGrip][0], 1, "the front-grip spot from the right grip, to the gun's right (world units, about inches; minus = left)");
   bridge_var("dock.y", BRIDGE_F32, &g_set.spot[dkparts::kGrip][1], 1, "the front-grip spot along the barrel (+ = back toward you)");
@@ -318,12 +322,30 @@ void NotePlayerKind(uint32_t cd) {
   g_player_ms[slot] = now;
 }
 
+void AppHold(int zone, bool lg) {
+  g_app_zone.store(zone >= 0 && zone < dkparts::kZones ? zone : dkparts::kNone, std::memory_order_relaxed);
+  g_app_lg.store(lg, std::memory_order_relaxed);
+}
+
+int AppHoldZone() { return g_app_zone.load(std::memory_order_relaxed); }
+
 bool DockStep(bool gun_held, const float right_pt[3], const float right_ax[3][3], const float left_ax[3][3], float left_pt[3]) {
   RegisterVars();
   std::lock_guard<std::mutex> lock(g_mu);
   dkparts::In in{};
+  // 2026-12-11 (DRK-039): the app holds the left hand on a zone: the zone's middle, as the last solve placed it on the
+  // gun, IS the left controller's place for this solve (before anything below reads it), and the app's grip counts
+  const int app_zone = g_app_zone.load(std::memory_order_relaxed);
+  const bool app = gun_held && app_zone >= 0 && app_zone < dkparts::kZones && g_eff_on[app_zone];
+  if (app) {
+    for (int i = 0; i < 3; ++i)
+      left_pt[i] = right_pt[i] + g_eff.spot[app_zone][0] * right_ax[0][i] + g_eff.spot[app_zone][1] * right_ax[1][i] +
+                   g_eff.spot[app_zone][2] * right_ax[2][i];
+    ++g_app_solves;
+  }
+  const bool grip_held = (g_pad.load(std::memory_order_relaxed) & kLeftGrip) != 0u || (app && g_app_lg.load(std::memory_order_relaxed));
   // only with one gun: with the pair out, the left hand holds its own pistol and the grip + trigger fires it
-  in.grip = g_dock_on == 1 && g_one == 1 && (g_pad.load(std::memory_order_relaxed) & kLeftGrip) != 0u;
+  in.grip = g_dock_on == 1 && g_one == 1 && grip_held;
   in.trigger = in.grip && g_lt.load(std::memory_order_relaxed) > kTriggerClosed;
   in.gun = gun_held;
   // 2026-11-30 (Tefa: the magazine from the left hip): with a magazine in hand only the well catches; without one

@@ -23,6 +23,7 @@ set(DARKNESSRECOMP_SOURCES
     src/vr_hand_ik.cpp
     src/vr_hand_pose.cpp
     src/vr_hand_poser_link.cpp
+    src/vr_gun_poses.cpp
     src/vr_wide_view.cpp
     src/vr_plain_clear.cpp
     src/vr_no_velocity.cpp
@@ -38,6 +39,7 @@ set(DARKNESSRECOMP_SOURCES
     src/vr_gun_model_logic.cpp
     src/vr_gun_table.cpp
     src/vr_gun_lineup.cpp
+    src/vr_gun_aim.cpp
     src/vr_body_turn.cpp
     src/vr_body_turn_logic.cpp
     src/vr_one_gun.cpp

@@ -1,7 +1,10 @@
 // The Darkness VR: the link to the Hand Poser window (DRAFT 2026-11-15, plan step 2). See vr_hand_poser_link.cpp.
 #pragma once
 
+#include <array>
 #include <cstdint>
+#include <map>
+#include <string>
 
 struct PPCContext;
 
@@ -21,5 +24,17 @@ void AfterIk(PPCContext& ctx, uint8_t* base, uint32_t skel, uint32_t si);
 // The held-gun number (vr_hand_pose.cpp's pose.held): reported to the window as "gun <n>" ("" for 0 = empty hands),
 // so Hand Poser keeps one pose per gun by itself.
 void NoteGun(uint32_t value);
+
+// 2026-12-11 (DRK-039, Enhanced VR Presence's Hand poses tab; vr_gun_poses.cpp picks the files):
+// ParsePose: one pose file's text ({"joints": {"L_IndexF1": [x, y, z], ...}}, degrees, the angles this file's
+//   EulerToRows takes) -> that hand's finger bones in radians, added to *out. False = not readable now (half-written).
+// SetFilePoses: the joints the files hold from now on (both hands; empty = none). The Hand Poser window's own holds
+//   (command.json) win over them. Applied while poser.files = 1 (the default; DK_POSES=0 switches it off).
+// Fingers: a hand's 15 finger joints as last drawn, local degrees x y z each, in the APP's order (Index 1-3, Middle,
+//   Ring, Pinky, Thumb); app_hand 0 = left, 1 = right. False = not seen in the last two seconds.
+inline constexpr int kFingerNumbers = 45;
+bool ParsePose(const std::string& text, bool left, std::map<int, std::array<float, 3>>* out);
+void SetFilePoses(const std::map<int, std::array<float, 3>>& held);
+bool Fingers(int app_hand, float out[kFingerNumbers]);
 
 }  // namespace dkposer

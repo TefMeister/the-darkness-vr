@@ -21,6 +21,14 @@ void NotePlayerKind(uint32_t client_data);
 bool DockStep(bool gun_held, const float right_pt[3], const float right_ax[3][3], const float left_ax[3][3], float left_pt[3]);
 // The rotation hook: the axes the left hand takes while docked (riding with the gun). False = not docked.
 bool DockAxes(float out[3][3]);
+// 2026-12-11 (DRK-039, Enhanced VR Presence's Grip zones rows; PORTING.md step 9): THE APP HOLDS THE LEFT HAND ON A ZONE.
+// zone = dkparts::kGrip / kSlide / kWell, or dkparts::kNone = the hand is its controller's again; lg = the app says the
+// left grip is held. While a zone is held and a gun is out, DockStep takes the zone's middle (as its last solve placed
+// it) for the left controller's place, and the app's grip beside the real one: the dock's own rules then run on that
+// hand exactly as on a worn one (the same swap as Village's puppet.h). vr_evp_link.cpp sets it from evp.json and
+// clears it when the app is gone.
+void AppHold(int zone, bool lg);
+int AppHoldZone();   // the zone held now, or dkparts::kNone
 // 2026-12-03 (DRK-024, a long gun in both hands, vr_two_hand_logic.h). The holster readout hands over the right
 // hand's item (its vtable = its class, its + 328 class number, its + 320 number; 0 = none).
 void NoteHeldItem(uint32_t vtable, uint32_t cls, uint32_t number);

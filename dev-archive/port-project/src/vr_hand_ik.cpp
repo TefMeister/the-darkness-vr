@@ -46,6 +46,7 @@ extern "C" {
 #include "vr_begone.h"
 #include "vr_ctl.h"
 #include "vr_one_gun.h"
+#include "vr_gun_aim.h"
 
 namespace {
 
@@ -316,6 +317,8 @@ void QuatToRot(const float q[4], float m[3][3]) {
 }
 
 // A controller's grip, relative to the head, as a world point: laid along the head-turned camera's rows.
+void AxesAsTracked(const dkxr::HandSample& h, int hand, const float rows[16], float out[3][3]);   // below, with the rotation hook
+
 void ControllerPoint(const dkxr::HandSample& h, int hand, const float rows[16], float out[3]) {
   float m[3][3];
   QuatToRot(h.head_q, m);
@@ -325,6 +328,13 @@ void ControllerPoint(const dkxr::HandSample& h, int hand, const float rows[16], 
   for (int i = 0; i < 3; ++i)
     out[i] = rows[kRowPos / 4 + i] + g_scale * (dh[0] * rows[kRowRight / 4 + i] - dh[1] * rows[kRowDown / 4 + i] -
                                                 dh[2] * rows[kRowFwd / 4 + i]);
+  // 2026-12-11 (DRK-039, the Weapon tab's aim, vr_gun_aim.h): the right controller's place as aimed, here where it is
+  // made, so the hand, the dock, the touch and the shot all ride on the same place
+  if (hand == 1 && dkaim::Moves() && (h.flags & kRotValid[1])) {
+    float ax[3][3];
+    AxesAsTracked(h, 1, rows, ax);
+    dkaim::MovePoint(ax, g_scale, out);
+  }
 }
 
 void ControllerAxes(const dkxr::HandSample& h, int hand, const float rows[16], float out[3][3]);   // below, with the rotation hook
@@ -459,10 +469,12 @@ void RegisterRotVars() {
   bridge_var("ik.rot", BRIDGE_I32, &g_rot, 1, "1 = the hands also take the controllers' rotation (src 1)");
   bridge_var("ik.calib", BRIDGE_I32, &g_calib, 1, "1 = line both hands up now (the poser's pose.lineup=3)");
   bridge_var("ik.rot_set", BRIDGE_U32, &g_rot_set, 0, "solves whose hand rotation was written from a controller");
+  dkaim::RegisterVars();   // 2026-12-11 (DRK-039): gunaim.*
 }
 
 // The controller's axes in the world, as rows: out[0] = X (right), out[1] = Y (up), out[2] = F (pointing).
-void ControllerAxes(const dkxr::HandSample& h, int hand, const float rows[16], float out[3][3]) {
+// (On the gun, vr_gun_parts.h: X = its right, Y = along the barrel toward the player, F = its up.)
+void AxesAsTracked(const dkxr::HandSample& h, int hand, const float rows[16], float out[3][3]) {
   float mh[3][3], mg[3][3];
   QuatToRot(h.head_q, mh);
   QuatToRot(h.grip[hand] + 3, mg);
@@ -473,6 +485,13 @@ void ControllerAxes(const dkxr::HandSample& h, int hand, const float rows[16], f
     for (int i = 0; i < 3; ++i)
       out[j][i] = sign * (c[0] * rows[kRowRight / 4 + i] - c[1] * rows[kRowDown / 4 + i] - c[2] * rows[kRowFwd / 4 + i]);
   }
+}
+
+// What every user of a controller's axes gets: as tracked, and for the right hand turned by the Weapon tab's aim
+// (2026-12-11, DRK-039, vr_gun_aim.h): made here once, so the hand, the dock, the two-hand aim and the shot agree.
+void ControllerAxes(const dkxr::HandSample& h, int hand, const float rows[16], float out[3][3]) {
+  AxesAsTracked(h, hand, rows, out);
+  if (hand == 1) dkaim::TurnAxes(out);
 }
 
 }  // namespace

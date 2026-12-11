@@ -41,6 +41,7 @@ extern "C" {
 #include "vr_gun_parts.h"
 #include "vr_gun_table.h"
 #include "vr_one_gun.h"
+#include "vr_gun_aim.h"
 
 namespace {
 
@@ -177,6 +178,18 @@ void Apply(const std::string& text, uint32_t gun, int zone) {
   REXGPU_INFO("[ZONES] a dock spot from the Grip Zones file: {}", g_text);
 }
 
+// 2026-12-11 (DRK-039, Enhanced VR Presence's Weapon tab): zones.json "aim" -> vr_gun_aim.h. The gun's own "aim" object
+// when it has one, else every gun's ("default"), else all zeros: taken whole, as the app writes it (TabWeapon.cs).
+void ApplyAim(const std::string& text, uint32_t gun) {
+  static const char* const kKeys[dkaim::kNumbers] = {"pitch", "yaw", "roll", "x", "y", "z", "size"};
+  float v[dkaim::kNumbers] = {};
+  size_t ga, gb, aa, ab;
+  const bool own = gun != 0u && FindObject(text, 0, text.size(), std::to_string(gun), &ga, &gb) && FindObject(text, ga, gb, "aim", &aa, &ab);
+  if (own || (FindObject(text, 0, text.size(), "default", &ga, &gb) && FindObject(text, ga, gb, "aim", &aa, &ab)))
+    for (int i = 0; i < dkaim::kNumbers; ++i) FindNumber(text, aa, ab, kKeys[i], &v[i]);
+  dkaim::Set(v);
+}
+
 void WriteState(const std::wstring& dir) {
   std::string only, zones;
   uint32_t gun = 0;
@@ -232,6 +245,7 @@ void FileThread() {
         seen = fa.ftLastWriteTime;
         gun_seen = now.gun;
         for (int z = 0; z < dkparts::kZones; ++z) Apply(text, now.gun, z);
+        ApplyAim(text, now.gun);
       }
     }
     WriteState(dir);

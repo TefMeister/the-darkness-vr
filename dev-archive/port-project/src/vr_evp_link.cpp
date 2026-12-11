@@ -35,6 +35,7 @@ extern "C" {
 #include "vr_gun_parts.h"
 #include "vr_one_gun.h"
 #include "vr_xr_head.h"
+#include "vr_gun_poses.h"
 
 namespace {
 
@@ -102,6 +103,34 @@ bool FindBool(const std::string& s, const char* key, bool* out) {
   return false;
 }
 
+// "key": "text" in the same flat object (evp.json's "zone")
+bool FindText(const std::string& s, const char* key, std::string* out) {
+  const std::string want = std::string("\"") + key + "\"";
+  const size_t at = s.find(want);
+  if (at == std::string::npos) return false;
+  const size_t a = s.find('"', s.find(':', at + want.size()));
+  if (a == std::string::npos) return false;
+  const size_t b = s.find('"', a + 1);
+  if (b == std::string::npos) return false;
+  *out = s.substr(a + 1, b - a - 1);
+  return true;
+}
+
+// 2026-12-11 (DRK-039): the app's hold of the left hand on a zone: evp.json "puppet": true with "zone": "grip" / "part" /
+// "well" (the Grip zones rows) and "lg" -> vr_one_gun.h AppHold. Anything else, or the app gone, lets the hand go.
+bool g_hold_lg = false;
+void TakeHold(const std::string& text, bool fresh) {
+  bool puppet = false, lg = false;
+  std::string zone;
+  int z = dkparts::kNone;
+  if (fresh && FindBool(text, "puppet", &puppet) && puppet && FindText(text, "zone", &zone))
+    for (int k = 0; k < dkparts::kZones; ++k)
+      if (zone == dkparts::ZoneKey(k)) z = k;
+  FindBool(text, "lg", &lg);
+  g_hold_lg = z != dkparts::kNone && lg;
+  dkgun::AppHold(z, g_hold_lg);
+}
+
 void WriteState(const std::wstring& file) {
   std::string zones;
   uint32_t gun = 0;
@@ -117,11 +146,13 @@ void WriteState(const std::wstring& file) {
                   zones.empty() ? "" : ",", dkparts::ZoneKey(z), now.r_m, now.hand_m);
     zones += one;
   }
-  char head[260];   // 2026-12-11 (DRK-039): "tabs" = the app's tabs this port answers (the app shows the others as not yet)
+  const bool held = gun != 0u && dkgun::AppHoldZone() != dkparts::kNone;   // the app's hand is on a zone of the gun in hand
+  char head[340];   // 2026-12-11 (DRK-039): "tabs" = the app's tabs this port answers (the app shows the others as not yet)
   std::snprintf(head, sizeof(head),
-                "{\"game\":\"the-darkness\",\"tabs\":[\"zones\",\"freeze\",\"game\"],\"gun\":%u,\"puppet\":false,\"fly\":%s,\"hands\":true,\"lg\":false,\"step\":0,"
-                "\"steps\":0,\"mag\":0,\"dock\":%d,\"zone\":\"\",",
-                gun, dkxr::FlyNow() ? "true" : "false", docked ? 1 : 0);
+                "{\"game\":\"the-darkness\",\"tabs\":[\"zones\",\"poses\",\"weapon\",\"holsters\",\"freeze\",\"game\"],\"gun\":%u,\"puppet\":%s,\"fly\":%s,\"hands\":true,\"lg\":%s,\"step\":0,"
+                "\"steps\":0,\"mag\":0,\"dock\":%d,\"zone\":\"%s\",",
+                gun, held ? "true" : "false", dkxr::FlyNow() ? "true" : "false", held && g_hold_lg ? "true" : "false", docked ? 1 : 0,
+                held ? dkparts::ZoneKey(dkgun::AppHoldZone()) : "");
   // THE PLACES, for the app's "Look at the gun", "Look at left hand" and "round" (they fly round a place). Given in the
   // ROOM (the simulator's metres, +Y up), not in the game's world: the app maps its world to the room from "cam_w" against
   // "hmd_room", so with both the same head the map is the room itself. The drawn hands sit where the controllers are
@@ -139,7 +170,7 @@ void WriteState(const std::wstring& file) {
     if (h.flags & 0x20u) places += seven("gun_w", h.grip[1], h.grip[1] + 3) + seven("rhand_w", h.grip[1], h.grip[1] + 3);
     if (h.flags & 0x02u) places += seven("lhand_w", h.grip[0], h.grip[0] + 3);
   }
-  WriteWhole(file, std::string(head) + places + "\"zones\":[" + zones + "]}\n");
+  WriteWhole(file, std::string(head) + places + dkgposes::StateJson() + "\"zones\":[" + zones + "]}\n");
 }
 
 void FileThread() {
@@ -154,10 +185,12 @@ void FileThread() {
       const uint64_t age = ReadSaid(said, &text);
       bool f = false;
       fly = age <= kStaleMs && FindBool(text, "fly", &f) && f;
+      TakeHold(text, age <= kStaleMs);
       if (tick % kStateEvery == 0) WriteState(state);
       std::snprintf(g_text, sizeof(g_text), "evp.json %s, fly %s",
                     age == ~0ull ? "not there" : age <= kStaleMs ? "fresh" : "old (the app is gone)", fly ? "on" : "off");
     }
+    if (g_on != 1) dkgun::AppHold(dkparts::kNone, false);
     g_fly_said = fly ? 1 : 0;
     dkxr::SetFly(fly);
     if (fly != fly_was) {
@@ -179,6 +212,7 @@ void Start() {
   bridge_var("evp.fly", BRIDGE_I32, &g_fly_said, 0, "1 = the app says the camera flies");
   bridge_var_str("evp.text", g_text, sizeof(g_text), 0, "the link as last seen");
   dkxr::RegisterFlyVars();
+  dkgposes::Start();   // 2026-12-11 (DRK-039): the Hand poses tab's per-gun finger files
   std::thread(FileThread).detach();
   REXGPU_INFO("[EVP] link started, evp.on={}", g_on);
 }

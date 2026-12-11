@@ -47,6 +47,7 @@ extern "C" {
 #include "vr_gun_table.h"
 #include "vr_hand_reload.h"
 #include "vr_one_gun.h"
+#include "vr_gun_aim.h"
 
 namespace {
 
@@ -57,6 +58,7 @@ constexpr uint32_t kInstWorldCount = 60u;     // u16: how many bones that table 
 constexpr uint32_t kSkelNodes = 12u;          // skeleton + this: the node block; + 0 the count, + 16 the 48-byte records
 constexpr uint32_t kNodeFirst = 16u, kNodeSize = 48u;   // a record starts with the bone's pivot (vec4)
 constexpr uint32_t kMatrix = 64u;
+constexpr uint32_t kSizeBonesMax = 64u;       // no gun's skeleton has more bones than this (the Weapon tab's size)
 // the pistol's pivots in its model file (vr_gun_model_logic.h): the slide's and the magazine's
 constexpr float kPivot[2][3] = {{1.89f, 0.0f, 1.06f}, {0.33f, 0.0f, 0.77f}};
 constexpr float kPivotSlack = 0.25f;          // the running game's pivots may sit this far from the file's
@@ -113,6 +115,36 @@ void LoadMatrix(uint8_t* base, uint32_t a, float m[16]) {
 
 void StoreMatrix(uint8_t* base, uint32_t a, const float m[16]) {
   for (int i = 0; i < 16; ++i) StoreGuestFloat(base, a + 4u * i, m[i]);
+}
+
+// 2026-12-11 (DRK-039, the Weapon tab's size, vr_gun_aim.h): THE LAST WRITE on the right-hand gun's matrices: the item's
+// own world matrix made s times as big about its own origin, and with it every bone of its instance (when it has one:
+// an animation playing, or the pistol's instance put back). The place was learned from the unscaled matrix before this.
+uint32_t g_sized = 0;
+float g_size_shown = 1.0f;
+void ScaleAbout(float m[16], const float origin[3], float s) {
+  for (int i = 0; i < 12; ++i) m[i] *= s;
+  for (int i = 0; i < 3; ++i) m[12 + i] = origin[i] + s * (m[12 + i] - origin[i]);
+}
+void SizeRightGun(uint8_t* base, uint32_t state, uint32_t world) {
+  const float s = dkaim::Scale();
+  g_size_shown = s;
+  if (s == 1.0f) return;
+  float item[16], origin[3];
+  LoadMatrix(base, world, item);
+  for (int i = 0; i < 3; ++i) origin[i] = item[12 + i];
+  ScaleAbout(item, origin, s);
+  StoreMatrix(base, world, item);
+  const uint32_t inst = REX_LOAD_U32(state + kStateInstance);
+  const uint32_t table = inst != 0u ? REX_LOAD_U32(inst + kInstWorld) : 0u;
+  const uint32_t count = table != 0u ? REX_LOAD_U16(inst + kInstWorldCount) : 0u;
+  for (uint32_t b = 0; b < count && b < kSizeBonesMax; ++b) {
+    float m[16];
+    LoadMatrix(base, table + kMatrix * b, m);
+    ScaleAbout(m, origin, s);
+    StoreMatrix(base, table + kMatrix * b, m);
+  }
+  ++g_sized;
 }
 
 void Say(const char* what) {
@@ -214,6 +246,8 @@ int HeldGun(dkgt::Rel* rel) {
 void RegisterVars() {
   static std::atomic<bool> done{false};
   if (done.exchange(true)) return;
+  bridge_var("gunmodel.sized", BRIDGE_U32, &g_sized, 0, "draws of the right-hand gun whose size the Weapon tab changed (gunaim.size)");
+  bridge_var("gunmodel.size", BRIDGE_F32, &g_size_shown, 0, "the right-hand gun's size as last drawn: 1 = the game's own");
   bridge_var("gunmodel.on", BRIDGE_I32, &g_on, 1, "1 = the pistol's slide and magazine are moved on the model, a magazine is seen in the left hand");
   bridge_var("gunmodel.stiff", BRIDGE_I32, &g_stiff, 1, "1 = also while the gun plays no animation (an instance is put back for it); 0 = only while one plays");
   bridge_var("gunmodel.any", BRIDGE_I32, &g_any, 1, "test: 1 = any 5-bone model, the pivot test off");
@@ -283,6 +317,11 @@ REX_HOOK_RAW(sub_821D3DA0) {
     LoadMatrix(base, world, item);
     NoteRightGun(Identify(base, skel), item);
   }
+  // 2026-12-11 (DRK-039): whatever path the pistol's own parts take below, the Weapon tab's size is written after it
+  struct SizeLast {
+    uint8_t* base; uint32_t state, world; bool right;
+    ~SizeLast() { if (right) SizeRightGun(base, state, world); }
+  } size_last{base, state, world, role == dkgunmodel::kRightGun};
   if (!IsPistol(base, skel)) {
     if (g_other_model++ == 0u) {
       char what[150];

@@ -106,6 +106,13 @@ std::string g_gun;                                // "" = empty hands
 std::chrono::steady_clock::time_point g_last_call;
 bool g_ever_called = false;
 std::atomic<bool> g_state_now{false};
+// 2026-12-11 (DRK-039, Enhanced VR Presence's Hand poses tab; vr_gun_poses.cpp): joints held by a per-gun pose FILE
+// (command.json's holds win over them), and every finger joint's local angles as last drawn, in the app's order.
+int32_t g_files = 1;                              // poser.files
+std::map<int, std::array<float, 3>> g_file_held;  // bone -> radians
+float g_fingers[2][dkposer::kFingerNumbers] = {}; // [0] the left hand, [1] the right: degrees x y z per joint
+bool g_fingers_ok = false;
+constexpr int kAppFinger[5] = {1, 2, 3, 4, 0};    // the app lists Index, Middle, Ring, Pinky, Thumb; the table Thumb first
 
 // The bone table's names. Hand and finger bones by name, the rest bone_N.
 std::string BoneName(int b) {
@@ -468,8 +475,41 @@ void Start() {
   bridge_var("poser.applied", BRIDGE_U32, &g_applied, 0, "joint turns written so far");
   bridge_var("poser.composes", BRIDGE_U32, &g_composes, 0, "calls to the game's bone composer so far");
   bridge_var_str("poser.text", g_text, sizeof(g_text), 0, "the link's state");
+  if (const char* v = std::getenv("DK_POSES")) g_files = v[0] == '1' ? 1 : 0;
+  bridge_var("poser.files", BRIDGE_I32, &g_files, 1, "1 = a hand on the gun takes the finger pose file made for it (Enhanced VR Presence's Hand poses tab)");
   std::thread(FileThread).detach();
   REXGPU_INFO("[POSER] link started, poser.on={}", g_on);
+}
+
+bool ParsePose(const std::string& text, bool left, std::map<int, std::array<float, 3>>* out) {
+  JParser jp{text.data(), text.data() + text.size()};
+  const JVal root = jp.Val();
+  if (!jp.ok || root.kind != JVal::kObj) return false;   // half-written: the caller keeps what it had
+  const JVal* joints = root.Get("joints");
+  if (!joints || joints->kind != JVal::kObj) return true;
+  for (const auto& kv : joints->obj) {
+    if (kv.first.compare(0, 2, left ? "L_" : "R_") != 0) continue;
+    const int b = BoneOf(kv.first);
+    int root_bone;
+    if (b < 0 || HandOf(b, &root_bone) < 0 || b == kHand[0] || b == kHand[1]) continue;   // fingers only
+    if (kv.second.kind != JVal::kArr || kv.second.arr.size() < 3) continue;                                    // null = not held
+    (*out)[b] = {static_cast<float>(kv.second.arr[0].num / kDeg), static_cast<float>(kv.second.arr[1].num / kDeg),
+                 static_cast<float>(kv.second.arr[2].num / kDeg)};
+  }
+  return true;
+}
+
+void SetFilePoses(const std::map<int, std::array<float, 3>>& held) {
+  std::lock_guard<std::mutex> lock(g_mu);
+  g_file_held = held;
+}
+
+bool Fingers(int app_hand, float out[kFingerNumbers]) {
+  std::lock_guard<std::mutex> lock(g_mu);
+  if (!g_fingers_ok || app_hand < 0 || app_hand > 1) return false;
+  if (std::chrono::steady_clock::now() - g_last_call > std::chrono::milliseconds(kConnectedMs)) return false;
+  std::memcpy(out, g_fingers[app_hand], sizeof(g_fingers[app_hand]));
+  return true;
 }
 
 void NoteGun(uint32_t value) {
@@ -482,9 +522,10 @@ void AfterIk(PPCContext& ctx, uint8_t* base, uint32_t skel, uint32_t si) {
   if (skel == 0u || si == 0u) return;
   std::map<int, std::array<float, 3>> held;
   std::vector<int> want;
+  bool files = false;
   {
     std::lock_guard<std::mutex> lock(g_mu);
-    if (g_on != 1) return;
+    if (g_on != 1 && g_files != 1) return;
     g_last_call = std::chrono::steady_clock::now();
     g_ever_called = true;
     if (!g_parent_live) {
@@ -493,8 +534,12 @@ void AfterIk(PPCContext& ctx, uint8_t* base, uint32_t skel, uint32_t si) {
       tried_skel = skel;
       if (!ReadLiveSkeleton(base, skel)) return;
     }
-    held = g_held;
-    want = g_want;
+    if (g_files == 1) held = g_file_held;                  // a pose file's joints ...
+    if (g_on == 1) {
+      for (const auto& kv : g_held) held[kv.first] = kv.second;   // ... and over them what the Hand Poser window holds
+      want = g_want;
+    }
+    files = g_files == 1;
   }
   const uint32_t locals = REX_LOAD_U32(si + kSiLocal), worlds = REX_LOAD_U32(si + kSiWorld);
   if (locals == 0u || worlds == 0u) return;
@@ -553,7 +598,19 @@ void AfterIk(PPCContext& ctx, uint8_t* base, uint32_t skel, uint32_t si) {
     rel[b] = {e[0], e[1], e[2]};
   }
 
+  // 4. every finger joint as it is drawn now (local angles, degrees), for the Hand poses tab's sliders
+  float fingers[2][dkposer::kFingerNumbers] = {};
+  if (files)
+    for (int app_hand = 0; app_hand < 2; ++app_hand)
+      for (int f = 0; f < 5; ++f)
+        for (int j = 0; j < 3; ++j) {
+          float m[3][3];
+          ReadRows(base, locals + kBoneBytes * static_cast<uint32_t>(kFingerRoot[1 - app_hand][kAppFinger[f]] + j), m);
+          RowsToEulerDeg(m, &fingers[app_hand][(f * 3 + j) * 3]);
+        }
+
   std::lock_guard<std::mutex> lock(g_mu);
+  if (files) { std::memcpy(g_fingers, fingers, sizeof(g_fingers)); g_fingers_ok = true; }
   g_applied += static_cast<uint32_t>(held.size());
   g_composes += composes;
   g_angles = std::move(angles);
