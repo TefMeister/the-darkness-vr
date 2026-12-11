@@ -11,7 +11,7 @@ rem Refuses when the game is already running. To end: close the app, then close 
 rem `vrbench.py stop`.
 setlocal
 set HERE=%~dp0
-set TEST=C:\NonSteam\the-darkness\build-test-b085
+set TEST=C:\NonSteam\the-darkness\build-test-b086
 set SIM=%USERPROFILE%\github-backups\visceral-re8-vr\dev-archive\rebuild2\tools\sim
 set VB=%USERPROFILE%\github-backups\_lanes-next-wt\plugins\lanes\tools\vrbench\vrbench.py
 tasklist /FI "IMAGENAME eq darknessrecomp.exe" | "%SystemRoot%\System32\find.exe" /I "darknessrecomp.exe" >nul && (echo The Darkness is already running: close it first. & pause & exit /b 1)
@@ -22,10 +22,11 @@ echo Starting The Darkness into NY3_Mansion: about 1.5 minutes. Do not click int
 python "%HERE%dk_place.py" "%TEST%" NY3_Mansion rtv "%TEMP%\dk-evp-start" --keep --at 3
 set PUPPET_CMD=%TEST%\puppet_cmd.json
 set PUPPET_EVP=%TEST%\reframework\data\grip_zones\evp.json
-python "%SIM%\puppet.py" set right=0.2,1.4,-0.4,0,0 left=-0.2,1.4,-0.4,0,0 wobble=0 stop=0 >nul
+python "%SIM%\puppet.py" set wobble=0 stop=0 >nul
+python "%SIM%\puppet.py" hold the-darkness >nul
 start "Robot hands (close to stop them)" /min python "%SIM%\puppet.py" run
-timeout /t 2 /nobreak >nul
+"%SystemRoot%\System32\timeout.exe" /t 2 /nobreak >nul
 python "%HERE%dk_evp_gun.py" 1 40
 start "" "%USERPROFILE%\github-backups\enhanced-vr-presence\dist\EnhancedVRPresence.exe" --game "%TEST%"
 echo Done: press "Game left, app right" in Enhanced VR Presence.
-timeout /t 8 >nul
+"%SystemRoot%\System32\timeout.exe" /t 8 >nul
