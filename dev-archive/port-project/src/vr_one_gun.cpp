@@ -74,6 +74,7 @@ const dkparts::Settings kBuiltIn{};
 dkparts::Settings g_set = kBuiltIn;
 constexpr float kTriggerClosed = 0.5f;          // the left trigger past this closes the docked hand
 std::atomic<float> g_lt{0.0f};
+std::atomic<float> g_rt{0.0f};                   // 2026-12-11: the right trigger (the Hand poses tab's spot)
 int32_t g_zone_shown = -1, g_closed_shown = 0;
 float g_back_shown = 0.0f, g_well_in_shown = -1.0f;
 uint32_t g_racks = 0, g_seats = 0;
@@ -251,6 +252,15 @@ void NoteHand(float units_per_metre, uint32_t right_gun_model) {
   g_right_gun = right_gun_model;
 }
 
+bool ZoneSpot(int z, float spot_units[3], float* reach_units, float* units_per_metre) {
+  std::lock_guard<std::mutex> lock(g_mu);
+  if (z < 0 || z >= dkparts::kZones || !g_eff_on[z]) return false;
+  for (int i = 0; i < 3; ++i) spot_units[i] = g_eff.spot[z][i];
+  *reach_units = g_eff.reach[z];
+  *units_per_metre = g_units_per_m;
+  return true;
+}
+
 void ZoneGet(int z, ZoneNow* out) {
   std::lock_guard<std::mutex> lock(g_mu);
   const float u = g_units_per_m;
@@ -303,6 +313,8 @@ bool LastHandFrame(float pt[3], float ax[3][3]) {
 }
 
 void NoteLeftTrigger(float v) { g_lt.store(v, std::memory_order_relaxed); }
+void NoteRightTrigger(float v) { g_rt.store(v, std::memory_order_relaxed); }
+float RightTrigger() { return g_rt.load(std::memory_order_relaxed); }
 
 void NotePad(uint32_t raw_buttons) { g_pad.store(raw_buttons, std::memory_order_relaxed); }
 

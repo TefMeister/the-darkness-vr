@@ -36,6 +36,8 @@ extern "C" {
 #include "vr_one_gun.h"
 #include "vr_xr_head.h"
 #include "vr_gun_poses.h"
+#include "vr_gun_aim.h"
+#include "vr_holsters.h"
 
 namespace {
 
@@ -131,7 +133,35 @@ void TakeHold(const std::string& text, bool fresh) {
   dkgun::AppHold(z, g_hold_lg);
 }
 
+// q * v (OpenXR quaternion x y z w)
+void Rotate(const float q[4], const float v[3], float out[3]) {
+  const float x = q[0], y = q[1], z = q[2], w = q[3];
+  const float tx = 2.0f * (y * v[2] - z * v[1]), ty = 2.0f * (z * v[0] - x * v[2]), tz = 2.0f * (x * v[1] - y * v[0]);
+  out[0] = v[0] + w * tx + (y * tz - z * ty);
+  out[1] = v[1] + w * ty + (z * tx - x * tz);
+  out[2] = v[2] + w * tz + (x * ty - y * tx);
+}
+
+// 2026-12-11 (DRK-039, for the spheres): a zone's middle in the ROOM (the same space as "gun_w"): the right grip's pose,
+// its axes as the port uses them on the gun (rows right, back, up = the pose's X, Y, minus Z), the Weapon tab's aim laid
+// on, then the zone's spot along them. False = no right controller, or the gun has no such zone.
+bool ZoneRoom(const dkxr::HandSample& h, int z, float out[3]) {
+  float spot[3], reach = 0.0f, units = 0.0f;
+  if (!(h.flags & 0x20u) || !(h.flags & 0x10u) || !dkgun::ZoneSpot(z, spot, &reach, &units) || units <= 1.0f) return false;
+  const float unit[3][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, -1}};
+  float ax[3][3];
+  for (int k = 0; k < 3; ++k) Rotate(h.grip[1] + 3, unit[k], ax[k]);
+  for (int i = 0; i < 3; ++i) out[i] = h.grip[1][i];
+  dkaim::MovePoint(ax, 1.0f, out);
+  dkaim::TurnAxes(ax);
+  for (int k = 0; k < 3; ++k)
+    for (int i = 0; i < 3; ++i) out[i] += spot[k] / units * ax[k][i];
+  return true;
+}
+
 void WriteState(const std::wstring& file) {
+  dkxr::HandSample hs;
+  const bool have_hands = dkxr::LastHands(&hs);
   std::string zones;
   uint32_t gun = 0;
   bool docked = false;
@@ -141,15 +171,17 @@ void WriteState(const std::wstring& file) {
     gun = now.gun;
     docked = docked || now.docked;
     if (now.gun == 0u || !now.on) continue;   // no gun out: no zones to list; 2026-12-07 (DRK-027): nor one this gun lacks
-    char one[160];
-    std::snprintf(one, sizeof(one), "%s{\"id\":\"%s\",\"w\":[0,0,0],\"r\":%.4f,\"fitted\":true,\"hand_m\":%.4f}",
-                  zones.empty() ? "" : ",", dkparts::ZoneKey(z), now.r_m, now.hand_m);
+    char one[200];
+    float w[3] = {0, 0, 0};
+    if (have_hands) ZoneRoom(hs, z, w);
+    std::snprintf(one, sizeof(one), "%s{\"id\":\"%s\",\"w\":[%.4f,%.4f,%.4f],\"r\":%.4f,\"fitted\":true,\"hand_m\":%.4f}",
+                  zones.empty() ? "" : ",", dkparts::ZoneKey(z), w[0], w[1], w[2], now.r_m, now.hand_m);
     zones += one;
   }
   const bool held = gun != 0u && dkgun::AppHoldZone() != dkparts::kNone;   // the app's hand is on a zone of the gun in hand
-  char head[340];   // 2026-12-11 (DRK-039): "tabs" = the app's tabs this port answers (the app shows the others as not yet)
+  char head[360];   // 2026-12-11 (DRK-039): "tabs" = the app's tabs this port answers (the app shows the others as not yet)
   std::snprintf(head, sizeof(head),
-                "{\"game\":\"the-darkness\",\"tabs\":[\"zones\",\"poses\",\"weapon\",\"holsters\",\"freeze\",\"game\"],\"gun\":%u,\"puppet\":%s,\"fly\":%s,\"hands\":true,\"lg\":%s,\"step\":0,"
+                "{\"game\":\"the-darkness\",\"tabs\":[\"zones\",\"poses\",\"weapon\",\"holsters\",\"collision\",\"freeze\",\"game\"],\"gun\":%u,\"puppet\":%s,\"fly\":%s,\"hands\":true,\"lg\":%s,\"step\":0,"
                 "\"steps\":0,\"mag\":0,\"dock\":%d,\"zone\":\"%s\",",
                 gun, held ? "true" : "false", dkxr::FlyNow() ? "true" : "false", held && g_hold_lg ? "true" : "false", docked ? 1 : 0,
                 held ? dkparts::ZoneKey(dkgun::AppHoldZone()) : "");
@@ -170,7 +202,19 @@ void WriteState(const std::wstring& file) {
     if (h.flags & 0x20u) places += seven("gun_w", h.grip[1], h.grip[1] + 3) + seven("rhand_w", h.grip[1], h.grip[1] + 3);
     if (h.flags & 0x02u) places += seven("lhand_w", h.grip[0], h.grip[0] + 3);
   }
-  WriteWhole(file, std::string(head) + places + dkgposes::StateJson() + "\"zones\":[" + zones + "]}\n");
+  // the body spots in the room, for the same head (the Holsters tab's spheres, when something draws them)
+  std::string spots;
+  if (have_hands) {
+    float at[4][3], reach = 0.0f;
+    const char* keys[4];
+    const int n = dkhol::SpotsRoom(hs.head_p, hs.head_q, at, keys, &reach);
+    for (int k = 0; k < n; ++k) {
+      char one[120];
+      std::snprintf(one, sizeof(one), "%s{\"id\":\"%s\",\"w\":[%.4f,%.4f,%.4f],\"r\":%.4f}", k ? "," : "", keys[k], at[k][0], at[k][1], at[k][2], reach);
+      spots += one;
+    }
+  }
+  WriteWhole(file, std::string(head) + places + dkgposes::StateJson() + "\"spots\":[" + spots + "],\"zones\":[" + zones + "]}\n");
 }
 
 void FileThread() {

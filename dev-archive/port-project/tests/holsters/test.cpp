@@ -86,6 +86,18 @@ int main() {
     o = h.Step(At(30, 0, -0.2f, -0.35f, 0.1f, true), s);
     Check(o.pressed == kLeftHip, "head turned 30 right, grip at the left hip: pressed left hip");
   }
+  {   // 2026-12-11 (DRK-039): ToRoom is FromHead the other way: a spot from the head, as a room point, reads back as itself
+    const float yaws[3] = {0.0f, 30.0f, -120.0f};
+    for (float yaw : yaws) {
+      In in = At(yaw, 20, 0, 0, 0, false);
+      float pt[3], last = 0.0f;
+      ToRoom(in.head_p, in.head_q, s.spot[kLeftShoulder], pt);
+      const Place back = FromHead(in.head_p, in.head_q, pt, &last);
+      const Place& want = s.spot[kLeftShoulder];
+      Check(std::fabs(back.right_m - want.right_m) < 1e-4f && std::fabs(back.up_m - want.up_m) < 1e-4f && std::fabs(back.forward_m - want.forward_m) < 1e-4f,
+            "a spot laid into the room and read back from the head is the same spot (head turned, looking down)");
+    }
+  }
   std::printf("FAILS=%d\n", fails);
   return fails;
 }

@@ -22,6 +22,8 @@ namespace {
 
 constexpr int kRowDown = 4, kRowFwd = 8, kRowPos = 12;   // float index of the camera rows (dossier 6d)
 constexpr int kLogMax = 40;
+constexpr float kUnitsPerMetre = 39.37f;   // the hands' world units a metre (ik.scale's own number): collide.* is in metres
+constexpr float kLengthMaxM = 1.0f;         // no collide.* length is ever a metre
 
 int32_t g_on = [] { const char* e = std::getenv("DK_VR_TOUCH"); return e ? std::atoi(e) : 1; }();
 dktouch::Settings g_set;
@@ -76,6 +78,31 @@ void RegisterVars() {
   bridge_var("touch.left_push", BRIDGE_F32, &g_last_push[0], 0, "how far the left hand was moved at the last solve (world units)");
   bridge_var("touch.right_push", BRIDGE_F32, &g_last_push[1], 0, "how far the right hand was moved at the last solve");
   bridge_var_str("touch.text", g_text, sizeof(g_text), 0, "the last new touch");
+  // 2026-12-11 (DRK-039, Enhanced VR Presence's Collision tab; PORTING.md step 10): the same switches and sizes once more
+  // as collide.*, in METRES and with the tags the tab builds its rows from (the name is the sentence up to the colon;
+  // [switch] = a tick box, [m lo..hi] = a slider in cm). The touch.* names above stay for the test scripts.
+  bridge_var("collide.on", BRIDGE_I32, &g_on, 1, "the hands bump into things: 1 = into the body, each other and the gun (each has its own switch) [switch]");
+  bridge_var("collide.body", BRIDGE_I32, &g_set.body, 1, "into the head and chest: 1 = the hands stop at Jackie's head and chest [switch]");
+  bridge_var("collide.hands", BRIDGE_I32, &g_set.hands, 1, "into each other: 1 = the two hands stop at each other [switch]");
+  bridge_var("collide.gun", BRIDGE_I32, &g_set.gun, 1, "into the gun: 1 = the free left hand stops at the gun in the right hand [switch]");
+  struct Length { const char* name; float* units; const char* help; };
+  static const Length kLengths[] = {
+      {"collide.hand", &g_set.hand_r, "the hand ball: the radius of the ball round each hand [m 0.01..0.12]"},
+      {"collide.head", &g_set.head_r, "the head ball: its radius [m 0.05..0.25]"},
+      {"collide.chest", &g_set.chest_r, "the chest: the radius of the chest's shape [m 0.05..0.30]"},
+      {"collide.gun_size", &g_set.gun_r, "the gun's shape: the radius round the gun's line [m 0.01..0.10]"},
+  };
+  for (const Length& l : kLengths)
+    bridge_var_fn(l.name,
+                  [](char* out, size_t room, void* ctx) { std::snprintf(out, room, "%g", *static_cast<float*>(ctx) / kUnitsPerMetre); },
+                  [](const char* text, void* ctx) {
+                    char* end = nullptr;
+                    const float m = std::strtof(text, &end);
+                    if (end == text || !(m > 0.0f) || m > kLengthMaxM) return -1;
+                    *static_cast<float*>(ctx) = m * kUnitsPerMetre;
+                    return 0;
+                  },
+                  l.units, l.help);
 }
 
 void Touch(const float rows[16], const bool have[2], float pts[2][3], bool left, bool gun, const float (*right_ax)[3],

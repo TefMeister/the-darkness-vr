@@ -52,6 +52,7 @@ extern "C" {
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <iterator>
 #include <map>
 #include <mutex>
 #include <string>
@@ -113,6 +114,14 @@ std::map<int, std::array<float, 3>> g_file_held;  // bone -> radians
 float g_fingers[2][dkposer::kFingerNumbers] = {}; // [0] the left hand, [1] the right: degrees x y z per joint
 bool g_fingers_ok = false;
 constexpr int kAppFinger[5] = {1, 2, 3, 4, 0};    // the app lists Index, Middle, Ring, Pinky, Thumb; the table Thumb first
+// 2026-12-11 (port b086): a file's joint is EASED to its angles: when a bone is first held by a file, or its file's
+// angles change, it blends from what it showed to the new angles over kEaseS (smoothstep), as Village does.
+constexpr float kEaseS = 0.12f;
+struct Ease {
+  std::array<float, 3> from{}, to{}, shown{};
+  std::chrono::steady_clock::time_point at;
+};
+std::map<int, Ease> g_ease;                       // bone -> its blend (file-held bones only; the game thread's, under g_mu)
 
 // The bone table's names. Hand and finger bones by name, the rest bone_N.
 std::string BoneName(int b) {
@@ -534,7 +543,33 @@ void AfterIk(PPCContext& ctx, uint8_t* base, uint32_t skel, uint32_t si) {
       tried_skel = skel;
       if (!ReadLiveSkeleton(base, skel)) return;
     }
-    if (g_files == 1) held = g_file_held;                  // a pose file's joints ...
+    if (g_files == 1) {                                    // a pose file's joints, eased ...
+      const auto now = std::chrono::steady_clock::now();
+      const uint32_t locals_now = REX_LOAD_U32(si + kSiLocal);
+      for (auto it = g_ease.begin(); it != g_ease.end();) it = g_file_held.count(it->first) ? std::next(it) : g_ease.erase(it);
+      for (const auto& kv : g_file_held) {
+        auto found = g_ease.find(kv.first);
+        if (found == g_ease.end()) {                       // newly held: from the game's own angles as they are now
+          Ease e;
+          float m[3][3], deg[3] = {0, 0, 0};
+          if (locals_now != 0u) { ReadRows(base, locals_now + kBoneBytes * static_cast<uint32_t>(kv.first), m); RowsToEulerDeg(m, deg); }
+          e.from = {deg[0] / kDeg, deg[1] / kDeg, deg[2] / kDeg};
+          e.to = kv.second;
+          e.at = now;
+          found = g_ease.emplace(kv.first, e).first;
+        } else if (found->second.to != kv.second) {        // the file changed: from what is shown
+          found->second.from = found->second.shown;
+          found->second.to = kv.second;
+          found->second.at = now;
+        }
+        Ease& e = found->second;
+        float t = std::chrono::duration<float>(now - e.at).count() / kEaseS;
+        t = t < 0.0f ? 0.0f : t > 1.0f ? 1.0f : t;
+        t = t * t * (3.0f - 2.0f * t);
+        for (int i = 0; i < 3; ++i) e.shown[i] = e.from[i] + (e.to[i] - e.from[i]) * t;
+        held[kv.first] = e.shown;
+      }
+    }
     if (g_on == 1) {
       for (const auto& kv : g_held) held[kv.first] = kv.second;   // ... and over them what the Hand Poser window holds
       want = g_want;

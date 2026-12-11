@@ -34,6 +34,8 @@ namespace {
 constexpr int kPollMs = 200;              // the gun, the spot and the files looked at this often (Village: 0.2 s)
 constexpr size_t kFileMax = 64u * 1024u;
 constexpr const char* kAnyGun = "any gun";
+constexpr const char* kTriggerSpot = "trigger pulled";   // the right hand's one spot (Village's name for it)
+constexpr float kTriggerPulled = 0.5f;
 constexpr int kLogMax = 40;               // "took / let go" lines in the log
 
 std::mutex g_mu;
@@ -124,10 +126,13 @@ void Thread() {
     dkgt::Rel rel;
     const int gi = dkgunmodel::HeldGun(&rel);
     const std::string gun = model == 0u ? std::string() : gi >= 0 ? std::string(dkgt::At(gi).name) : "gun " + std::to_string(model);
+    const std::string right_spot = dkgun::RightTrigger() > kTriggerPulled ? kTriggerSpot : "";
     std::vector<std::string> names[2];
     if (!gun.empty()) {
       if (!left_spot.empty()) names[0] = {gun + " @ " + left_spot, std::string(kAnyGun) + " @ " + left_spot};
-      names[1] = {gun};   // the right hand holds the gun: its own file (no spot of its own in this port yet)
+      // the right hand holds the gun: its own file; with the trigger pulled, that spot's file first (Village's rule)
+      if (!right_spot.empty()) names[1] = {gun + " @ " + right_spot, std::string(kAnyGun) + " @ " + right_spot};
+      names[1].push_back(gun);
     }
     std::map<int, std::array<float, 3>> all;
     for (int hand = 0; hand < 2; ++hand) {
@@ -144,7 +149,7 @@ void Thread() {
     std::lock_guard<std::mutex> lock(g_mu);
     g_gun_name = gun;
     g_spot[0] = left_spot;
-    g_spot[1].clear();
+    g_spot[1] = gun.empty() ? std::string() : right_spot;
     g_pose[0] = taken[0].pose;
     g_pose[1] = taken[1].pose;
   }

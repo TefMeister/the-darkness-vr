@@ -446,6 +446,7 @@ class BridgePadDriver final : public rex::input::InputDriver {
         const bool xr_ok = xr(&b, ax);
         dkgun::NotePad(xr_ok ? b : 0u);   // 2026-11-29 (DRK-004): the left grip docks the left hand on the gun
         dkgun::NoteLeftTrigger(xr_ok ? ax[0] : 0.0f);   // 2026-11-30 (DRK-015): closes the docked hand on slide / well
+        dkgun::NoteRightTrigger(xr_ok ? ax[1] : 0.0f);  // 2026-12-11 (DRK-039): the right hand's "trigger pulled" finger pose
         dkhol::NotePad(xr_ok ? b : 0u);   // 2026-11-30 (DRK-015): the right grip at a body spot takes its weapon out
         // 2026-12-01 (DRK-021): the weapon and power wheels (stick clicks held, Y held; point with the right hand)
         const int wheel_open = dkwheel::NotePad(xr_ok ? b : 0u, xr_ok, dkview::InLevelNow());

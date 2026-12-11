@@ -210,6 +210,16 @@ Carried Readout(uint8_t* base, uint32_t chr, int32_t want) {
 
 namespace dkhol {
 
+int SpotsRoom(const float head_p[3], const float head_q[4], float out[4][3], const char* keys[4], float* reach_m) {
+  static const char* const kKeys[dkhol::kSpots] = {"rhip", "rshoulder", "lshoulder", "lhip"};
+  for (int k = 0; k < dkhol::kSpots; ++k) {
+    dkhol::ToRoom(head_p, head_q, g_set.spot[k], out[k]);
+    keys[k] = kKeys[k];
+  }
+  *reach_m = g_set.enter_m;
+  return dkhol::kSpots;
+}
+
 void RegisterVars() {
   static std::atomic<bool> done{false};
   if (done.exchange(true)) return;

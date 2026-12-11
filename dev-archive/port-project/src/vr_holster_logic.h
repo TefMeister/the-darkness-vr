@@ -41,6 +41,8 @@ struct Out {
 
 // The hand's place from the head, along the head's flat right, up and flat forward (metres).
 Place FromHead(const float head_p[3], const float head_q[4], const float hand_p[3], float* last_yaw);
+// 2026-12-11 (DRK-039): the other way: a place from the head as a point in the room (for showing a spot).
+void ToRoom(const float head_p[3], const float head_q[4], const Place& place, float out[3]);
 
 class Holsters {
  public:

@@ -14,7 +14,8 @@
 // from the dock), re-reads one when it changed, and hands the joints to vr_hand_poser_link.cpp (SetFilePoses), which
 // already writes finger joints after the hand solve and re-composes them. It also gives vr_evp_link.cpp the state
 // keys the tab reads: the gun's name, each hand's spot, the file each hand took, and every finger's angles as drawn.
-// No easing yet: a pose is taken at once (Village blends over 0.12 s).
+// A newly taken or changed pose is eased in over 0.12 s by the writer (vr_hand_poser_link.cpp, port b086; Village's time).
+// The right hand's one spot is "trigger pulled" (the right trigger past half), as on Village (port b086).
 // Switch: poser.files (DK_POSES=0). [compile-verified 2026-12-11]
 #pragma once
 

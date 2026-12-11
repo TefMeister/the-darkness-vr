@@ -33,6 +33,16 @@ Place FromHead(const float head_p[3], const float q[4], const float hand_p[3], f
   return Place{d[0] * r[0] + d[2] * r[2], d[1], d[0] * f[0] + d[2] * f[2]};
 }
 
+void ToRoom(const float head_p[3], const float q[4], const Place& place, float out[3]) {
+  float yaw = 0.0f;
+  const float zero[3] = {head_p[0], head_p[1], head_p[2]};
+  FromHead(head_p, q, zero, &yaw);                           // only for the head's flat yaw
+  const float f[3] = {std::sin(yaw), 0.0f, -std::cos(yaw)};   // flat forward
+  const float r[3] = {std::cos(yaw), 0.0f, std::sin(yaw)};    // flat right
+  for (int i = 0; i < 3; ++i) out[i] = head_p[i] + place.right_m * r[i] + place.forward_m * f[i];
+  out[1] += place.up_m;
+}
+
 Out Holsters::Step(const In& in, const Settings& s) {
   Out o{};
   const Place p = FromHead(in.head_p, in.head_q, in.hand_p, &yaw_);

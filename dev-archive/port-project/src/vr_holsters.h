@@ -7,6 +7,8 @@
 namespace dkhol {
 
 void RegisterVars();
+// 2026-12-11 (DRK-039): each body spot as a point in the room for this head, its bridge key ("rhip" ...) and the reach
+int SpotsRoom(const float head_p[3], const float head_q[4], float out[4][3], const char* keys[4], float* reach_m);
 // From the pad thread, with every controller read: the raw Quest buttons (SDK patch 11).
 void NotePad(uint32_t raw_buttons);
 

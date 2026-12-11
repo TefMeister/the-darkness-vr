@@ -14,6 +14,12 @@ bool OneGunOn();
 void NotePad(uint32_t raw_buttons);
 // 2026-11-30: and the left trigger (0..1): it closes the docked hand on the slide or in the magazine well.
 void NoteLeftTrigger(float value);
+// 2026-12-11 (DRK-039): the right trigger, 0..1 (the Hand poses tab's "trigger pulled" spot for the right hand)
+void NoteRightTrigger(float value);
+float RightTrigger();
+// 2026-12-11 (DRK-039): a zone's spot on the gun as the last dock step used it: world units along the right
+// controller's rows {right, back, up}, its reach, and the world units a metre. False = this gun has no such zone.
+bool ZoneSpot(int zone, float spot_units[3], float* reach_units, float* units_per_metre);
 // The hand hook hands over the ClientData of every hand-IK object of the player's kind it meets.
 void NotePlayerKind(uint32_t client_data);
 // The hand hook, once per feed of a player's object with both controllers known (axes as rows X, Y, F in the world):
