@@ -46,3 +46,9 @@ are not, or you are a rights holder who wants something corrected or removed, op
 - **portingpete**, The Darkness Recomp (main-branch PRs #173, #175, #179 and commits 2026-11-13 to 11-18) — https://github.com/portingpete/The-Darkness-Recomp
 - **ReXGlue** SDK developers (v0.11.0 and nightlies to 2026-11-17; issue #525 re-checked) — https://github.com/rexglue/rexglue-sdk
 - **invinceble55-wq**, Estacado (checked, no change) — https://github.com/invinceble55-wq/Estacado-The-Darkness-Recomp
+
+## Sources (2026-12-12)
+
+- **ReXGlue** SDK developers, releases v0.12.0 to v0.14.0 and their contributors (WizardOfWor1969, dwreckgg, gtguerreiro-max, Tzeentchnet, Graine25 and others named in the notes); issue #525 closed — https://github.com/rexglue/rexglue-sdk
+- **portingpete** and contributors, The Darkness Recomp, pull requests #183 to #194 and issue #117 — https://github.com/portingpete/The-Darkness-Recomp
+- **invinceble55-wq**, Estacado (checked, no change since 2026-11-06) — https://github.com/invinceble55-wq/Estacado-The-Darkness-Recomp
