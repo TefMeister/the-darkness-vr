@@ -19,13 +19,14 @@ port: we built our own, with the open ReXGlue toolkit and files from a disc we o
 
 ## Status
 
-**Our own PC build plays in 3D with a picture for each eye, on a pretend headset; the real headset is next.**
+**Our own PC build plays in a real headset with your own hands (first played in VR on 2026-10-30).**
 
 Our build first reached live gameplay on 2026-09-16 and made its first left/right stereo pair on
-2026-09-18. Since then the full headset view, walking with the head and the menu as a screen in the room
-were built, and on 2026-11-10 a trace of the graphics card showed where each frame's time went: the
-heaviest scene tried so far now runs at about 114 game frames a second, against 73 that afternoon. All of
-it is seen on a headset simulator so far; wearing it comes next.
+2026-09-18. Since then: the full headset view, walking with the head, the menu as a screen in the room,
+about 72 eye pairs a second in the headset and guns held in the hands; built after that and seen so far
+mostly on the pretend headset: two hands on the long guns, the pistol's slide and magazine worked by hand,
+and Jackie's body following you the way it does in our Village mod. In December the Enhanced VR Presence window was brought over from Village, so the gun
+aim, finger poses and holster spots can be tuned live (2026-12-11, on the pretend headset, not yet worn).
 
 Like the community ports, it ships no game content: every user supplies the files from their own copy.
 
