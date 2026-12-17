@@ -61,6 +61,7 @@ extern "C" {
 
 #include <windows.h>
 
+#include "vr_fingers.h"
 #include "vr_hand_poser_link.h"
 
 DECLARE_REX_FUNC(sub_82420678);   // the composer: (skeleton, start bone, &parent world, skeleton instance)
@@ -526,9 +527,9 @@ void NoteGun(uint32_t value) {
   g_gun = value == 0u ? std::string() : "gun " + std::to_string(value);
 }
 
-void AfterIk(PPCContext& ctx, uint8_t* base, uint32_t skel, uint32_t si) {
-  Start();
-  if (skel == 0u || si == 0u) return;
+// The link's own step. *fingers_done is set once the fingers' bend (vr_fingers.cpp) has been turned into the locals
+// and re-composed here with the held joints; when this step ends early (the link idle), AfterIk does that itself.
+static void LinkStep(PPCContext& ctx, uint8_t* base, uint32_t skel, uint32_t si, bool* fingers_done) {
   std::map<int, std::array<float, 3>> held;
   std::vector<int> want;
   bool files = false;
@@ -597,6 +598,14 @@ void AfterIk(PPCContext& ctx, uint8_t* base, uint32_t skel, uint32_t si) {
 
   // 2. re-compose: from the hand when the hand itself is held (its fingers come along), else each held finger from
   //    its first joint, under the hand's world matrix
+  {   // 2026-12-17 (DRK-043): last frame's finger bends, on top of what is held or the game's own fingers
+    bool bent[2][5] = {};
+    dkfingers::Apply(base, locals, bent);
+    *fingers_done = true;
+    for (int h = 0; h < 2; ++h)
+      for (int f = 0; f < 5; ++f)
+        if (bent[h][f]) root_held[h][f] = true;
+  }
   uint32_t composes = 0;
   for (int h = 0; h < 2; ++h) {
     if (hand_held[h]) {
@@ -650,6 +659,28 @@ void AfterIk(PPCContext& ctx, uint8_t* base, uint32_t skel, uint32_t si) {
   g_composes += composes;
   g_angles = std::move(angles);
   g_rel = std::move(rel);
+}
+
+void AfterIk(PPCContext& ctx, uint8_t* base, uint32_t skel, uint32_t si) {
+  Start();
+  if (skel == 0u || si == 0u) return;
+  bool fingers_done = false;
+  LinkStep(ctx, base, skel, si, &fingers_done);
+  // 2026-12-17 (DRK-043): the fingers give way whether the link holds anything or not. This is the last thing that
+  // touches a finger joint in the frame: the bend asked last frame goes in (above, or here when the link was idle),
+  // then the joints as drawn are measured for the next frame.
+  const uint32_t nodes = REX_LOAD_U32(skel + kSkelNodes);
+  if (nodes == 0u || REX_LOAD_U32(nodes) < kSharedBones || REX_LOAD_U32(nodes) > kMaxBones) return;
+  const uint32_t locals = REX_LOAD_U32(si + kSiLocal), worlds = REX_LOAD_U32(si + kSiWorld);
+  if (locals == 0u || worlds == 0u) return;
+  if (!fingers_done) {
+    bool bent[2][5] = {};
+    dkfingers::Apply(base, locals, bent);
+    for (int h = 0; h < 2; ++h)
+      for (int f = 0; f < 5; ++f)
+        if (bent[h][f]) Compose(ctx, base, skel, kFingerRoot[h][f], worlds + kBoneBytes * kHand[h], si);
+  }
+  dkfingers::Measure(base, skel, worlds);
 }
 
 }  // namespace dkposer

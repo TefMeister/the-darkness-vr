@@ -41,6 +41,8 @@ extern "C" {
 
 #include "vr_heads.h"
 #include "vr_heads_logic.h"
+#include "vr_heads_react_logic.h"
+#include "vr_xr_head.h"
 
 namespace {
 
@@ -98,6 +100,36 @@ float g_test_z = 0.0f;                        // heads.test_z: a push up put on 
 char g_text[200] = "not started";
 char g_where[200] = "no head palette seen yet";
 std::atomic<int> g_log{0};
+
+// 2026-12-17 (DRK-044 / DRK-045): what a touched head does next (vr_heads_react_logic.cpp)
+constexpr int kLookFrom = 4;                  // the chain joint the look's curl starts at (bone 5): each of the six joints past it turns a sixth more, about the joint before it
+constexpr float kTipMaxDeg = 60.0f;           // the head alone tips up or down to the eyes by at most this
+constexpr int kClosingSteps = 4;              // the closing speed is the mean of this many steps
+constexpr int64_t kShapeFreshUs = 300000;
+constexpr int kViewPos = 12;                  // the view buffer's position (vr_xr_head.h: + 48 bytes)
+dkreact::Settings g_react_set;
+dkreact::State g_react[kHeads];
+float g_tint[kHeads] = {}, g_look[kHeads] = {};
+// the colour: the head's own draw colour (animation state + 32, ARGB; the surface layers are multiplied by it: the
+// reader, engine-research/inbox/2026-12-17-reader-heads-colour-hiss-recipes.md A-1) is multiplied toward this one
+constexpr uint32_t kStateColour = 32u;
+float g_tint_col[3] = {1.0f, 0.22f, 0.12f};   // FIRST GUESS: red, a little orange (a multiply can only take colour away)
+float g_test_look = 0.0f;                     // heads.test_look: both heads turned this far (0 .. 1) to Jackie, nothing touched
+float g_test_tint = 0.0f;                     // heads.test_tint: this much of the colour on both heads, nothing touched
+uint32_t g_tinted = 0;
+int g_hiss_owed[kHeads] = {};
+uint32_t g_hits = 0, g_soft = 0, g_turned = 0;
+float g_speed = 0.0f;                         // heads.speed: the closing speed of the last touch or hit
+float g_hand_vel[2][3] = {};                  // each hand's own speed, world units a second (NoteHand)
+float g_root[kHeads][3] = {};                 // the head's root joint at the last step (the root rides with the body)
+bool g_root_ok[kHeads] = {};
+constexpr int64_t kVelMinUs = 2000, kVelMaxUs = 100000;   // a hand speed is taken only over a step this long
+float g_closing[kHeads][kClosingSteps] = {};
+int g_closing_at[kHeads] = {};
+float g_look_r[kHeads][dkheads::kChain][3][3] = {};   // the look's move of each chain joint past kLookFrom: world point p -> r * p + t
+float g_look_t[kHeads][dkheads::kChain][3] = {};
+float g_shape[kHeads][dkheads::kChain + 1][3] = {};
+int64_t g_shape_us[kHeads] = {-1, -1};
 
 thread_local int tl_depth = 0;                // > 0 while the tentacle system's draw runs on this thread
 
@@ -177,6 +209,107 @@ void StepHead(uint8_t* base, uint32_t table, int head, int64_t now) {
   g_touching = out.touching ? 1 : 0;
   g_joint = out.joint;
   g_depth = out.depth;
+  {   // 2026-12-17: the head as drawn (pushed), for the fingers; and how fast a hand is closing on it
+    for (int j = 0; j < dkheads::kChain; ++j)
+      for (int c = 0; c < 3; ++c) g_shape[head][j][c] = in.joint[j][c] + out.off[j][c];
+    for (int c = 0; c < 3; ++c) g_shape[head][dkheads::kChain][c] = in.snout[c] + out.off[dkheads::kChain - 1][c];
+    g_shape_us[head] = now;
+    // how fast a hand is closing on the head: the hand's own speed less the head root's (so walking and turning with
+    // the Darkness out is no speed), along the line from the hand to the head's nearest joint. The head's own sway is
+    // left out on purpose.
+    float root_vel[3] = {0.0f, 0.0f, 0.0f};
+    if (g_root_ok[head] && in.dt > 1.0e-4f)
+      for (int c = 0; c < 3; ++c) root_vel[c] = (in.joint[0][c] - g_root[head][c]) / in.dt;
+    for (int c = 0; c < 3; ++c) g_root[head][c] = in.joint[0][c];
+    g_root_ok[head] = true;
+    float closing = 0.0f;
+    for (int h = 0; h < 2; ++h) {
+      if (!in.hand[h]) continue;
+      float d = -1.0f, way[3] = {0.0f, 0.0f, 0.0f};
+      for (int j = 1; j <= dkheads::kChain; ++j) {
+        const float* p = j < dkheads::kChain ? in.joint[j] : in.snout;
+        const float v[3] = {p[0] - g_hand[h][0], p[1] - g_hand[h][1], p[2] - g_hand[h][2]};
+        const float dj = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+        if (d < 0.0f || dj < d) { d = dj; for (int c = 0; c < 3; ++c) way[c] = v[c]; }
+      }
+      if (d > 1.0e-3f) {
+        float along = 0.0f;
+        for (int c = 0; c < 3; ++c) along += (g_hand_vel[h][c] - root_vel[c]) * way[c] / d;
+        closing = std::fmax(closing, along);
+      }
+    }
+    g_closing[head][g_closing_at[head]] = closing;
+    g_closing_at[head] = (g_closing_at[head] + 1) % kClosingSteps;
+    // the MEAN of the last steps, not the fastest: one step's jitter between the hand's clock and the draw's read as
+    // 30 units a second and more on a slow approach (the fourth run: two false hits at 0.1 m/s)
+    float fastest = 0.0f;
+    for (float v : g_closing[head]) fastest += v / static_cast<float>(kClosingSteps);
+    const dkreact::Out re = dkreact::Step({out.touching, fastest, in.dt}, g_react_set, &g_react[head]);
+    g_tint[head] = re.tint;
+    const float look = std::fmin(1.0f, std::fmax(re.look, g_test_look));
+    g_look[head] = look;
+    if (re.hit || re.touch) {
+      g_speed = re.speed;
+      re.hit ? ++g_hits : ++g_soft;
+      if (re.hit) ++g_hiss_owed[head];
+      char what[160];
+      std::snprintf(what, sizeof(what), "head %d %s: the hand came in at %.0f units a second (about %.2f m/s; a hit is %.0f or more)", head,
+                    re.hit ? "was HIT: colour, look at Jackie, hiss" : "was touched: colour", re.speed, re.speed * 0.0254f,
+                    g_react_set.hard_speed);
+      Say(what);
+    }
+    // the look: the head's own line (head joint to snout) turned onto the line to Jackie's eyes, the four joints past
+    // kLookFrom each a quarter more, all about that joint's place
+    float rows[16];
+    if (look > 0.0f && dkxr::LastView(rows)) {
+      const float* hj = g_shape[head][dkheads::kChain - 1];
+      float from[3], to[3];
+      for (int c = 0; c < 3; ++c) {
+        from[c] = g_shape[head][dkheads::kChain][c] - hj[c];
+        to[c] = rows[kViewPos + c] - hj[c];
+      }
+      // a true curl (the first run turned every joint about ONE place and folded the neck flat): each joint past
+      // kLookFrom turns one share more than the joint before it, about that joint's own (already moved) place
+      // THE CURL IS LEVEL (the second run took the shortest way round, which rolled the head over on its side): the
+      // neck curls about the world's up line only, and the head alone then tips up or down to the eyes.
+      const int n = dkheads::kChain - 1 - kLookFrom;
+      const float from_flat[3] = {from[0], from[1], 0.0f}, to_flat[3] = {to[0], to[1], 0.0f};
+      float inc[3][3];
+      dkreact::Turn(from_flat, to_flat, look / static_cast<float>(n), g_react_set.look_max, inc);   // a share of the whole (limited) angle
+      float r[3][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}, t[3] = {0, 0, 0};
+      for (int j = kLookFrom + 1; j < dkheads::kChain; ++j) {
+        const float* q = g_shape[head][j - 1];      // the joint before, where it was
+        float iq[3], d[3], nr[3][3];
+        for (int c = 0; c < 3; ++c) iq[c] = inc[c][0] * q[0] + inc[c][1] * q[1] + inc[c][2] * q[2];
+        for (int c = 0; c < 3; ++c) d[c] = q[c] - iq[c];
+        for (int c = 0; c < 3; ++c) t[c] += r[c][0] * d[0] + r[c][1] * d[1] + r[c][2] * d[2];
+        for (int c = 0; c < 3; ++c)
+          for (int k = 0; k < 3; ++k) nr[c][k] = r[c][0] * inc[0][k] + r[c][1] * inc[1][k] + r[c][2] * inc[2][k];
+        std::memcpy(r, nr, sizeof(r));
+        std::memcpy(g_look_r[head][j], r, sizeof(r));
+        std::memcpy(g_look_t[head][j], t, sizeof(t));
+      }
+      {   // the head's tip up or down, about the head joint where the curl has carried it
+        const int hd = dkheads::kChain - 1;
+        float now_dir[3], moved[3], tip[3][3], nr[3][3], nt[3];
+        for (int c = 0; c < 3; ++c) {
+          now_dir[c] = r[c][0] * from[0] + r[c][1] * from[1] + r[c][2] * from[2];
+          moved[c] = r[c][0] * hj[0] + r[c][1] * hj[1] + r[c][2] * hj[2] + t[c];
+        }
+        const float to_moved[3] = {rows[kViewPos] - moved[0], rows[kViewPos + 1] - moved[1], rows[kViewPos + 2] - moved[2]};
+        dkreact::Turn(now_dir, to_moved, look, kTipMaxDeg, tip);
+        for (int c = 0; c < 3; ++c) {
+          for (int k = 0; k < 3; ++k) nr[c][k] = tip[c][0] * r[0][k] + tip[c][1] * r[1][k] + tip[c][2] * r[2][k];
+          nt[c] = tip[c][0] * t[0] + tip[c][1] * t[1] + tip[c][2] * t[2] + moved[c] -
+                  (tip[c][0] * moved[0] + tip[c][1] * moved[1] + tip[c][2] * moved[2]);
+        }
+        std::memcpy(g_look_r[head][hd], nr, sizeof(nr));
+        std::memcpy(g_look_t[head][hd], nt, sizeof(nt));
+      }
+    } else {
+      g_look[head] = 0.0f;
+    }
+  }
   std::snprintf(g_where, sizeof(g_where), "head %d: root (%.1f %.1f %.1f) head (%.1f %.1f %.1f) snout (%.1f %.1f %.1f)", head,
                 in.joint[0][0], in.joint[0][1], in.joint[0][2], in.joint[10][0], in.joint[10][1], in.joint[10][2],
                 in.snout[0], in.snout[1], in.snout[2]);
@@ -234,11 +367,26 @@ void AfterPalette(uint8_t* base, uint32_t desc) {
     const int j = dkheads::ChainOf(bone);
     if (j < 0) continue;
     const float off[3] = {g_off[head][j][0], g_off[head][j][1], g_off[head][j][2] + g_test_z};
-    if (off[0] == 0.0f && off[1] == 0.0f && off[2] == 0.0f) continue;
+    const bool looks = g_look[head] > 0.0f && j > kLookFrom;
+    if (off[0] == 0.0f && off[1] == 0.0f && off[2] == 0.0f && !looks) continue;
     const uint32_t c = shadow + kPaletteInShadow + kSlotBytes * slot;
     for (uint32_t k = 0; k < 3u; ++k) {
       const uint32_t w = c + 16u * k + 12u;
       StoreGuestFloat(base, w, GuestFloat(base, w) + off[k]);
+    }
+    if (looks) {   // the three numbers are the rows of "model point -> world x, y, z": moved in the world by r * p + t
+      const float (*r)[3] = g_look_r[head][j];
+      const float* tr = g_look_t[head][j];
+      float m[3][4], t[3][4];
+      for (uint32_t k = 0; k < 3u; ++k)
+        for (uint32_t i = 0; i < 4u; ++i) m[k][i] = GuestFloat(base, c + 16u * k + 4u * i);
+      for (int k = 0; k < 3; ++k) {
+        for (int i = 0; i < 4; ++i) t[k][i] = r[k][0] * m[0][i] + r[k][1] * m[1][i] + r[k][2] * m[2][i];
+        t[k][3] += tr[k];
+      }
+      for (uint32_t k = 0; k < 3u; ++k)
+        for (uint32_t i = 0; i < 4u; ++i) StoreGuestFloat(base, c + 16u * k + 4u * i, t[k][i]);
+      ++g_turned;
     }
     any = true;
   }
@@ -281,6 +429,32 @@ void RegisterVars() {
   bridge_var("heads.depth", BRIDGE_F32, &g_depth, 0, "how deep the deepest overlap is, world units");
   bridge_var("heads.near0", BRIDGE_F32, &g_near[0], 0, "the nearer hand's distance from the 48-bone head's head bone (-1 = no hand)");
   bridge_var("heads.near1", BRIDGE_F32, &g_near[1], 0, "... from the 47-bone head's");
+  // 2026-12-17 (DRK-044 / DRK-045): the colour on a touch, the look at Jackie and the hiss on a harder hit
+  bridge_var("heads.react", BRIDGE_I32, &g_react_set.on, 1, "what a touched head does besides bending away: 0 nothing, 1 the colour, 2 colour + look at Jackie + hiss on a hard hit");
+  bridge_var("heads.hard_speed", BRIDGE_F32, &g_react_set.hard_speed, 1, "a hand closing at this many world units a second or more is a HIT (39 = 1 m/s)");
+  bridge_var("heads.hit_window", BRIDGE_F32, &g_react_set.hit_window, 1, "a hit is judged only this many seconds after the hand came to touch");
+  bridge_var("heads.rest", BRIDGE_F32, &g_react_set.rest, 1, "seconds after a hit before the same head can be hit again");
+  bridge_var("heads.tint_out", BRIDGE_F32, &g_react_set.tint_out, 1, "seconds the colour takes to fade once the hand has left");
+  bridge_var("heads.touch_tint", BRIDGE_F32, &g_react_set.touch_tint, 1, "the colour's strength on a touch (0 .. 1)");
+  bridge_var("heads.hit_tint", BRIDGE_F32, &g_react_set.hit_tint, 1, "... on a hit");
+  bridge_var("heads.look_s", BRIDGE_F32, &g_react_set.look_s, 1, "seconds a hit head keeps looking at Jackie");
+  bridge_var("heads.look_in", BRIDGE_F32, &g_react_set.look_in, 1, "seconds it takes to turn to him");
+  bridge_var("heads.look_out", BRIDGE_F32, &g_react_set.look_out, 1, "seconds to turn back");
+  bridge_var("heads.look_max", BRIDGE_F32, &g_react_set.look_max, 1, "degrees the head is turned at most");
+  bridge_var("heads.tint_r", BRIDGE_F32, &g_tint_col[0], 1, "the touch colour the head's own colour is multiplied toward: red (0 .. 1)");
+  bridge_var("heads.tint_g", BRIDGE_F32, &g_tint_col[1], 1, "... green");
+  bridge_var("heads.tint_b", BRIDGE_F32, &g_tint_col[2], 1, "... blue");
+  bridge_var("heads.test_tint", BRIDGE_F32, &g_test_tint, 1, "test: this much of the touch colour (0 .. 1) on both heads, nothing touched");
+  bridge_var("heads.test_look", BRIDGE_F32, &g_test_look, 1, "test: both heads turned this far (0 .. 1) to Jackie's eyes, nothing touched");
+  bridge_var("heads.tinted", BRIDGE_U32, &g_tinted, 0, "head draws coloured so far");
+  bridge_var("heads.hits", BRIDGE_U32, &g_hits, 0, "hard hits so far");
+  bridge_var("heads.soft", BRIDGE_U32, &g_soft, 0, "soft touches so far");
+  bridge_var("heads.speed", BRIDGE_F32, &g_speed, 0, "the closing speed the last touch or hit was judged by, world units a second");
+  bridge_var("heads.tint0", BRIDGE_F32, &g_tint[0], 0, "how much of the touch colour the 48-bone head shows now (0 .. 1)");
+  bridge_var("heads.tint1", BRIDGE_F32, &g_tint[1], 0, "... the 47-bone head");
+  bridge_var("heads.look0", BRIDGE_F32, &g_look[0], 0, "how far the 48-bone head is turned to Jackie now (0 .. 1)");
+  bridge_var("heads.look1", BRIDGE_F32, &g_look[1], 0, "... the 47-bone head");
+  bridge_var("heads.turned", BRIDGE_U32, &g_turned, 0, "bone slots turned for the look so far");
   bridge_var_str("heads.where", g_where, sizeof(g_where), 0, "the last head stepped: where its root, head and snout are (world)");
   bridge_var_str("heads.text", g_text, sizeof(g_text), 0, "the heads' last event");
 }
@@ -288,8 +462,41 @@ void RegisterVars() {
 void NoteHand(int hand, const float world_pt[3]) {
   if (hand < 0 || hand > 1) return;
   std::lock_guard<std::mutex> lock(g_mu);
-  for (int c = 0; c < 3; ++c) g_hand[hand][c] = world_pt[c];
-  g_hand_us[hand] = NowUs();
+  const int64_t now = NowUs();
+  const int64_t step = g_hand_us[hand] < 0 ? 0 : now - g_hand_us[hand];
+  if (step >= kVelMinUs) {   // a second call in the same game step (the game runs two player characters) changes nothing
+    for (int c = 0; c < 3; ++c) {
+      g_hand_vel[hand][c] = step <= kVelMaxUs ? (world_pt[c] - g_hand[hand][c]) / (static_cast<float>(step) * 1.0e-6f) : 0.0f;
+      g_hand[hand][c] = world_pt[c];
+    }
+    g_hand_us[hand] = now;
+  } else if (g_hand_us[hand] < 0) {
+    for (int c = 0; c < 3; ++c) g_hand[hand][c] = world_pt[c];
+    g_hand_us[hand] = now;
+  }
+}
+
+bool Shape(int head, float joint[12][3]) {
+  if (head < 0 || head >= kHeads) return false;
+  std::lock_guard<std::mutex> lock(g_mu);
+  if (g_on != 1 || g_shape_us[head] < 0 || NowUs() - g_shape_us[head] > kShapeFreshUs) return false;
+  std::memcpy(joint, g_shape[head], sizeof(g_shape[head]));
+  return true;
+}
+
+float Tint(int head) {
+  if (head < 0 || head >= kHeads) return 0.0f;
+  std::lock_guard<std::mutex> lock(g_mu);
+  if (g_on != 1 || g_shape_us[head] < 0 || NowUs() - g_shape_us[head] > kShapeFreshUs) return 0.0f;
+  return g_tint[head];
+}
+
+int TakeHisses(int head) {
+  if (head < 0 || head >= kHeads) return 0;
+  std::lock_guard<std::mutex> lock(g_mu);
+  const int n = g_hiss_owed[head];
+  g_hiss_owed[head] = 0;
+  return n;
 }
 
 }  // namespace dkheads
@@ -309,6 +516,7 @@ REX_HOOK_RAW(sub_827357E0) {
 
 // The engine's "draw this model" (vtbl + 100): r4 = the model, r5 = its world matrix, r6 = the animation state.
 REX_HOOK_RAW(sub_825E45B8) {
+  uint32_t colour_at = 0u, colour_old = 0u;
   if (tl_depth > 0) {
     const uint32_t state = ctx.r6.u32;
     const uint32_t inst = state != 0u ? REX_LOAD_U32(state + kStateInstance) : 0u;
@@ -316,11 +524,29 @@ REX_HOOK_RAW(sub_825E45B8) {
     const int head = table != 0u ? HeadOfCount(REX_LOAD_U16(inst + kInstCount)) : -1;
     if (head >= 0) {
       std::lock_guard<std::mutex> lock(g_mu);
+      const int64_t now_us = NowUs();
       ++g_seen[head];
-      NoteTable(base, table, head, NowUs());
+      NoteTable(base, table, head, now_us);
+      // 2026-12-17 (DRK-044): the touch colour, on this draw only (the engine copies the state; ours is put back below)
+      const bool fresh = g_on == 1 && g_step_us[head] >= 0 && now_us - g_step_us[head] < kShapeFreshUs;
+      const float t = std::fmin(1.0f, std::fmax(fresh ? g_tint[head] : 0.0f, g_test_tint));
+      const uint32_t old = REX_LOAD_U32(state + kStateColour);
+      if (t > 0.0f && (old >> 24) == 0xFFu) {   // alpha under 255 would switch the draw to see-through: left alone
+        uint32_t now = 0xFF000000u;
+        for (int c = 0; c < 3; ++c) {
+          const uint32_t shift = 16u - 8u * static_cast<uint32_t>(c);
+          const float v = static_cast<float>((old >> shift) & 0xFFu) * (1.0f - t * (1.0f - g_tint_col[c]));
+          now |= static_cast<uint32_t>(v < 0.0f ? 0.0f : v > 255.0f ? 255.0f : v) << shift;
+        }
+        REX_STORE_U32(state + kStateColour, now);
+        colour_at = state + kStateColour;
+        colour_old = old;
+        ++g_tinted;
+      }
     }
   }
   __imp__sub_825E45B8(ctx, base);
+  if (colour_at != 0u) REX_STORE_U32(colour_at, colour_old);
 }
 
 // The palette writer: r7 = the descriptor (table, bone list, count). The push goes onto the numbers it has just written.

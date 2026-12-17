@@ -12,4 +12,9 @@ void RegisterVars();
 void Touch(const float rows[16], const bool have[2], float pts[2][3], bool left, bool gun, const float (*right_ax)[3],
            bool left_docked);
 
+// 2026-12-17 (DRK-043, vr_fingers.cpp): the gun's shape as the last hand solve had it (world units; a line with a
+// radius), and whether the left hand was docked on the gun then. False = no gun out, or nothing solved in the last
+// half second.
+bool GunShape(float a[3], float b[3], float* r, bool* left_docked);
+
 }  // namespace dktouch

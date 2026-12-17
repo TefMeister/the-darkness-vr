@@ -10,6 +10,7 @@ extern "C" {
 }
 
 #include <atomic>
+#include <chrono>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -32,6 +33,10 @@ uint32_t g_steps = 0, g_pushed[2] = {0, 0}, g_hits[4] = {0, 0, 0, 0};
 uint32_t g_last_hit[2] = {0, 0};
 float g_last_push[2] = {0.0f, 0.0f};
 char g_text[200] = "not started";
+// 2026-12-17 (DRK-043): the gun's line as the last solve had it, for the fingers (GunShape)
+bool g_gun_there = false, g_gun_docked = false;
+float g_gun_a[3] = {}, g_gun_b[3] = {};
+std::chrono::steady_clock::time_point g_gun_at;
 std::atomic<int> g_log{0};
 
 const char* HitName(unsigned h) {
@@ -128,6 +133,19 @@ void Touch(const float rows[16], const bool have[2], float pts[2][3], bool left,
   in.left_docked = left_docked;
   const Out o = Step(in, g_set);
   if (left) ++g_steps;
+  if (left) {   // 2026-12-17 (DRK-043): the gun's line in the world, for the fingers
+    g_gun_there = in.gun && in.hand[1];
+    g_gun_docked = left_docked;
+    g_gun_at = std::chrono::steady_clock::now();
+    for (int i = 0; i < 3; ++i) {
+      g_gun_a[i] = o.pt[1][i];
+      g_gun_b[i] = o.pt[1][i];
+      for (int k = 0; k < 3; ++k) {
+        g_gun_a[i] += g_set.gun_a[k] * in.right_ax[k][i];
+        g_gun_b[i] += g_set.gun_b[k] * in.right_ax[k][i];
+      }
+    }
+  }
   for (int h = left ? 0 : 1; h < (left ? 1 : 2); ++h) {
     if (!in.hand[h]) continue;
     for (int i = 0; i < 3; ++i) pts[h][i] = o.pt[h][i];
@@ -146,6 +164,15 @@ void Touch(const float rows[16], const bool have[2], float pts[2][3], bool left,
     }
     g_last_hit[h] = o.hit[h];
   }
+}
+
+bool GunShape(float a[3], float b[3], float* r, bool* left_docked) {
+  std::lock_guard<std::mutex> lock(g_mu);
+  *left_docked = g_gun_docked;
+  if (!g_gun_there || std::chrono::steady_clock::now() - g_gun_at > std::chrono::milliseconds(500)) return false;
+  for (int i = 0; i < 3; ++i) { a[i] = g_gun_a[i]; b[i] = g_gun_b[i]; }
+  *r = g_set.gun_r;
+  return true;
 }
 
 }  // namespace dktouch
