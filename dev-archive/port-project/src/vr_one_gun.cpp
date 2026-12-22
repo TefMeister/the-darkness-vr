@@ -138,6 +138,7 @@ int32_t g_part_which = -1, g_part_by = 0, g_part_zone = -1, g_part_steps = 0;
 float g_part_p = 0.0f, g_part_step = 0.0f;
 float g_key_shown[3] = {}, g_key_turn_shown = 0.0f;   // the keys' place at the frame (metres, the gun's left / up / forward) and turn (degrees)
 uint32_t g_move_solves = 0;
+float g_hand_off_shown[3] = {};                  // where the move put the hand from its zone's middle: right, back, up (world units)
 int g_kind_now = dkgt::kUnknown;                 // the gun in hand's kind (kUnknown = not in the table: the pistols' rules)
 
 // ---- who asks (a test readout, 2026-11-29 /lm: both pistols were still drawn in the first run) ----
@@ -266,6 +267,9 @@ void RegisterVars() {
   bridge_var("moves.key_z", BRIDGE_F32, &g_key_shown[2], 0, "the same, forward along the barrel");
   bridge_var("moves.key_turn", BRIDGE_F32, &g_key_turn_shown, 0, "the keys' turn of the hand at that frame, degrees in all");
   bridge_var("moves.solves", BRIDGE_U32, &g_move_solves, 0, "hand solves with a move in use");
+  bridge_var("moves.hand_right", BRIDGE_F32, &g_hand_off_shown[0], 0, "the move's whole shift of the hand (the part's travel and the keys), to the gun's right (world units)");
+  bridge_var("moves.hand_back", BRIDGE_F32, &g_hand_off_shown[1], 0, "the same, back along the barrel");
+  bridge_var("moves.hand_up", BRIDGE_F32, &g_hand_off_shown[2], 0, "the same, up the handle");
   dkgunmodel::RegisterVars();   // 2026-12-02: the slide and the magazine seen (vr_gun_model.cpp)
   dkzones::Start();          // 2026-11-30: the Grip Zones window's link (vr_zones_link.cpp)
   dkevp::Start();            // 2026-12-06: Enhanced VR Presence's link (vr_evp_link.cpp)
@@ -608,6 +612,7 @@ bool DockStep(bool gun_held, const float right_pt[3], const float right_ax[3][3]
     dkmove::TurnRows(q, right_ax, hand_ax, turned);
     std::memcpy(hand_ax, turned, sizeof(hand_ax));
     for (int i = 0; i < 3; ++i) g_key_shown[i] = key_m[i];
+    for (int k = 0; k < 3; ++k) g_hand_off_shown[k] = shift[k] + key_rows[k];
     g_key_turn_shown = 2.0f * std::acos(std::fmin(std::fabs(q[3]), 1.0f)) * 57.29578f;
     ++g_move_solves;
   }
@@ -616,6 +621,7 @@ bool DockStep(bool gun_held, const float right_pt[3], const float right_ax[3][3]
                 which < 0 ? "no move now" : by == 1 ? (which == kMoveRack ? "the app plays the rack" : which == kMoveMag ? "the app plays the magazine's pull" : "the app's hold key")
                                                     : "a real pull reads the rack's keys",
                 o.zone == dkparts::kNone ? "nothing" : dkparts::ZoneKey(o.zone), which >= 0 ? g_track[which].n : 0, steps);
+  if (which < 0) g_hand_off_shown[0] = g_hand_off_shown[1] = g_hand_off_shown[2] = 0.0f;
   g_part_which = which;
   g_part_by = by;
   g_part_zone = which >= 0 ? o.zone : -1;
