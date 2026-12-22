@@ -11,7 +11,7 @@ rem Refuses when the game is already running. To end: close the app, then close 
 rem `vrbench.py stop`.
 setlocal
 set HERE=%~dp0
-set TEST=C:\NonSteam\the-darkness\build-test-b086
+set TEST=C:\NonSteam\the-darkness\build-test-b088
 set SIM=%USERPROFILE%\github-backups\visceral-re8-vr\dev-archive\rebuild2\tools\sim
 set VB=%USERPROFILE%\github-backups\_lanes-next-wt\plugins\lanes\tools\vrbench\vrbench.py
 tasklist /FI "IMAGENAME eq darknessrecomp.exe" | "%SystemRoot%\System32\find.exe" /I "darknessrecomp.exe" >nul && (echo The Darkness is already running: close it first. & pause & exit /b 1)
@@ -26,6 +26,9 @@ python "%SIM%\puppet.py" set wobble=0 stop=0 >nul
 python "%SIM%\puppet.py" hold the-darkness >nul
 start "Robot hands (close to stop them)" /min python "%SIM%\puppet.py" run
 "%SystemRoot%\System32\timeout.exe" /t 2 /nobreak >nul
+python "%HERE%dk_evp_gun.py" 1 40
+rem 2026-12-22 (F-364): the first pistol drops out of the hand within a minute; asked again it stays
+"%SystemRoot%\System32\timeout.exe" /t 20 /nobreak >nul
 python "%HERE%dk_evp_gun.py" 1 40
 start "" "%USERPROFILE%\github-backups\enhanced-vr-presence\dist\EnhancedVRPresence.exe" --game "%TEST%"
 echo Done: press "Game left, app right" in Enhanced VR Presence.
