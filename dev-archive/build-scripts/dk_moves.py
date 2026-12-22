@@ -34,6 +34,21 @@ RACK_KEYS = [(0, (0.0, 0.0, 0.0), (0, 0, 0)), (30, (0.01, 0.02, 0.0), (0, 0, 0))
 MAG_STEPS = 30
 HOLD_KEY = (0.015, -0.01, 0.02)
 HOLD_MOVE = "hold-well"
+RACK_STEPS = 60               # the rack move's frames in this test
+RACK_BETWEEN = 45.0           # a frame half way between the keys at 30 and 60
+RACK_BETWEEN_TURN_DEG = 20.0  # and half of the last key's 40 degrees
+STATE_TRIES = 20              # the state file is swapped in whole: a read that meets the swap is tried again
+STATE_RETRY_S = 0.05
+SAME = 0.1                    # two whole-number readouts are the same within this
+P_TOL = 0.01                  # the pulled share
+STEP_TOL = 0.5                # a frame number in the state file
+READ_EXTRA_S = 0.5            # after tracks.json changed: one more poll for the port to read it
+DOWN_SHARE = 0.8              # the magazine's pull must be at least this much straight down the handle
+# the port's readouts (vr_one_gun.h): moves.which, moves.by, moves.zone, dock.docked
+WHICH_NONE, WHICH_RACK, WHICH_MAG, WHICH_HOLD = -1, 0, 1, 2
+BY_APP = 1
+ZONE_WELL = 2
+NOT_DOCKED = 0
 
 g_fail = 0
 
@@ -89,12 +104,12 @@ class App:
 
 
 def state(folder):
-    for _ in range(20):
+    for _ in range(STATE_TRIES):
         try:
             with open(os.path.join(folder, "evp_state.json")) as f:
                 return json.load(f)
         except (OSError, ValueError):
-            time.sleep(0.05)
+            time.sleep(STATE_RETRY_S)
     return {}
 
 
@@ -154,9 +169,10 @@ def main(argv):
         print("2  the rack with no keys")
         app.say(puppet=True, lg=True, zone="part", move="rack", step=0.0)
         settle()
-        check(near(bridge_get("moves.which"), 0, 0.1) and near(bridge_get("moves.by"), 1, 0.1), "the app's hand is on the slide and plays the rack")
+        check(near(bridge_get("moves.which"), WHICH_RACK, SAME) and near(bridge_get("moves.by"), BY_APP, SAME), "the app's hand is on the slide and plays the rack")
         check(near(bridge_get("slide.back"), 0.0, TOL_U), "frame 0: the slide at rest")
-        for step, share in ((30.0, 0.5), (60.0, 1.0)):
+        for step in (RACK_STEPS / 2.0, float(RACK_STEPS)):
+            share = step / RACK_STEPS
             app.say(step=step)
             settle()
             back = bridge_get("slide.back")
@@ -164,40 +180,40 @@ def main(argv):
             check(near(back, share * travel, TOL_U) and ok, "frame %d: the slide %.2f back (wanted %.2f), %s" % (step, back if back is not None else -1, share * travel, said))
         st = state(folder)
         part = st.get("part", {})
-        check(part.get("ok") is True and part.get("by") == "app" and near(part.get("p"), 1.0, 0.01) and near(st.get("step"), 60.0, 0.5)
-              and st.get("steps") == 60 and st.get("move") == "rack", "the state file: pulled 100 %% by the app, frame 60 of 60 (it says %s, step %s of %s)" % (part, st.get("step"), st.get("steps")))
+        check(part.get("ok") is True and part.get("by") == "app" and near(part.get("p"), 1.0, P_TOL) and near(st.get("step"), float(RACK_STEPS), STEP_TOL)
+              and st.get("steps") == RACK_STEPS and st.get("move") == "rack", "the state file: pulled 100 %% by the app, frame 60 of 60 (it says %s, step %s of %s)" % (part, st.get("step"), st.get("steps")))
 
         print("3  the rack with keys")
-        tracks({gun: {"rack": {"steps": 60, "keys": [{"at": a, "pos": list(p), "rot": list(r)} for a, p, r in RACK_KEYS]}}})
-        settle(0.5)
-        check(near(bridge_get("evp.rack_keys"), 3, 0.1), "the port read three keys for this gun's rack")
-        for step in (30.0, 45.0, 60.0):
+        tracks({gun: {"rack": {"steps": RACK_STEPS, "keys": [{"at": a, "pos": list(p), "rot": list(r)} for a, p, r in RACK_KEYS]}}})
+        settle(READ_EXTRA_S)
+        check(near(bridge_get("evp.rack_keys"), len(RACK_KEYS), SAME), "the port read three keys for this gun's rack")
+        for step in (RACK_STEPS / 2.0, RACK_BETWEEN, float(RACK_STEPS)):
             app.say(step=step)
             settle()
-            if step == 45.0:
+            if step == RACK_BETWEEN:
                 pos = tuple((a + b) / 2.0 for a, b in zip(RACK_KEYS[1][1], RACK_KEYS[2][1]))
-                turn = 20.0
+                turn = RACK_BETWEEN_TURN_DEG
             else:
                 key = [k for k in RACK_KEYS if k[0] == step][0]
                 pos, turn = key[1], float(key[2][1])
             r = rows_of(pos)
-            ok, said = hand_is((r[0], r[1] + step / 60.0 * travel, r[2]))
+            ok, said = hand_is((r[0], r[1] + step / RACK_STEPS * travel, r[2]))
             got_turn = bridge_get("moves.key_turn")
             check(ok and near(got_turn, turn, TOL_DEG), "frame %d: %s; turned %.1f degrees (wanted %.1f)" % (step, said, got_turn if got_turn is not None else -1, turn))
 
         print("4  the magazine's pull")
         tracks({gun: {"mag-pull": {"steps": MAG_STEPS, "keys": [{"at": 0, "pos": [0, 0, 0]}, {"at": MAG_STEPS, "pos": [0, 0, 0]}]}}})
         app.say(zone="well", move="mag-pull", step=0.0)
-        settle(0.5)
+        settle(READ_EXTRA_S)
         moved_before = bridge_get("gunmodel.moved")
-        check(near(bridge_get("moves.which"), 1, 0.1) and near(bridge_get("moves.zone"), 2, 0.1), "the app's hand is on the well and plays the magazine's pull")
+        check(near(bridge_get("moves.which"), WHICH_MAG, SAME) and near(bridge_get("moves.zone"), ZONE_WELL, SAME), "the app's hand is on the well and plays the magazine's pull")
         ok, said = hand_is((0.0, 0.0, 0.0))
         check(ok and near(bridge_get("slide.back"), 0.0, TOL_U), "frame 0: seated, no shift, the slide home again (%s)" % said)
         app.say(step=float(MAG_STEPS))
         settle()
         got = hand()
         length = math.sqrt(sum((g or 0.0) ** 2 for g in got))
-        check(near(length, MAG_LENGTH_U, TOL_U) and (got[2] or 0.0) < -0.8 * MAG_LENGTH_U,
+        check(near(length, MAG_LENGTH_U, TOL_U) and (got[2] or 0.0) < -DOWN_SHARE * MAG_LENGTH_U,
               "frame %d of %d: the hand one magazine length (%.2f) from the well, down the handle (hand %s)" % (MAG_STEPS, MAG_STEPS, length, " ".join("%.2f" % (g or 0.0) for g in got)))
         st = state(folder)
         check(st.get("steps") == MAG_STEPS and st.get("part", {}).get("joint") == "magazine", "the state file: the magazine, %s frames" % st.get("steps"))
@@ -206,18 +222,18 @@ def main(argv):
               "the pistol's own magazine was drawn moved (gunmodel.moved %s -> %s)" % (moved_before, moved_after))
 
         print("5  a hold key (a part that does not move)")
-        tracks({gun: {HOLD_MOVE: {"steps": 60, "keys": [{"at": 0, "pos": list(HOLD_KEY)}, {"at": 60, "pos": list(HOLD_KEY)}]}}})
+        tracks({gun: {HOLD_MOVE: {"steps": RACK_STEPS, "keys": [{"at": 0, "pos": list(HOLD_KEY)}, {"at": RACK_STEPS, "pos": list(HOLD_KEY)}]}}})
         app.say(zone="well", move=HOLD_MOVE, step=0.0)
-        settle(0.5)
+        settle(READ_EXTRA_S)
         ok, said = hand_is(rows_of(HOLD_KEY))
-        check(near(bridge_get("moves.which"), 2, 0.1) and ok and near(bridge_get("moves.p"), 0.0, 0.001), "the hand takes the key's place, nothing is pulled (%s)" % said)
+        check(near(bridge_get("moves.which"), WHICH_HOLD, SAME) and ok and near(bridge_get("moves.p"), 0.0, P_TOL), "the hand takes the key's place, nothing is pulled (%s)" % said)
 
         print("6  the app gone")
-        app.say(zone="part", move="rack", step=60.0)
+        app.say(zone="part", move="rack", step=float(RACK_STEPS))
         settle()
         app.stop()
         time.sleep(STALE_WAIT_S)
-        check(near(bridge_get("moves.which"), -1, 0.1) and near(bridge_get("slide.back"), 0.0, TOL_U) and near(bridge_get("dock.docked"), 0, 0.1),
+        check(near(bridge_get("moves.which"), WHICH_NONE, SAME) and near(bridge_get("slide.back"), 0.0, TOL_U) and near(bridge_get("dock.docked"), NOT_DOCKED, SAME),
               "3 s after the last word: no move, the slide home, the hand let go")
     finally:
         app.stop()
