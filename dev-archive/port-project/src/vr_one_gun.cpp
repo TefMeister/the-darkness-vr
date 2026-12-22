@@ -44,10 +44,12 @@ extern "C" {
 #include <mutex>
 
 #include "vr_gun_model.h"
+#include "vr_gun_model_logic.h"
 #include "vr_gun_parts.h"
 #include "vr_gun_table.h"
 #include "vr_hand_reload.h"
 #include "vr_one_gun.h"
+#include "vr_part_move_logic.h"
 #include "vr_two_hand_logic.h"
 
 namespace {
@@ -125,6 +127,18 @@ int32_t g_gun_shown = -1, g_placed_shown = 0;
 float g_last_pt[3] = {}, g_last_ax[3][3] = {}, g_prev_pt[3] = {};
 int64_t g_last_ms = -1;
 bool g_last_still = false;
+
+// ---- 2026-12-22 (DRK-039 Moves): a part played frame by frame with the hand keyed along it (vr_one_gun.h) ----
+int32_t g_moves_on = [] { const char* e = std::getenv("DK_VR_MOVES"); return e ? std::atoi(e) : 1; }();
+float g_pump_travel = 3.0f;                      // moves.pump_travel: a pump's stroke (world units, about 7.5 cm; a first guess)
+dkmove::Track g_track[dkgun::kMoveTracks];       // the gun in hand's tracks, from the app's tracks.json
+std::atomic<int> g_app_move{-1};                 // the move the app plays (dkgun::Move), -1 = none
+std::atomic<float> g_app_step{0.0f};
+int32_t g_part_which = -1, g_part_by = 0, g_part_zone = -1, g_part_steps = 0;
+float g_part_p = 0.0f, g_part_step = 0.0f;
+float g_key_shown[3] = {}, g_key_turn_shown = 0.0f;   // the keys' place at the frame (metres, the gun's left / up / forward) and turn (degrees)
+uint32_t g_move_solves = 0;
+int g_kind_now = dkgt::kUnknown;                 // the gun in hand's kind (kUnknown = not in the table: the pistols' rules)
 
 // ---- who asks (a test readout, 2026-11-29 /lm: both pistols were still drawn in the first run) ----
 struct Caller { uint32_t lr; uint32_t n[3]; };   // n: record A, record B, anything else
@@ -239,6 +253,19 @@ void RegisterVars() {
   bridge_var("guns.grip_x", BRIDGE_F32, &g_eff.spot[dkparts::kGrip][0], 0, "the front grip as used now, to the gun's right (world units)");
   bridge_var("guns.grip_y", BRIDGE_F32, &g_eff.spot[dkparts::kGrip][1], 0, "the front grip as used now, along the barrel (+ = back)");
   bridge_var("guns.grip_z", BRIDGE_F32, &g_eff.spot[dkparts::kGrip][2], 0, "the front grip as used now, along the gun's up");
+  bridge_var("moves.on", BRIDGE_I32, &g_moves_on, 1, "1 = a part's move (Enhanced VR Presence's slider, or a real pull) keys the hand along it (DRK-039)");
+  bridge_var("moves.pump_travel", BRIDGE_F32, &g_pump_travel, 1, "how far a pump's stroke takes the hand back (world units)");
+  bridge_var("moves.which", BRIDGE_I32, &g_part_which, 0, "the move in use at the last hand solve: 0 rack, 1 the magazine's pull, 2 a hold key, -1 none");
+  bridge_var("moves.by", BRIDGE_I32, &g_part_by, 0, "who pulls the part: 0 nobody, 1 the app, 2 the hand");
+  bridge_var("moves.zone", BRIDGE_I32, &g_part_zone, 0, "the zone the move's hand is on: 0 front grip, 1 slide, 2 well, -1 none");
+  bridge_var("moves.p", BRIDGE_F32, &g_part_p, 0, "how far the part is pulled, 0..1");
+  bridge_var("moves.step", BRIDGE_F32, &g_part_step, 0, "the frame of the move the keys were read at");
+  bridge_var("moves.steps", BRIDGE_I32, &g_part_steps, 0, "that move's frames");
+  bridge_var("moves.key_x", BRIDGE_F32, &g_key_shown[0], 0, "the keys' place for the hand at that frame, to the gun's left (metres)");
+  bridge_var("moves.key_y", BRIDGE_F32, &g_key_shown[1], 0, "the same, up");
+  bridge_var("moves.key_z", BRIDGE_F32, &g_key_shown[2], 0, "the same, forward along the barrel");
+  bridge_var("moves.key_turn", BRIDGE_F32, &g_key_turn_shown, 0, "the keys' turn of the hand at that frame, degrees in all");
+  bridge_var("moves.solves", BRIDGE_U32, &g_move_solves, 0, "hand solves with a move in use");
   dkgunmodel::RegisterVars();   // 2026-12-02: the slide and the magazine seen (vr_gun_model.cpp)
   dkzones::Start();          // 2026-11-30: the Grip Zones window's link (vr_zones_link.cpp)
   dkevp::Start();            // 2026-12-06: Enhanced VR Presence's link (vr_evp_link.cpp)
@@ -341,6 +368,54 @@ void AppHold(int zone, bool lg) {
 
 int AppHoldZone() { return g_app_zone.load(std::memory_order_relaxed); }
 
+void AppMove(int which, float step) {
+  g_app_step.store(step, std::memory_order_relaxed);
+  g_app_move.store(which >= 0 && which < kMoveTracks ? which : -1, std::memory_order_relaxed);
+}
+
+void SetTrack(int which, const void* dkmove_track) {
+  if (which < 0 || which >= kMoveTracks || dkmove_track == nullptr) return;
+  std::lock_guard<std::mutex> lock(g_mu);
+  g_track[which] = *static_cast<const dkmove::Track*>(dkmove_track);
+}
+
+namespace {
+// Called with g_mu held: the zone whose part racks on the gun in hand (the slide's, or a pump's front grip), or kNone.
+int RackZone() {
+  if (g_eff_on[dkparts::kSlide]) return dkparts::kSlide;
+  if (g_eff_on[dkparts::kGrip] && std::strcmp(g_eff_label[dkparts::kGrip], "pump") == 0) return dkparts::kGrip;
+  return dkparts::kNone;
+}
+// Called with g_mu held: the well's magazine can be played (a magazine pistol, or a gun not in the table: the pistols' rules)
+bool MagZone() { return g_eff_on[dkparts::kWell] && (g_kind_now == dkgt::kPistol || g_kind_now == dkgt::kUnknown); }
+const char* RackTitle(int zone) {
+  if (zone == dkparts::kGrip) return "Pump action";
+  return std::strcmp(g_eff_label[dkparts::kSlide], "bolt") == 0 ? "Bolt rack" : "Slide rack";
+}
+const char* RackJoint(int zone) {
+  if (zone == dkparts::kGrip) return "pump";
+  return g_eff_label[dkparts::kSlide][0] != 0 ? g_eff_label[dkparts::kSlide] : "slide";
+}
+}  // namespace
+
+void PartGet(PartNow* out) {
+  std::lock_guard<std::mutex> lock(g_mu);
+  const bool gun = g_right_gun != 0u;
+  const int rz = gun ? RackZone() : dkparts::kNone;
+  *out = PartNow{};
+  out->rack_row_part = rz == dkparts::kSlide;
+  out->rack_row_grip = rz == dkparts::kGrip;
+  out->mag_row_well = gun && MagZone();
+  out->rack_title = RackTitle(rz);
+  out->which = g_part_which;
+  out->ok = g_part_which == kMoveRack || g_part_which == kMoveMag;
+  out->joint = !out->ok ? "" : g_part_which == kMoveMag ? "magazine" : RackJoint(g_part_zone);
+  out->p = g_part_p;
+  out->by = g_part_by;
+  out->step = g_part_step;
+  out->steps = g_part_steps;
+}
+
 bool DockStep(bool gun_held, const float right_pt[3], const float right_ax[3][3], const float left_ax[3][3], float left_pt[3]) {
   RegisterVars();
   std::lock_guard<std::mutex> lock(g_mu);
@@ -387,10 +462,13 @@ bool DockStep(bool gun_held, const float right_pt[3], const float right_ax[3][3]
   // where its parts are, carried by where the game draws it (its own zones.json entry still wins). A gun not in the
   // table, or one whose place in the hand did not come out sane: everything exactly as before.
   dktwo::Settings tw = g_two;
+  dkgt::Rel rel;                // where the gun's model sits in the hand (the magazine's move below reads it too)
+  bool rel_sane = false;
   {
-    dkgt::Rel rel;
     const int gi = (g_guns_on == 1 && gun_held) ? dkgunmodel::HeldGun(&rel) : -1;
     const dkgt::Gun* g = gi >= 0 ? &dkgt::At(gi) : nullptr;
+    rel_sane = g != nullptr && dkgt::Sane(rel);
+    g_kind_now = g != nullptr ? g->kind : dkgt::kUnknown;
     g_placed = g != nullptr && !g->hand_space && dkgt::Sane(rel);
     g_gun_shown = gi;
     g_placed_shown = g_placed ? 1 : 0;
@@ -462,15 +540,97 @@ bool DockStep(bool gun_held, const float right_pt[3], const float right_ax[3][3]
   g_docked = docked;
   g_zone_shown = o.zone;
   g_closed_shown = o.closed ? 1 : 0;
-  g_back_shown = o.slide_back;
   g_well_in_shown = o.well_in;
-  dkgunmodel::NoteParts(gun_held ? o.slide_back : 0.0f, o.well_in);
+  // 2026-12-22 (DRK-039 Moves, vr_one_gun.h): THE PART'S MOVE. This runs LAST of the hand's place: after the dock decided
+  // the zone and the pull, before the hand's target is handed back. Who pulls: the app (its hand on the move's own
+  // zone: step / steps), else the hand (a real pull of the slide: how far it is back). Then the keys at that frame
+  // shift and turn the hand on the part. With no keys in the file the shift is zero and the turn none.
+  float slide_back = o.slide_back;
+  float hand_pt[3], hand_ax[3][3];
+  for (int i = 0; i < 3; ++i) {
+    hand_pt[i] = o.left_pt[i];
+    for (int j = 0; j < 3; ++j) hand_ax[i][j] = o.left_ax[i][j];
+  }
+  int which = -1, by = 0, steps = 0;
+  float p = 0.0f, frame = 0.0f, mag_off[3] = {0, 0, 0};
+  bool mag_move = false;
+  if (g_moves_on == 1 && gun_held && docked) {
+    const int said = g_app_move.load(std::memory_order_relaxed);
+    const int rz = RackZone();
+    if (app && o.zone == app_zone && said >= 0 &&
+        ((said == kMoveRack && rz == app_zone) || (said == kMoveMag && app_zone == dkparts::kWell && MagZone()) || said == kMoveSaid)) {
+      which = said;
+      by = 1;
+      steps = g_track[which].ok ? g_track[which].steps : dkmove::kDefaultSteps;
+      frame = std::fmin(std::fmax(g_app_step.load(std::memory_order_relaxed), 0.0f), static_cast<float>(steps));
+      p = which == kMoveSaid ? 0.0f : frame / static_cast<float>(steps);
+    } else if (!app && o.zone == dkparts::kSlide && o.closed && s.travel > 0.0f) {
+      which = kMoveRack;
+      by = 2;
+      steps = g_track[which].ok ? g_track[which].steps : dkmove::kDefaultSteps;
+      p = std::fmin(std::fmax(o.slide_back / s.travel, 0.0f), 1.0f);
+      frame = p * static_cast<float>(steps);
+    }
+  }
+  if (which >= 0) {
+    float key_m[3], q[4], key_rows[3], shift[3] = {0, 0, 0};
+    dkmove::At(g_track[which], frame, key_m, q);
+    dkmove::ToRows(key_m, g_units_per_m, key_rows);
+    if (by == 1) {
+      // the app's hand: from the zone's own middle (the dock's spot rides a locked slide; the app says where the part is)
+      for (int i = 0; i < 3; ++i)
+        hand_pt[i] = right_pt[i] + s.spot[o.zone][0] * right_ax[0][i] + s.spot[o.zone][1] * right_ax[1][i] + s.spot[o.zone][2] * right_ax[2][i];
+      if (which == kMoveRack) {
+        const float travel = o.zone == dkparts::kGrip ? g_pump_travel : s.travel;
+        shift[dkparts::kBack] = p * travel;
+        if (o.zone == dkparts::kSlide) slide_back = p * travel;
+      } else if (which == kMoveMag) {
+        // down the handle: the model's own line for the magazine when the gun's place in the hand is known, else straight down
+        float down[3];
+        dkgunmodel::MagDown(down);
+        const float len = std::sqrt(down[0] * down[0] + down[1] * down[1] + down[2] * down[2]);
+        const float pull = p * dkgm::kMagLength;
+        if (rel_sane && len > 1e-4f) {
+          for (int k = 0; k < 3; ++k)
+            shift[k] = pull * (rel.rot[k][0] * down[0] + rel.rot[k][1] * down[1] + rel.rot[k][2] * down[2]) / len;
+          for (int a = 0; a < 3; ++a)   // the hand's whole shift (the travel and the keys) back into the model for the magazine
+            mag_off[a] = (shift[0] + key_rows[0]) * rel.rot[0][a] + (shift[1] + key_rows[1]) * rel.rot[1][a] + (shift[2] + key_rows[2]) * rel.rot[2][a];
+        } else {
+          shift[dkparts::kUp] = -pull;
+          for (int a = 0; a < 3; ++a) mag_off[a] = len > 1e-4f ? pull * down[a] / len : 0.0f;   // the magazine straight; the keys move the hand only
+        }
+        mag_move = true;
+      }
+    }
+    for (int i = 0; i < 3; ++i)
+      for (int k = 0; k < 3; ++k) hand_pt[i] += (shift[k] + key_rows[k]) * right_ax[k][i];
+    float turned[3][3];
+    dkmove::TurnRows(q, right_ax, hand_ax, turned);
+    std::memcpy(hand_ax, turned, sizeof(hand_ax));
+    for (int i = 0; i < 3; ++i) g_key_shown[i] = key_m[i];
+    g_key_turn_shown = 2.0f * std::acos(std::fmin(std::fabs(q[3]), 1.0f)) * 57.29578f;
+    ++g_move_solves;
+  }
+  if (which != g_part_which || by != g_part_by)
+    REXGPU_INFO("[MOVE] {} (the hand on {}, {} keys, {} frames)",
+                which < 0 ? "no move now" : by == 1 ? (which == kMoveRack ? "the app plays the rack" : which == kMoveMag ? "the app plays the magazine's pull" : "the app's hold key")
+                                                    : "a real pull reads the rack's keys",
+                o.zone == dkparts::kNone ? "nothing" : dkparts::ZoneKey(o.zone), which >= 0 ? g_track[which].n : 0, steps);
+  g_part_which = which;
+  g_part_by = by;
+  g_part_zone = which >= 0 ? o.zone : -1;
+  g_part_p = p;
+  g_part_step = frame;
+  g_part_steps = steps;
+  g_back_shown = slide_back;
+  dkgunmodel::NoteParts(gun_held ? slide_back : 0.0f, o.well_in);
+  dkgunmodel::NoteMagMove(mag_move, mag_off);
   g_docked_shown = docked ? 1 : 0;
   g_grip_shown = in.grip ? 1 : 0;
   for (int z = 0; z < dkparts::kZones; ++z) g_dist_shown[z] = o.dist[z];
   for (int i = 0; i < 3; ++i) {
-    left_pt[i] = o.left_pt[i];
-    for (int j = 0; j < 3; ++j) g_dock_ax[i][j] = o.left_ax[i][j];
+    left_pt[i] = hand_pt[i];
+    for (int j = 0; j < 3; ++j) g_dock_ax[i][j] = hand_ax[i][j];
   }
   return docked;
 }

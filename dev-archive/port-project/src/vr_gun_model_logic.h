@@ -23,6 +23,7 @@ namespace dkgm {
 
 constexpr int kBones = 5;
 constexpr int kFrame = 0, kParent = 1, kSlide = 2, kHammer = 3, kMagazine = 4;
+constexpr float kMagLength = 4.3f;   // the pistol's magazine, end to end (world units; the list above)
 
 struct Settings {
   float back[3] = {-1.0f, 0.0f, 0.0f};          // the slide's way back in the model
@@ -38,6 +39,10 @@ struct In {
   float drop_s;                // seconds since the old magazine left the gun; < 0 = none is falling
   float well_in;               // a magazine in the well: 0 = half way .. 1 = home; < 0 = none there
   bool mag_in_hand;            // a magazine is in the left hand
+  // 2026-12-22 (DRK-039 Moves): Enhanced VR Presence plays the magazine's pull: the right gun's own magazine is drawn
+  // moved by mag_off (the model's space), whatever the reload says; nothing else of the gun changes for it
+  bool mag_move;
+  float mag_off[3];
 };
 
 struct Bone {

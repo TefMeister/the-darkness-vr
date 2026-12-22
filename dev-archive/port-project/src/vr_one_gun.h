@@ -35,6 +35,38 @@ bool DockAxes(float out[3][3]);
 // clears it when the app is gone.
 void AppHold(int zone, bool lg);
 int AppHoldZone();   // the zone held now, or dkparts::kNone
+// 2026-12-22 (DRK-039 "Moves"; vr_part_move_logic.h; the same words as Visceral RE8's partmove.h): A GUN'S MOVING PART
+// PLAYED FRAME BY FRAME WITH THE HAND KEYED ALONG IT. Three tracks are kept for the gun in hand, read from the app's
+// tracks.json by vr_evp_link.cpp:
+//   kMoveRack  "rack"      the slide's row ("part") on a gun with one, or the front grip's row on a pump gun: 0 = at
+//                          rest, 1 = fully pulled; the hand rides the part back along the barrel
+//   kMoveMag   "mag-pull"  the well's row on a magazine pistol: 0 = seated, 1 = one magazine length down the handle;
+//                          the hand rides it, and the pistol's own magazine is drawn there
+//   kMoveSaid  any other move the app names with its hand on a zone (its "hold-<row>" keys: the hand's place and
+//              turn on a part that does not move)
+// AppMove: which of them the app plays now (-1 = none) and its step. While the app's hand is on that move's zone the
+// part is pulled step / steps of its travel and the hand gets the keys' place and turn at that frame. In play, a real
+// pull of the slide (LG + LT) reads the same keys by how far it is pulled. No keys = nothing added, as before.
+// The app's move never touches the rounds.
+enum Move { kMoveRack = 0, kMoveMag = 1, kMoveSaid = 2, kMoveTracks = 3 };
+constexpr const char* kMoveRackName = "rack";
+constexpr const char* kMoveMagName = "mag-pull";
+void AppMove(int which, float step);
+void SetTrack(int which, const void* dkmove_track);   // a dkmove::Track (vr_part_move_logic.h), copied
+struct PartNow {
+  bool rack_row_part;      // the "part" row has the rack move on the gun in hand
+  bool rack_row_grip;      // the "grip" row has it (a pump)
+  bool mag_row_well;       // the "well" row has the magazine's pull
+  const char* rack_title;  // "Slide rack", "Pump action", "Bolt rack"
+  const char* joint;       // what the part is, for the app's status line ("" = no part is pulled now)
+  bool ok;                 // a part is pulled by someone now
+  float p;                 // how far, 0..1
+  int by;                  // 0 nobody, 1 the app, 2 the hand
+  int which;               // the move in use (-1 = none)
+  float step;
+  int steps;
+};
+void PartGet(PartNow* out);
 // 2026-12-03 (DRK-024, a long gun in both hands, vr_two_hand_logic.h). The holster readout hands over the right
 // hand's item (its vtable = its class, its + 328 class number, its + 320 number; 0 = none).
 void NoteHeldItem(uint32_t vtable, uint32_t cls, uint32_t number);

@@ -12,6 +12,11 @@ void RegisterVars();
 // The hand hook (vr_one_gun.cpp's DockStep): how far the slide is back (world units) and the magazine's way into the
 // well (0 = half way .. 1 = home, < 0 = none there).
 void NoteParts(float slide_back, float well_in);
+// 2026-12-22 (DRK-039 Moves): while Enhanced VR Presence plays the magazine's pull: the magazine drawn moved by
+// off_model (the model's own space, world units). on = false: the reload's own look again.
+void NoteMagMove(bool on, const float off_model[3]);
+// the magazine's way out of the well in the model's own space (gunmodel.down_x / down_z), not made a unit
+void MagDown(float out[3]);
 // The held-item hook: is the left-hand record to be drawn now (as a magazine)?
 bool LeftDrawn();
 // The held-item hook, around the game's own set-up of one record of the drawn player: which record it is.

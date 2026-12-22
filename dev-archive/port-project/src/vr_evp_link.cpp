@@ -15,6 +15,12 @@
 // The zones themselves are moved through zones.json, read by vr_zones_link.cpp as before.
 // NOT in this step (RE8's EVP has them): puppet mode (a hand placed by the app), the moves on the slider, key frames,
 // the hand onto a zone, the zone spheres. [compile-verified 2026-12-06]
+// 2026-12-22 (DRK-039 "Moves"): the moves on the slider and their key frames, in Visceral RE8's own words, so the app
+// needs no change (vr_part_move_logic.h, vr_one_gun.h):
+//   evp_state.json  "partmoves": which Grip zones rows of the gun in hand have a move ("part" / "grip" -> "rack",
+//                   "well" -> "mag-pull"); "part": who pulls it and how far; "move" / "step" / "steps" echoed
+//   evp.json        "move" + "step" taken with the hand's "zone"
+//   tracks.json     WRITTEN BY THE APP: the keys per gun number, per move. Read here when it changes.
 
 #include "generated/default/darknessrecomp_pch.h"
 
@@ -34,6 +40,7 @@ extern "C" {
 
 #include "vr_gun_parts.h"
 #include "vr_one_gun.h"
+#include "vr_part_move_logic.h"
 #include "vr_xr_head.h"
 #include "vr_gun_poses.h"
 #include "vr_gun_aim.h"
@@ -118,12 +125,31 @@ bool FindText(const std::string& s, const char* key, std::string* out) {
   return true;
 }
 
+// "key": number in the same flat object (evp.json's "step")
+bool FindNumber(const std::string& s, const char* key, float* out) {
+  const std::string want = std::string("\"") + key + "\"";
+  const size_t at = s.find(want);
+  if (at == std::string::npos) return false;
+  const size_t i = s.find(':', at + want.size());
+  if (i == std::string::npos) return false;
+  const char* a = s.c_str() + i + 1;
+  char* end = nullptr;
+  const double v = std::strtod(a, &end);
+  if (end == a) return false;
+  *out = static_cast<float>(v);
+  return true;
+}
+
 // 2026-12-11 (DRK-039): the app's hold of the left hand on a zone: evp.json "puppet": true with "zone": "grip" / "part" /
 // "well" (the Grip zones rows) and "lg" -> vr_one_gun.h AppHold. Anything else, or the app gone, lets the hand go.
+// 2026-12-22 (Moves): and the move it names for that zone with its step -> AppMove. "rack" belongs to the slide's row
+// (or a pump's front grip), "mag-pull" to the well; any other name is the app's hold key for a part that does not move.
 bool g_hold_lg = false;
+std::string g_move_said;            // the app's move while its hand is on a zone ("" = none); the file thread's own
+float g_step_said = 0.0f;
 void TakeHold(const std::string& text, bool fresh) {
   bool puppet = false, lg = false;
-  std::string zone;
+  std::string zone, move;
   int z = dkparts::kNone;
   if (fresh && FindBool(text, "puppet", &puppet) && puppet && FindText(text, "zone", &zone))
     for (int k = 0; k < dkparts::kZones; ++k)
@@ -131,6 +157,78 @@ void TakeHold(const std::string& text, bool fresh) {
   FindBool(text, "lg", &lg);
   g_hold_lg = z != dkparts::kNone && lg;
   dkgun::AppHold(z, g_hold_lg);
+  int which = -1;
+  float step = 0.0f;
+  if (z != dkparts::kNone && FindText(text, "move", &move) && !move.empty()) {
+    FindNumber(text, "step", &step);
+    which = move == dkgun::kMoveRackName ? dkgun::kMoveRack : move == dkgun::kMoveMagName ? dkgun::kMoveMag : dkgun::kMoveSaid;
+  }
+  g_move_said = which >= 0 ? move : "";
+  g_step_said = which >= 0 ? step : 0.0f;
+  dkgun::AppMove(which, step);
+}
+
+// 2026-12-22 (Moves): tracks.json, the app's key frames. Read again when the file, the gun in hand or the app's own
+// move changes; the three tracks of the gun in hand go to the hand code (an unreadable or missing file: three empty
+// tracks, which add nothing).
+uint64_t g_tracks_stamp = 0;
+uint32_t g_tracks_gun = ~0u;
+std::string g_tracks_said;
+uint32_t g_tracks_reads = 0;        // evp.tracks_reads
+int32_t g_tracks_keys[dkgun::kMoveTracks] = {};
+void TakeTracks(const std::wstring& file, uint32_t gun) {
+  WIN32_FILE_ATTRIBUTE_DATA fa;
+  uint64_t stamp = 0;
+  if (GetFileAttributesExW(file.c_str(), GetFileExInfoStandard, &fa))
+    stamp = (uint64_t(fa.ftLastWriteTime.dwHighDateTime) << 32) | fa.ftLastWriteTime.dwLowDateTime;
+  if (stamp == g_tracks_stamp && gun == g_tracks_gun && g_move_said == g_tracks_said) return;
+  std::string text;
+  if (stamp != 0u) {
+    if (FILE* f = _wfopen(file.c_str(), L"rb")) {
+      char buf[4096];
+      size_t n;
+      while ((n = std::fread(buf, 1, sizeof(buf), f)) > 0 && text.size() < 16u * kFileMax) text.append(buf, n);
+      std::fclose(f);
+    } else {
+      return;   // held by the app's swap this instant: looked at again at the next poll
+    }
+  }
+  g_tracks_stamp = stamp;
+  g_tracks_gun = gun;
+  g_tracks_said = g_move_said;
+  const std::string key = std::to_string(gun);
+  const std::string names[dkgun::kMoveTracks] = {dkgun::kMoveRackName, dkgun::kMoveMagName,
+                                                 g_move_said != dkgun::kMoveRackName && g_move_said != dkgun::kMoveMagName ? g_move_said : std::string()};
+  for (int k = 0; k < dkgun::kMoveTracks; ++k) {
+    dkmove::Track t;
+    if (gun != 0u && !names[k].empty()) dkmove::Read(text, key, names[k], &t);
+    g_tracks_keys[k] = t.n;
+    dkgun::SetTrack(k, &t);
+  }
+  ++g_tracks_reads;
+  REXGPU_INFO("[EVP] tracks.json read for gun {}: rack {} keys, mag-pull {} keys, '{}' {} keys", gun, g_tracks_keys[0], g_tracks_keys[1],
+              names[2], g_tracks_keys[2]);
+}
+
+// 2026-12-22 (Moves): what the app's Grip zones tab needs to offer a part's move and show its pull (Visceral RE8's
+// partmove.cpp state_json): "step" / "steps" / "move" echoed, "part", "partmoves".
+std::string MovesJson() {
+  dkgun::PartNow pn;
+  dkgun::PartGet(&pn);
+  std::string rows;
+  auto row = [&rows](const char* r, const char* move, const char* title) {
+    char one[160];
+    std::snprintf(one, sizeof(one), "%s{\"row\":\"%s\",\"move\":\"%s\",\"title\":\"%s\"}", rows.empty() ? "" : ",", r, move, title);
+    rows += one;
+  };
+  if (pn.rack_row_part) row("part", dkgun::kMoveRackName, pn.rack_title);
+  if (pn.rack_row_grip) row("grip", dkgun::kMoveRackName, pn.rack_title);
+  if (pn.mag_row_well) row("well", dkgun::kMoveMagName, "Magazine pull");
+  char head[260];
+  std::snprintf(head, sizeof(head), "\"step\":%.2f,\"steps\":%d,\"move\":\"%s\",\"part\":{\"joint\":\"%s\",\"ok\":%s,\"p\":%.4f,\"by\":\"%s\"},",
+                pn.step, pn.steps, pn.by == 1 ? g_move_said.c_str() : "", pn.joint, pn.ok ? "true" : "false", pn.p,
+                pn.by == 1 ? "app" : pn.by == 2 ? "hand" : "none");
+  return std::string(head) + "\"partmoves\":[" + rows + "],";
 }
 
 // q * v (OpenXR quaternion x y z w)
@@ -181,8 +279,8 @@ void WriteState(const std::wstring& file) {
   const bool held = gun != 0u && dkgun::AppHoldZone() != dkparts::kNone;   // the app's hand is on a zone of the gun in hand
   char head[360];   // 2026-12-11 (DRK-039): "tabs" = the app's tabs this port answers (the app shows the others as not yet)
   std::snprintf(head, sizeof(head),
-                "{\"game\":\"the-darkness\",\"tabs\":[\"zones\",\"poses\",\"weapon\",\"holsters\",\"collision\",\"freeze\",\"game\"],\"gun\":%u,\"puppet\":%s,\"fly\":%s,\"hands\":true,\"lg\":%s,\"step\":0,"
-                "\"steps\":0,\"mag\":0,\"dock\":%d,\"zone\":\"%s\",",
+                "{\"game\":\"the-darkness\",\"tabs\":[\"zones\",\"poses\",\"weapon\",\"holsters\",\"collision\",\"freeze\",\"game\"],\"gun\":%u,\"puppet\":%s,\"fly\":%s,\"hands\":true,\"lg\":%s,"
+                "\"mag\":0,\"dock\":%d,\"zone\":\"%s\",",
                 gun, held ? "true" : "false", dkxr::FlyNow() ? "true" : "false", held && g_hold_lg ? "true" : "false", docked ? 1 : 0,
                 held ? dkparts::ZoneKey(dkgun::AppHoldZone()) : "");
   // THE PLACES, for the app's "Look at the gun", "Look at left hand" and "round" (they fly round a place). Given in the
@@ -214,11 +312,11 @@ void WriteState(const std::wstring& file) {
       spots += one;
     }
   }
-  WriteWhole(file, std::string(head) + places + dkgposes::StateJson() + "\"spots\":[" + spots + "],\"zones\":[" + zones + "]}\n");
+  WriteWhole(file, std::string(head) + MovesJson() + places + dkgposes::StateJson() + "\"spots\":[" + spots + "],\"zones\":[" + zones + "]}\n");
 }
 
 void FileThread() {
-  const std::wstring dir = DataDir(), said = dir + L"evp.json", state = dir + L"evp_state.json";
+  const std::wstring dir = DataDir(), said = dir + L"evp.json", state = dir + L"evp_state.json", tracks = dir + L"tracks.json";
   REXGPU_INFO("[EVP] link folder ready (reframework\\data\\grip_zones beside the exe): evp.json in, evp_state.json out");
   std::string text;
   bool fly_was = false;
@@ -230,11 +328,19 @@ void FileThread() {
       bool f = false;
       fly = age <= kStaleMs && FindBool(text, "fly", &f) && f;
       TakeHold(text, age <= kStaleMs);
+      {
+        dkgun::ZoneNow zn;
+        dkgun::ZoneGet(0, &zn);
+        TakeTracks(tracks, zn.gun);
+      }
       if (tick % kStateEvery == 0) WriteState(state);
       std::snprintf(g_text, sizeof(g_text), "evp.json %s, fly %s",
                     age == ~0ull ? "not there" : age <= kStaleMs ? "fresh" : "old (the app is gone)", fly ? "on" : "off");
     }
-    if (g_on != 1) dkgun::AppHold(dkparts::kNone, false);
+    if (g_on != 1) {
+      dkgun::AppHold(dkparts::kNone, false);
+      dkgun::AppMove(-1, 0.0f);
+    }
     g_fly_said = fly ? 1 : 0;
     dkxr::SetFly(fly);
     if (fly != fly_was) {
@@ -255,6 +361,10 @@ void Start() {
   bridge_var("evp.on", BRIDGE_I32, &g_on, 1, "1 = talk to Enhanced VR Presence (evp.json in, evp_state.json out)");
   bridge_var("evp.fly", BRIDGE_I32, &g_fly_said, 0, "1 = the app says the camera flies");
   bridge_var_str("evp.text", g_text, sizeof(g_text), 0, "the link as last seen");
+  bridge_var("evp.tracks_reads", BRIDGE_U32, &g_tracks_reads, 0, "times tracks.json (the app's key frames) was read for the gun in hand");
+  bridge_var("evp.rack_keys", BRIDGE_I32, &g_tracks_keys[0], 0, "keys of the gun in hand's rack move in tracks.json (0 = none: the hand as before)");
+  bridge_var("evp.mag_keys", BRIDGE_I32, &g_tracks_keys[1], 0, "keys of its magazine pull");
+  bridge_var("evp.hold_keys", BRIDGE_I32, &g_tracks_keys[2], 0, "keys of the app's own move for the zone its hand is on (a hold key)");
   dkxr::RegisterFlyVars();
   dkgposes::Start();   // 2026-12-11 (DRK-039): the Hand poses tab's per-gun finger files
   std::thread(FileThread).detach();

@@ -69,6 +69,8 @@ int32_t g_stiff = 1;                          // gunmodel.stiff: 1 = also when n
 int32_t g_any = 0;                            // gunmodel.any: 1 = no pivot test
 dkgm::Settings g_set;
 std::atomic<float> g_slide_back{0.0f}, g_well_in{-1.0f};
+std::atomic<bool> g_mag_move{false};          // 2026-12-22 (DRK-039 Moves): the app plays the magazine's pull
+std::atomic<float> g_mag_off[3] = {};
 std::atomic<uint32_t> g_drops_seen{0};
 std::atomic<int64_t> g_drop_ms{-1};
 uint32_t g_moved = 0, g_stiff_made = 0, g_other_model = 0, g_no_instance = 0;
@@ -164,6 +166,8 @@ dkgm::Out Want() {
   in.well_in = g_well_in.load(std::memory_order_relaxed);
   in.mag_in_gun = in_gun;
   in.mag_in_hand = in_hand;
+  in.mag_move = g_mag_move.load(std::memory_order_relaxed);
+  for (int i = 0; i < 3; ++i) in.mag_off[i] = g_mag_off[i].load(std::memory_order_relaxed);
   in.drop_s = t0 < 0 ? -1.0f : static_cast<float>(NowMs() - t0) * 0.001f;
   g_mag_gun_shown = in_gun ? 1 : 0;
   return dkgm::Step(in, g_set);
@@ -277,6 +281,15 @@ void RegisterVars() {
 void NoteParts(float slide_back, float well_in) {
   g_slide_back.store(slide_back, std::memory_order_relaxed);
   g_well_in.store(well_in, std::memory_order_relaxed);
+}
+
+void NoteMagMove(bool on, const float off_model[3]) {
+  for (int i = 0; i < 3; ++i) g_mag_off[i].store(on ? off_model[i] : 0.0f, std::memory_order_relaxed);
+  g_mag_move.store(on, std::memory_order_relaxed);
+}
+
+void MagDown(float out[3]) {
+  for (int i = 0; i < 3; ++i) out[i] = g_set.mag_down[i];
 }
 
 bool LeftDrawn() {

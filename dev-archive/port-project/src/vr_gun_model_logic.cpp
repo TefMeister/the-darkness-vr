@@ -11,7 +11,12 @@ Out Step(const In& in, const Settings& s) {
     for (int i = 0; i < 3; ++i) o.right[kSlide].off[i] = in.slide_back * s.back[i];
     o.right_changes = true;
   }
-  if (in.well_in >= 0.0f) {                       // the new magazine on its way in: it shows, part of the way out
+  if (in.mag_move) {                              // the app's move: the magazine where its frame puts it
+    for (int i = 0; i < 3; ++i) {
+      o.right[kMagazine].off[i] = in.mag_off[i];
+      o.right_changes = o.right_changes || in.mag_off[i] != 0.0f;
+    }
+  } else if (in.well_in >= 0.0f) {                // the new magazine on its way in: it shows, part of the way out
     const float out = (1.0f - (in.well_in > 1.0f ? 1.0f : in.well_in)) * s.mag_out;
     for (int i = 0; i < 3; ++i) o.right[kMagazine].off[i] = out * s.mag_down[i];
     o.right_changes = o.right_changes || out > 0.0f;

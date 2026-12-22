@@ -142,6 +142,29 @@ int main() {
     }
     Check(worst_fold == 0.0f, "Fold: every point of the bone lands on the one spot");
   }
+  {   // 2026-12-22 (DRK-039 Moves): the app plays the magazine's pull
+    std::printf("the app's magazine move\n");
+    const Settings s;
+    In in{};
+    in.mag_in_gun = false;       // even with the reload saying the well is empty
+    in.well_in = 0.5f;           // and a magazine half in by the reload's own count
+    in.mag_move = true;
+    in.mag_off[0] = -0.4f; in.mag_off[1] = 0.1f; in.mag_off[2] = -2.0f;
+    Out o = Step(in, s);
+    Check(o.right_changes && !o.right[kMagazine].hide && o.right[kMagazine].off[0] == -0.4f && o.right[kMagazine].off[1] == 0.1f &&
+              o.right[kMagazine].off[2] == -2.0f,
+          "the magazine is drawn where the move's frame puts it, whatever the reload says");
+    Check(!o.left_draw && o.right[kSlide].off[0] == 0.0f && !o.right[kFrame].hide, "nothing else of the gun changes, no magazine in the left hand");
+    in.mag_off[0] = in.mag_off[1] = in.mag_off[2] = 0.0f;
+    in.mag_in_gun = true;
+    in.well_in = -1.0f;
+    o = Step(in, s);
+    Check(!o.right_changes, "frame 0 (seated, no shift): the gun exactly as the game draws it");
+    in.mag_move = false;
+    in.mag_off[2] = -2.0f;
+    o = Step(in, s);
+    Check(!o.right_changes && o.right[kMagazine].off[2] == 0.0f, "the move off: its numbers are not used");
+  }
   std::printf("PASS=%d FAILS=%d\n", g_pass, g_fail);
   return g_fail ? 1 : 0;
 }
