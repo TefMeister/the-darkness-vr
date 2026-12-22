@@ -327,7 +327,10 @@ void FileThread() {
       const uint64_t age = ReadSaid(said, &text);
       bool f = false;
       fly = age <= kStaleMs && FindBool(text, "fly", &f) && f;
-      TakeHold(text, age <= kStaleMs);
+      // the app rewrites evp.json in place: a read that meets the rewrite sees an empty or cut-off file. That is "not
+      // yet" (Village's rule), not "the app let go": the hold and the move stay as they were for this poll.
+      const bool whole = age > kStaleMs || text.find('}') != std::string::npos;
+      if (whole) TakeHold(text, age <= kStaleMs);
       {
         dkgun::ZoneNow zn;
         dkgun::ZoneGet(0, &zn);

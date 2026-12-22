@@ -119,6 +119,7 @@ std::atomic<bool> g_app_lg{false};
 uint32_t g_app_solves = 0;                       // dock.app_solves
 dkparts::Settings g_eff = kBuiltIn;              // the zones as the last DockStep used them (the window and the two-hand aim read these)
 bool g_eff_on[dkparts::kZones] = {true, true, true};
+bool g_eff_live[dkparts::kZones] = {true, true, true};   // the zone takes the hand on the gun in hand (a move is offered only then)
 const char* g_eff_label[dkparts::kZones] = {"", "", ""};
 float g_model_spot[dkparts::kZones][3] = {};     // a placed gun's zones from its model alone (what RESET gives in the window)
 float g_model_r[dkparts::kZones] = {};
@@ -386,12 +387,12 @@ void SetTrack(int which, const void* dkmove_track) {
 namespace {
 // Called with g_mu held: the zone whose part racks on the gun in hand (the slide's, or a pump's front grip), or kNone.
 int RackZone() {
-  if (g_eff_on[dkparts::kSlide]) return dkparts::kSlide;
-  if (g_eff_on[dkparts::kGrip] && std::strcmp(g_eff_label[dkparts::kGrip], "pump") == 0) return dkparts::kGrip;
+  if (g_eff_live[dkparts::kSlide]) return dkparts::kSlide;
+  if (g_eff_live[dkparts::kGrip] && std::strcmp(g_eff_label[dkparts::kGrip], "pump") == 0) return dkparts::kGrip;
   return dkparts::kNone;
 }
 // Called with g_mu held: the well's magazine can be played (a magazine pistol, or a gun not in the table: the pistols' rules)
-bool MagZone() { return g_eff_on[dkparts::kWell] && (g_kind_now == dkgt::kPistol || g_kind_now == dkgt::kUnknown); }
+bool MagZone() { return g_eff_live[dkparts::kWell] && (g_kind_now == dkgt::kPistol || g_kind_now == dkgt::kUnknown); }
 const char* RackTitle(int zone) {
   if (zone == dkparts::kGrip) return "Pump action";
   return std::strcmp(g_eff_label[dkparts::kSlide], "bolt") == 0 ? "Bolt rack" : "Slide rack";
@@ -436,7 +437,11 @@ bool DockStep(bool gun_held, const float right_pt[3], const float right_ax[3][3]
   }
   const bool grip_held = (g_pad.load(std::memory_order_relaxed) & kLeftGrip) != 0u || (app && g_app_lg.load(std::memory_order_relaxed));
   // only with one gun: with the pair out, the left hand holds its own pistol and the grip + trigger fires it
-  in.grip = g_dock_on == 1 && g_one == 1 && grip_held;
+  // 2026-12-22 (Moves, first run): the app moved its hand from one row straight to another (the Grip zones tab does,
+  // with no let-go between): a docked hand stays on its zone whatever the controller does, so the dock is opened for
+  // this one solve and catches the new row at the next [measured 2026-12-22, simulator: part -> well stayed on part]
+  const bool app_switch = app && g_dock.zone() != dkparts::kNone && g_dock.zone() != app_zone;
+  in.grip = g_dock_on == 1 && g_one == 1 && grip_held && !app_switch;
   in.trigger = in.grip && g_lt.load(std::memory_order_relaxed) > kTriggerClosed;
   in.gun = gun_held;
   // 2026-11-30 (Tefa: the magazine from the left hip): with a magazine in hand only the well catches; without one
@@ -479,6 +484,7 @@ bool DockStep(bool gun_held, const float right_pt[3], const float right_ax[3][3]
     for (int z = 0; z < dkparts::kZones; ++z) {
       g_eff_on[z] = (g == nullptr || g->zone[z].on) && g_on_file[z];
       g_eff_label[z] = g != nullptr ? g->zone[z].label : "";
+      g_eff_live[z] = g_eff_on[z] && (g == nullptr || g->zone[z].live);
       if (!g_eff_on[z] || (g != nullptr && !g->zone[z].live)) in.off |= 1u << z;
       if (!g_placed || !g->zone[z].on) continue;
       dkgt::ToHand(rel, g->zone[z].at, g_model_spot[z]);
