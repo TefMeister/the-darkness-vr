@@ -106,7 +106,14 @@ float g_two_ax[3][3] = {};
 bool g_two_valid = false;
 
 // Called with g_mu held.
-bool LongHeld() { return g_two_on == 1 && dktwo::LongKind(g_held_vt, g_two_gun == 1); }
+// 2026-12-22 (Tefa: the SMG "two hands like the rifles"): the SMG is of the pistols' class, so it is told by the gun
+// table's kind (the drawn model), which g_smg_now carries from the last dock step.
+bool g_smg_now = false;
+int32_t g_live_shown = 0;                        // guns.live
+// the SMG's front grip sits about 4 units ahead of the right hand: nearer than the long guns' 6 (measured 2026-12-22,
+// port b090: docked there, no aim, the hands 4.07 apart)
+float g_smg_min_sep = 2.5f;
+bool LongHeld() { return g_two_on == 1 && (dktwo::LongKind(g_held_vt, g_two_gun == 1) || g_smg_now); }
 
 // ---- 2026-12-07 (DRK-027): every gun its own zones, on its own model (vr_gun_table.h) ----
 int32_t g_guns_on = [] { const char* e = std::getenv("DK_VR_GUN_ZONES"); return e ? std::atoi(e) : 1; }();
@@ -241,6 +248,7 @@ void RegisterVars() {
   bridge_var("well.in", BRIDGE_F32, &g_well_in_shown, 0, "a magazine's way into the well: 0 half way .. 1 home, -1 none there");
   bridge_var("two.on", BRIDGE_I32, &g_two_on, 1, "1 = a long gun docked with the left grip aims from the right hand to the left (DRK-024)");
   bridge_var("two.gun", BRIDGE_I32, &g_two_gun, 1, "1 = guns of the pistols' class (CRPG_Object_Gun) count as long too: for SMGs / rifles of that class");
+  bridge_var("two.smg_min_sep", BRIDGE_F32, &g_smg_min_sep, 1, "the same for the SMG, whose front grip is nearer the right hand (world units)");
   bridge_var("two.min_sep", BRIDGE_F32, &g_two.min_sep, 1, "the hands nearer than this: no two-hand aim (world units)");
   bridge_var("two.back_min", BRIDGE_F32, &g_two.back_min, 1, "the furthest ahead the left hand sits on a long gun (the gun's back coordinate, minus = ahead)");
   bridge_var("two.back_max", BRIDGE_F32, &g_two.back_max, 1, "the nearest it sits");
@@ -255,6 +263,14 @@ void RegisterVars() {
   bridge_var("guns.grip_x", BRIDGE_F32, &g_eff.spot[dkparts::kGrip][0], 0, "the front grip as used now, to the gun's right (world units)");
   bridge_var("guns.grip_y", BRIDGE_F32, &g_eff.spot[dkparts::kGrip][1], 0, "the front grip as used now, along the barrel (+ = back)");
   bridge_var("guns.grip_z", BRIDGE_F32, &g_eff.spot[dkparts::kGrip][2], 0, "the front grip as used now, along the gun's up");
+  // 2026-12-22 (DRK-027): the other two zones as used now, and which zones take the hand (the test aims the left hand at them)
+  bridge_var("guns.part_x", BRIDGE_F32, &g_eff.spot[dkparts::kSlide][0], 0, "the slide / handle / bolt zone as used now, to the gun's right (world units)");
+  bridge_var("guns.part_y", BRIDGE_F32, &g_eff.spot[dkparts::kSlide][1], 0, "... along the barrel (+ = back)");
+  bridge_var("guns.part_z", BRIDGE_F32, &g_eff.spot[dkparts::kSlide][2], 0, "... along the gun's up");
+  bridge_var("guns.well_x", BRIDGE_F32, &g_eff.spot[dkparts::kWell][0], 0, "the magazine / drum / port zone as used now, to the gun's right (world units)");
+  bridge_var("guns.well_y", BRIDGE_F32, &g_eff.spot[dkparts::kWell][1], 0, "... along the barrel (+ = back)");
+  bridge_var("guns.well_z", BRIDGE_F32, &g_eff.spot[dkparts::kWell][2], 0, "... along the gun's up");
+  bridge_var("guns.live", BRIDGE_I32, &g_live_shown, 0, "which zones take the hand on the gun in hand: bit 0 front grip, bit 1 slide / handle, bit 2 magazine");
   bridge_var("moves.on", BRIDGE_I32, &g_moves_on, 1, "1 = a part's move (Enhanced VR Presence's slider, or a real pull) keys the hand along it (DRK-039)");
   bridge_var("moves.pump_travel", BRIDGE_F32, &g_pump_travel, 1, "how far a pump's stroke takes the hand back (world units)");
   bridge_var("moves.which", BRIDGE_I32, &g_part_which, 0, "the move in use at the last hand solve: 0 rack, 1 the magazine's pull, 2 a hold key, -1 none");
@@ -478,6 +494,9 @@ bool DockStep(bool gun_held, const float right_pt[3], const float right_ax[3][3]
     const dkgt::Gun* g = gi >= 0 ? &dkgt::At(gi) : nullptr;
     rel_sane = g != nullptr && dkgt::Sane(rel);
     g_kind_now = g != nullptr ? g->kind : dkgt::kUnknown;
+    g_smg_now = g_kind_now == dkgt::kSmg;
+    g_live_shown = 0;
+    g_long_shown = LongHeld() ? 1 : 0;   // the SMG is known only once its model is drawn
     g_placed = g != nullptr && !g->hand_space && dkgt::Sane(rel);
     g_gun_shown = gi;
     g_placed_shown = g_placed ? 1 : 0;
@@ -485,6 +504,7 @@ bool DockStep(bool gun_held, const float right_pt[3], const float right_ax[3][3]
       g_eff_on[z] = (g == nullptr || g->zone[z].on) && g_on_file[z];
       g_eff_label[z] = g != nullptr ? g->zone[z].label : "";
       g_eff_live[z] = g_eff_on[z] && (g == nullptr || g->zone[z].live);
+      if (g_eff_live[z]) g_live_shown |= 1 << z;
       if (!g_eff_on[z] || (g != nullptr && !g->zone[z].live)) in.off |= 1u << z;
       if (!g_placed || !g->zone[z].on) continue;
       dkgt::ToHand(rel, g->zone[z].at, g_model_spot[z]);
@@ -504,7 +524,9 @@ bool DockStep(bool gun_held, const float right_pt[3], const float right_ax[3][3]
     const float side_up[3] = {s.spot[dkparts::kGrip][0], s.spot[dkparts::kGrip][1], s.spot[dkparts::kGrip][2]};
     dktwo::LongGripSpot(right_pt, right_ax, left_pt, side_up, tw, s.spot[dkparts::kGrip]);
     s.reach[dkparts::kGrip] = g_two.reach;
-    in.off |= (1u << dkparts::kSlide) | (1u << dkparts::kWell);
+    // 2026-12-22 (Tefa: "switch them on"): a long gun placed on its model keeps its own handle / bolt and magazine
+    // zones (the table's live flags above decide); one that is not placed has no such parts to stand on: off as before
+    if (!g_placed) in.off |= (1u << dkparts::kSlide) | (1u << dkparts::kWell);
   }
   g_eff = s;
   // the right controller this solve placed the gun from: the draw learns the model's place in the hand from it
@@ -662,7 +684,9 @@ void NoteHeldItem(uint32_t vtable, uint32_t cls, uint32_t number) {
 bool TwoHandAim(const float right_pt[3], const float right_ax[3][3], const float left_pt[3], float out[3][3]) {
   std::lock_guard<std::mutex> lock(g_mu);
   const bool was = g_two_active == 1;
-  g_two_valid = LongHeld() && g_docked && g_zone_shown == dkparts::kGrip && dktwo::Aim(right_pt, right_ax, left_pt, g_eff.spot[dkparts::kGrip], g_two, g_two_ax);
+  dktwo::Settings tw = g_two;
+  if (g_smg_now) tw.min_sep = g_smg_min_sep;
+  g_two_valid = LongHeld() && g_docked && g_zone_shown == dkparts::kGrip && dktwo::Aim(right_pt, right_ax, left_pt, g_eff.spot[dkparts::kGrip], tw, g_two_ax);
   g_two_active = g_two_valid ? 1 : 0;
   if (g_two_valid) {
     ++g_two_frames;

@@ -69,6 +69,16 @@ int main() {
   for (int i = 0; i < dkgt::Count(); ++i)
     if (dkgt::At(i).kind == dkgt::kRevolver) rev = !dkgt::At(i).zone[1].on && !dkgt::At(i).zone[2].on;
   Check(rev, "the revolver: a grip handle, no slide, no magazine well (RE8)");
+  // 2026-12-22 (Tefa: "switch them on"; the SMG "two hands like the rifles")
+  bool handles_live = true, smg_range = false;
+  for (int i = 0; i < dkgt::Count(); ++i) {
+    const dkgt::Gun& g = dkgt::At(i);
+    if (g.hand_space) continue;
+    for (int z = 1; z < dkgt::kZones; ++z) handles_live = handles_live && (!g.zone[z].on || g.zone[z].live);
+    if (g.kind == dkgt::kSmg) smg_range = g.fore_x[1] > g.fore_x[0];
+  }
+  Check(handles_live, "every gun placed on its model: each zone it has is live (handle, bolt, magazine, drum, port)");
+  Check(smg_range, "the SMG has a fore-end range: it is aimed from both hands");
   int pump = -1;
   for (int i = 0; i < dkgt::Count(); ++i)
     if (dkgt::At(i).kind == dkgt::kPumpShotgun) pump = i;

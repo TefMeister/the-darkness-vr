@@ -91,6 +91,11 @@ float g_left_hip_shown = 0.0f;
 std::mutex g_mu;                                  // g_hol and the texts
 std::atomic<int32_t> g_want{-1};                  // an item number asked for, waiting for the game thread (-1 = none)
 std::atomic<int32_t> g_want_spot{-1};
+// 2026-12-22 (DRK-027): one exact carried item asked for by its uid (+ 628), for the guns that share a number
+// (every pistol-class gun is #1, and the number route always finds the first one). -1 = none.
+std::atomic<int32_t> g_want_uid{-1};
+uint32_t g_uid_equips = 0;
+int32_t g_uid_answer = -1;
 int g_log = 0;                                    // readout lines
 int g_log_ev = 0;                                 // event lines (kept apart, so the readout never uses them up)
 int64_t g_read_ms = 0;
@@ -256,6 +261,9 @@ void RegisterVars() {
   bridge_var("holster.held", BRIDGE_U32, &g_held, 0, "the weapon in hand: its item number (+ 320)");
   bridge_var("holster.char", BRIDGE_U32, &g_char, 0, "the player character the button hook last met");
   bridge_var("holster.want", BRIDGE_I32, &g_want, 1, "test: an item number to equip on the next game tick, as if its spot was squeezed (-1 = none)");
+  bridge_var("holster.want_uid", BRIDGE_I32, &g_want_uid, 1, "test: the uid (holster.inv) of one carried item of inventory 0 to equip on the next game tick (-1 = none)");
+  bridge_var("holster.uid_equips", BRIDGE_U32, &g_uid_equips, 0, "times the game was asked to equip an item by its uid");
+  bridge_var("holster.uid_answer", BRIDGE_I32, &g_uid_answer, 0, "what the game answered to the last one (-1 = none yet, -2 = that uid is not carried)");
   bridge_var("holster.left_hip", BRIDGE_F32, &g_left_hip_shown, 0, "the LEFT hand's distance from the left hip spot (m): the magazine pouch");
   bridge_var_str("holster.text", g_text, sizeof(g_text), 0, "the last holster event");
   bridge_var_str("holster.inv", g_inv, sizeof(g_inv), 0, "inventories 0 and 2: #number uid class flags2 [rounds/magazine +spare/most], * = in hand");
@@ -323,6 +331,59 @@ void NotePad(uint32_t b) {
 // sub_8211C540(r3 = the character): its button handling, every tick. Ours runs after it, on the game thread.
 DECLARE_REX_FUNC(sub_8211C540);
 DECLARE_REX_FUNC(sub_8217FF98);
+// sub_8217FE10(r3 = the character, r4 = an ITEM): the second half of sub_8217FF98, which only turns the number into
+// the FIRST item of that number (sub_8232A168 -> sub_823299E8) and then calls this. It selects the item by its own
+// uid: sub_823238D0([character + 656], [item + 628], number >> 8, 1, 1, 0, 1), and only when that answers 0 by its
+// number (sub_82323678) [inferred-static 2026-12-22, darknessrecomp_recomp.4 / .5]. So any carried item can be
+// put in the hand, whatever number it shares.
+DECLARE_REX_FUNC(sub_8217FE10);
+
+namespace {
+// Game thread. The item of inventory 0 with this uid (0 = not carried).
+uint32_t ItemByUid(uint8_t* base, uint32_t chr, int32_t uid) {
+  const uint32_t inv = Inventory(base, chr, 0u);
+  if (inv == 0u) return 0u;
+  const uint32_t list = REX_LOAD_U32(inv + kInvItems);
+  const uint32_t n = list ? REX_LOAD_U32(list + 4u) : 0u;
+  for (uint32_t i = 0; i < n && i < kMaxItems; ++i) {
+    const uint32_t it = ListAt(base, list, i, kMaxItems);
+    if (it != 0u && static_cast<int32_t>(REX_LOAD_U32(it + kItemUid)) == uid) return it;
+  }
+  return 0u;
+}
+
+void EquipUid(PPCContext& ctx, uint8_t* base, uint32_t chr) {
+  const int32_t uid = g_want_uid.exchange(-1);
+  if (uid < 0) return;
+  const uint32_t item = ItemByUid(base, chr, uid);
+  if (item == 0u) {
+    g_uid_answer = -2;
+    ++g_refused;
+    std::lock_guard<std::mutex> lock(g_mu);
+    SetText("uid %d: not carried in inventory 0 (%d)", uid, 0);
+    return;
+  }
+  const uint64_t saved_r3 = ctx.r3.u64, saved_lr = ctx.lr;
+  ctx.r3.u64 = chr;
+  ctx.r4.u64 = item;
+  sub_8217FE10(ctx, base);
+  const uint32_t answered = ctx.r3.u32 & 0xFFu;
+  ctx.r3.u64 = saved_r3;
+  ctx.lr = saved_lr;
+  ++g_uid_equips;
+  g_uid_answer = static_cast<int32_t>(answered);
+  g_read_ms = 0;   // the readout at once: holster.held and the held item follow
+  {
+    std::lock_guard<std::mutex> lock(g_mu);
+    SetText("equipped the item of uid %d (the game answered %d)", uid, static_cast<int>(answered));
+  }
+  if (g_log_ev < kLogMax) {
+    ++g_log_ev;
+    REXGPU_INFO("[HOLSTER] the bridge: the game was asked to equip the item of uid {} (#{}, class {}); it answered {}", uid,
+                REX_LOAD_U32(item + kItemNumber), REX_LOAD_U32(item + kItemClass), answered);
+  }
+}
+}  // namespace
 
 REX_HOOK_RAW(sub_8211C540) {
   const uint32_t chr = ctx.r3.u32;
@@ -334,6 +395,7 @@ REX_HOOK_RAW(sub_8211C540) {
   g_char = chr;
   dkreload::GameTick(base);   // a magazine pushed home: the game's own swap
   dkgive::GameTick(ctx, base, chr);   // 2026-12-03 (DRK-024): the test switch that gives items by name
+  EquipUid(ctx, base, chr);           // 2026-12-22 (DRK-027): the test switch that equips one exact item
   const int32_t want = g_want.load();
   const int64_t now = NowMs();
   if (want < 0 && now - g_read_ms < kReadEveryMs) return;

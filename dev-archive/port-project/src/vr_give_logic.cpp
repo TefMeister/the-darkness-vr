@@ -22,6 +22,14 @@ const char* const kTable[] = {
     "weapon_Ancient_2",    // 12
     "weapon_Heligun",      // 13
     "weapon_nailgun",      // 14
+    // 2026-12-22 (DRK-027): the guns never reached, by the names the server registry (Content\Registry\Sv.xcr) has
+    // for them [measured 2026-12-22, static]. Each draws only in a level whose archives hold its model: the .50 and
+    // the SO2 in the New York levels (NY3_Mansion has both), the Mauser and the WW1 rifle in the Otherworld (OW1_Trench).
+    "weapon_gun_50cal",          // 15 the .50 pistol
+    "weapon_SO2",                // 16 the SO2 pistol
+    "weapon_ww1_gun_mauser_01",  // 17 the Mauser pistol (Otherworld)
+    "weapon_ww1_rifle_01",       // 18 the WW1 rifle (Otherworld)
+    "weapon_smg_silenced",       // 19
 };
 constexpr int kCount = static_cast<int>(sizeof(kTable) / sizeof(kTable[0]));
 constexpr size_t kMaxName = 63;
@@ -83,6 +91,7 @@ void Queue::Push(const std::vector<std::string>& names, uint32_t target) {
     if (Waiting() >= kMaxWaiting) break;   // 2026-12-03 (b074): the safety net
     names_.push_back(n);
     targets_.push_back(target);
+    seen_ms_.push_back(0);
   }
 }
 
@@ -97,17 +106,32 @@ bool Once::First(uint32_t key) {
 bool Queue::Next(int64_t now_ms, int64_t gap_ms, uint32_t key, std::string* out) {
   if (at_ >= static_cast<int>(names_.size())) return false;
   if (now_ms < not_before_ms_ || now_ms - last_ms_ < gap_ms) return false;
-  const uint32_t target = targets_[static_cast<size_t>(at_)];
-  if (target != 0u && target != key) return false;   // 2026-12-03 (b075): only on its own character's tick
-  *out = names_[static_cast<size_t>(at_)];
-  ++at_;
-  last_ms_ = now_ms;
-  return true;
+  // 2026-12-03 (b075): only on its own character's tick; 2026-12-22: the first name that is this character's, whatever
+  // waits ahead of it for another
+  for (size_t i = static_cast<size_t>(at_); i < names_.size(); ++i) {
+    const uint32_t target = targets_[i];
+    if (target == 0u || target == key) {
+      *out = names_[i];
+      Drop(i);
+      last_ms_ = now_ms;
+      return true;
+    }
+    if (seen_ms_[i] == 0) seen_ms_[i] = now_ms;
+    else if (now_ms - seen_ms_[i] > kStaleMs) { Drop(i); --i; }
+  }
+  return false;
+}
+
+void Queue::Drop(size_t i) {
+  names_.erase(names_.begin() + static_cast<long long>(i));
+  targets_.erase(targets_.begin() + static_cast<long long>(i));
+  seen_ms_.erase(seen_ms_.begin() + static_cast<long long>(i));
 }
 
 void Queue::Clear() {
   names_.clear();
   targets_.clear();
+  seen_ms_.clear();
   at_ = 0;
 }
 

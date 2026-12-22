@@ -15,9 +15,11 @@ void Check(bool ok, const char* what) {
 
 int main() {
   using dkgive::Parse;
-  Check(dkgive::Count() == 14, "the table has 14 names");
+  Check(dkgive::Count() == 19, "the table has 19 names");
+  Check(std::string(dkgive::Name(15)) == "weapon_gun_50cal" && std::string(dkgive::Name(18)) == "weapon_ww1_rifle_01",
+        "the .50 is 15 and the WW1 rifle 18");
   Check(std::string(dkgive::Name(1)) == "weapon_ShgCombat" && std::string(dkgive::Name(4)) == "weapon_SMG", "names 1 and 4");
-  Check(dkgive::Name(0) == nullptr && dkgive::Name(15) == nullptr && dkgive::Name(-3) == nullptr, "outside the table: none");
+  Check(dkgive::Name(0) == nullptr && dkgive::Name(20) == nullptr && dkgive::Name(-3) == nullptr, "outside the table: none");
 
   std::vector<std::string> v = Parse("long");
   Check(v.size() == 5 && v[0] == "weapon_ShgCombat" && v[4] == "weapon_Tactical", "long = the five long guns, in order");
@@ -25,7 +27,7 @@ int main() {
   Check(static_cast<int>(v.size()) == dkgive::Count(), "all = the whole table");
   v = Parse("3");
   Check(v.size() == 1 && v[0] == "Weapon_Automatic", "a number = that table entry");
-  v = Parse("0,15,999,1234567890123");
+  v = Parse("0,20,999,1234567890123");
   Check(v.empty(), "numbers outside the table are dropped");
   v = Parse("weapon_Custom_9");
   Check(v.size() == 1 && v[0] == "weapon_Custom_9", "a name passes as it is");
@@ -88,6 +90,14 @@ int main() {
   one.Push({"weapon_SMG"}, 0xA0);
   Check(!one.Next(5000, 250, 0xB0, &n) && one.Waiting() == 1, "a name for A is not handed to B");
   Check(one.Next(5000, 250, 0xA0, &n) && n == "weapon_SMG", "... it waits for A's tick");
+  {
+    dkgive::Queue mix;   // 2026-12-22: a name for a character that never ticks again
+    mix.Push({"weapon_SMG"}, 0xA0);
+    mix.Push({"weapon_Tactical"}, 0xB0);
+    Check(mix.Next(5000, 250, 0xB0, &n) && n == "weapon_Tactical" && mix.Waiting() == 1, "B's name is not held back by A's ahead of it");
+    Check(!mix.Next(6000, 250, 0xB0, &n) && mix.Waiting() == 1, "A's name still waits a while");
+    Check(!mix.Next(5000 + dkgive::kStaleMs + 1, 250, 0xB0, &n) && mix.Waiting() == 0, "... and is dropped when A does not come");
+  }
   dkgive::Queue any;
   any.Push({"weapon_SMG"});
   Check(any.Next(5000, 250, 0xB0, &n), "target 0: any character's tick");

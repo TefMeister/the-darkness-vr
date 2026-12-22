@@ -51,19 +51,26 @@ constexpr int kMaxWaiting = 28;
 // 2026-12-03 (b075): each name may carry its TARGET (a key, as Once): it is handed over only on a tick of that key.
 // The b074 run gave the 10 names to whichever of the two Jackies ticked next, so each got half; the game draws the
 // one and plays the other, so both get the whole list. Target 0 = any tick (the live give.* before b075, the tests).
+constexpr int64_t kStaleMs = 5000;
+
 class Queue {
  public:
   void Push(const std::vector<std::string>& names, uint32_t target = 0u);
   void HoldUntil(int64_t ms) { not_before_ms_ = ms; }
   // The next name when its time has come and this tick's key is its target; false = nothing now.
+  // 2026-12-22 (port b089 run): a name for another character no longer holds the ones behind it back (the copy of
+  // Jackie met at the level's start stopped ticking, and every later give.item waited behind its name for good); one
+  // that has waited kStaleMs for a character that does not come is dropped.
   bool Next(int64_t now_ms, int64_t gap_ms, uint32_t key, std::string* out);
   bool Next(int64_t now_ms, int64_t gap_ms, std::string* out) { return Next(now_ms, gap_ms, 0u, out); }
   int Waiting() const { return static_cast<int>(names_.size()) - at_; }
   void Clear();
 
  private:
+  void Drop(size_t i);
   std::vector<std::string> names_;
   std::vector<uint32_t> targets_;
+  std::vector<int64_t> seen_ms_;   // when Next first met the entry (0 = not yet): one for a character that never ticks again is dropped
   int at_ = 0;
   int64_t last_ms_ = INT64_MIN / 2;
   int64_t not_before_ms_ = 0;
