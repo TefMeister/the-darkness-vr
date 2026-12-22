@@ -25,6 +25,7 @@ DEFAULT = ["w1", "w13", "w4", "w14", "w21", "w20", "g6", "g7", "g8", "g9", "g10"
 GIVE_ALL = "2"                # give.set: the whole item table
 GIVE_WAIT_S = 6.0
 SETTLE_SAMPLES = 60           # gunmodel.rel_n past this: the drawn gun's place is learned
+SAME_GUN_STEP = 400           # the sample count grew by less than this between two looks: still the same gun
 SETTLE_TRIES = 30
 SETTLE_STEP_S = 0.5
 AFTER_SETTLE_S = 3.0          # the gun's own hand pose is taken after about 2 s held
@@ -88,7 +89,7 @@ def bring(what):
     for _ in range(SETTLE_TRIES):
         time.sleep(SETTLE_STEP_S)
         n = num("gunmodel.rel_n")
-        if n is not None and n > SETTLE_SAMPLES and n < last + 400 and get("gun.model_a") not in ("", "0"):
+        if n is not None and n > SETTLE_SAMPLES and n < last + SAME_GUN_STEP and get("gun.model_a") not in ("", "0"):
             if last >= 0:
                 break
         last = n if n is not None else last
