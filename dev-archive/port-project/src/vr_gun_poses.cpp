@@ -27,6 +27,8 @@ extern "C" {
 #include "vr_gun_table.h"
 #include "vr_hand_poser_link.h"
 #include "vr_one_gun.h"
+#include "vr_part_move_logic.h"
+#include "vr_pose_keys_logic.h"
 
 namespace {
 
@@ -41,6 +43,7 @@ constexpr int kLogMax = 40;               // "took / let go" lines in the log
 std::mutex g_mu;
 std::string g_gun_name, g_spot[2], g_pose[2];   // [0] the left hand, [1] the right (the app's order)
 uint32_t g_reads = 0;
+int32_t g_keys_shown = 0;                 // poses.keys
 char g_text[160] = "no pose file in use";
 
 std::wstring GunsDir() {
@@ -110,6 +113,7 @@ void Thread() {
   const std::wstring dir = GunsDir();
   REXGPU_INFO("[POSES] the pose files' folder is ready (reframework\\data\\hand_poser\\guns beside the exe)");
   Taken taken[2];
+  std::map<int, Taken> key_taken;   // the left hand's key files of its zone's move, by frame (2026-12-22, the fingers per key)
   std::string said[2];
   int lines = 0;
   for (;;) {
@@ -117,11 +121,12 @@ void Thread() {
     // the gun: its plain name from the table (drawn in the hand in the last half second), else "gun <model number>"
     uint32_t model = 0;
     std::string left_spot;
+    int left_zone = dkparts::kNone;
     for (int z = 0; z < dkparts::kZones; ++z) {
       dkgun::ZoneNow now;
       dkgun::ZoneGet(z, &now);
       model = now.gun;
-      if (now.docked) left_spot = now.label != nullptr && now.label[0] != 0 ? now.label : dkparts::ZoneKey(z);
+      if (now.docked) { left_spot = dkgposes::SpotOf(z); left_zone = z; }
     }
     dkgt::Rel rel;
     const int gi = dkgunmodel::HeldGun(&rel);
@@ -145,12 +150,51 @@ void Thread() {
         if (lines++ < kLogMax) REXGPU_INFO("[POSES] {} ({} joints)", g_text, taken[hand].joints.size());
       }
     }
-    dkposer::SetFilePoses(all);
+    // 2026-12-22 (DRK-039, the fingers per key of a move): the move the docked ZONE has (not the move being played: the
+    // files are then in memory before a pull starts; a quick rack is over inside one poll), its track's key frames, and
+    // for each frame N > 0 the one file "<gun> @ <spot> @ N" (no "any gun" form, as Village). Frame 0 = the spot's own.
+    dkpk::Set keys;
+    dkgun::PartNow part;
+    dkgun::PartGet(&part);
+    int move = -1;
+    if (!gun.empty() && !left_spot.empty()) {
+      if ((left_zone == dkparts::kSlide && part.rack_row_part) || (left_zone == dkparts::kGrip && part.rack_row_grip)) move = dkgun::kMoveRack;
+      else if (left_zone == dkparts::kWell && part.mag_row_well) move = dkgun::kMoveMag;
+    }
+    int at[dkmove::kMaxKeys];
+    const int n_at = move >= 0 ? dkgun::TrackKeys(move, at, dkmove::kMaxKeys) : 0;
+    std::map<int, Taken> next;
+    for (int i = 0; i < n_at; ++i) {
+      if (at[i] <= 0 || next.count(at[i])) continue;
+      Taken t;
+      const auto had = key_taken.find(at[i]);
+      if (had != key_taken.end()) t = std::move(had->second);
+      Pick(dir, {gun + " @ " + left_spot + " @ " + std::to_string(at[i])}, true, &t);
+      if (!t.pose.empty()) next[at[i]] = std::move(t);
+    }
+    key_taken.swap(next);
+    std::string lower = taken[0].pose;   // the file the left hand is on: inside a move, the lower key's
+    if (!key_taken.empty()) {
+      keys.move = move;
+      keys.zone = left_zone;
+      if (!taken[0].joints.empty()) keys.keys.push_back({0, taken[0].joints});
+      for (const auto& kv : key_taken) keys.keys.push_back({kv.first, kv.second.joints});
+      dkpk::Joints unused;
+      int lo = 0, hi = 0;
+      float k = 0.0f;
+      if (part.which == move && part.zone == left_zone && dkpk::Blend(keys.keys, part.step, &unused, &lo, &hi, &k) && lo > 0) lower = key_taken[lo].pose;
+    }
+    if (static_cast<int32_t>(key_taken.size()) != g_keys_shown) {
+      g_keys_shown = static_cast<int32_t>(key_taken.size());
+      if (lines++ < kLogMax)
+        REXGPU_INFO("[POSES] the left hand on '{}': {} key pose file(s) along its move ({} keys in the track)", left_spot, g_keys_shown, n_at);
+    }
+    dkposer::SetFilePoses(all, keys);
     std::lock_guard<std::mutex> lock(g_mu);
     g_gun_name = gun;
     g_spot[0] = left_spot;
     g_spot[1] = gun.empty() ? std::string() : right_spot;
-    g_pose[0] = taken[0].pose;
+    g_pose[0] = lower;
     g_pose[1] = taken[1].pose;
   }
 }
@@ -162,9 +206,16 @@ namespace dkgposes {
 void Start() {
   static std::atomic<bool> done{false};
   if (done.exchange(true)) return;
+  bridge_var("poses.keys", BRIDGE_I32, &g_keys_shown, 0, "key pose files in memory for the move of the zone the left hand is on");
   bridge_var("poses.reads", BRIDGE_U32, &g_reads, 0, "times a finger pose file was read");
   bridge_var_str("poses.text", g_text, sizeof(g_text), 0, "the pose file a hand last took or let go");
   std::thread(Thread).detach();
+}
+
+std::string SpotOf(int zone) {
+  dkgun::ZoneNow now;
+  dkgun::ZoneGet(zone, &now);
+  return now.label != nullptr && now.label[0] != 0 ? now.label : dkparts::ZoneKey(zone);
 }
 
 std::string StateJson() {

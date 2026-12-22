@@ -63,6 +63,8 @@ extern "C" {
 
 #include "vr_fingers.h"
 #include "vr_hand_poser_link.h"
+#include "vr_one_gun.h"
+#include "vr_pose_keys_logic.h"
 
 DECLARE_REX_FUNC(sub_82420678);   // the composer: (skeleton, start bone, &parent world, skeleton instance)
 
@@ -118,11 +120,21 @@ constexpr int kAppFinger[5] = {1, 2, 3, 4, 0};    // the app lists Index, Middle
 // 2026-12-11 (port b086): a file's joint is EASED to its angles: when a bone is first held by a file, or its file's
 // angles change, it blends from what it showed to the new angles over kEaseS (smoothstep), as Village does.
 constexpr float kEaseS = 0.12f;
-struct Ease {
-  std::array<float, 3> from{}, to{}, shown{};
-  std::chrono::steady_clock::time_point at;
-};
+using dkpk::Ease;
 std::map<int, Ease> g_ease;                       // bone -> its blend (file-held bones only; the game thread's, under g_mu)
+// 2026-12-22 (DRK-039, the fingers per key of a move; vr_pose_keys_logic.h): the left hand's posed keys of the move its
+// zone has (from vr_gun_poses.cpp). While that move is live (dkgun::PartGet) the left fingers are the keys either side
+// of the frame, blended at every solve; inside one move a changed target does not restart the ease.
+dkpk::Set g_keys;
+bool g_move_prev = false;                         // the keys were laid on at the last solve
+int32_t g_key_lo = -1, g_key_hi = -1;             // poses.key_lo / key_hi
+float g_key_k = 0.0f, g_key_lag = 0.0f;           // poses.key_k / key_lag
+uint32_t g_key_solves = 0;                        // poses.key_solves
+constexpr float kDegPerRad = 57.29578f;
+float NowS() {
+  static const auto start = std::chrono::steady_clock::now();
+  return std::chrono::duration<float>(std::chrono::steady_clock::now() - start).count();
+}
 
 // The bone table's names. Hand and finger bones by name, the rest bone_N.
 std::string BoneName(int b) {
@@ -487,6 +499,11 @@ void Start() {
   bridge_var_str("poser.text", g_text, sizeof(g_text), 0, "the link's state");
   if (const char* v = std::getenv("DK_POSES")) g_files = v[0] == '1' ? 1 : 0;
   bridge_var("poser.files", BRIDGE_I32, &g_files, 1, "1 = a hand on the gun takes the finger pose file made for it (Enhanced VR Presence's Hand poses tab)");
+  bridge_var("poses.key_lo", BRIDGE_I32, &g_key_lo, 0, "inside a move: the frame of the posed key at or below the frame (-1 = no move's keys in use)");
+  bridge_var("poses.key_hi", BRIDGE_I32, &g_key_hi, 0, "... and of the posed key at or above it");
+  bridge_var("poses.key_k", BRIDGE_F32, &g_key_k, 0, "the share of the upper key in the fingers, 0..1");
+  bridge_var("poses.key_lag", BRIDGE_F32, &g_key_lag, 0, "degrees the keyed fingers as shown are behind their target at the last solve (0 once the 0.12 s ease into a move is over)");
+  bridge_var("poses.key_solves", BRIDGE_U32, &g_key_solves, 0, "hand solves whose left fingers came from a move's keys");
   std::thread(FileThread).detach();
   REXGPU_INFO("[POSER] link started, poser.on={}", g_on);
 }
@@ -509,9 +526,10 @@ bool ParsePose(const std::string& text, bool left, std::map<int, std::array<floa
   return true;
 }
 
-void SetFilePoses(const std::map<int, std::array<float, 3>>& held) {
+void SetFilePoses(const std::map<int, std::array<float, 3>>& held, const dkpk::Set& left_keys) {
   std::lock_guard<std::mutex> lock(g_mu);
   g_file_held = held;
+  g_keys = left_keys;
 }
 
 bool Fingers(int app_hand, float out[kFingerNumbers]) {
@@ -533,6 +551,10 @@ static void LinkStep(PPCContext& ctx, uint8_t* base, uint32_t skel, uint32_t si,
   std::map<int, std::array<float, 3>> held;
   std::vector<int> want;
   bool files = false;
+  // the part's move as THIS solve's dock step left it (DockStep runs in the same hook just before: vr_hand_ik.cpp).
+  // Asked before this file's lock is taken, so the two locks are never held together.
+  dkgun::PartNow part;
+  dkgun::PartGet(&part);
   {
     std::lock_guard<std::mutex> lock(g_mu);
     if (g_on != 1 && g_files != 1) return;
@@ -545,31 +567,39 @@ static void LinkStep(PPCContext& ctx, uint8_t* base, uint32_t skel, uint32_t si,
       if (!ReadLiveSkeleton(base, skel)) return;
     }
     if (g_files == 1) {                                    // a pose file's joints, eased ...
-      const auto now = std::chrono::steady_clock::now();
+      const float now = NowS();
       const uint32_t locals_now = REX_LOAD_U32(si + kSiLocal);
-      for (auto it = g_ease.begin(); it != g_ease.end();) it = g_file_held.count(it->first) ? std::next(it) : g_ease.erase(it);
-      for (const auto& kv : g_file_held) {
+      // what each bone should show: the files' joints, and inside the left hand's move the keys' blend over them
+      std::map<int, std::array<float, 3>> target = g_file_held;
+      dkpk::Joints keyed;
+      const bool in_move = part.which >= 0 && part.which == g_keys.move && part.zone == g_keys.zone &&
+                           dkpk::Blend(g_keys.keys, part.step, &keyed, &g_key_lo, &g_key_hi, &g_key_k);
+      for (const auto& kv : keyed) target[kv.first] = kv.second;
+      const bool same_move = in_move && g_move_prev;
+      g_move_prev = in_move;
+      if (in_move) ++g_key_solves; else { g_key_lo = g_key_hi = -1; g_key_k = 0.0f; }
+      float lag = 0.0f;
+      for (auto it = g_ease.begin(); it != g_ease.end();) it = target.count(it->first) ? std::next(it) : g_ease.erase(it);
+      for (const auto& kv : target) {
+        const bool key_joint = keyed.count(kv.first) != 0;
         auto found = g_ease.find(kv.first);
         if (found == g_ease.end()) {                       // newly held: from the game's own angles as they are now
           Ease e;
           float m[3][3], deg[3] = {0, 0, 0};
           if (locals_now != 0u) { ReadRows(base, locals_now + kBoneBytes * static_cast<uint32_t>(kv.first), m); RowsToEulerDeg(m, deg); }
-          e.from = {deg[0] / kDeg, deg[1] / kDeg, deg[2] / kDeg};
+          e.from = e.shown = {deg[0] / kDeg, deg[1] / kDeg, deg[2] / kDeg};
           e.to = kv.second;
-          e.at = now;
+          e.at_s = now;
           found = g_ease.emplace(kv.first, e).first;
-        } else if (found->second.to != kv.second) {        // the file changed: from what is shown
-          found->second.from = found->second.shown;
-          found->second.to = kv.second;
-          found->second.at = now;
         }
+        // a changed target: from what is shown, over kEaseS; inside one move only the end moves (the frame is the blend)
         Ease& e = found->second;
-        float t = std::chrono::duration<float>(now - e.at).count() / kEaseS;
-        t = t < 0.0f ? 0.0f : t > 1.0f ? 1.0f : t;
-        t = t * t * (3.0f - 2.0f * t);
-        for (int i = 0; i < 3; ++i) e.shown[i] = e.from[i] + (e.to[i] - e.from[i]) * t;
+        dkpk::EaseStep(&e, kv.second, now, kEaseS, same_move && key_joint);
+        if (key_joint)
+          for (int i = 0; i < 3; ++i) lag = std::fmax(lag, std::fabs(e.shown[i] - e.to[i]) * kDegPerRad);
         held[kv.first] = e.shown;
       }
+      g_key_lag = lag;
     }
     if (g_on == 1) {
       for (const auto& kv : g_held) held[kv.first] = kv.second;   // ... and over them what the Hand Poser window holds

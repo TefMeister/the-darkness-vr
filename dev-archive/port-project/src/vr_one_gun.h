@@ -63,10 +63,13 @@ struct PartNow {
   float p;                 // how far, 0..1
   int by;                  // 0 nobody, 1 the app, 2 the hand
   int which;               // the move in use (-1 = none)
+  int zone;                // the zone that move's hand is on (dkparts::Zone, -1 = none)
   float step;
   int steps;
 };
 void PartGet(PartNow* out);
+// 2026-12-22 (DRK-039, the fingers per key): the key frames of a move's track, rounded to whole frames, at most max.
+int TrackKeys(int which, int* at, int max);
 // 2026-12-03 (DRK-024, a long gun in both hands, vr_two_hand_logic.h). The holster readout hands over the right
 // hand's item (its vtable = its class, its + 328 class number, its + 320 number; 0 = none).
 void NoteHeldItem(uint32_t vtable, uint32_t cls, uint32_t number);

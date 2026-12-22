@@ -216,14 +216,17 @@ std::string MovesJson() {
   dkgun::PartNow pn;
   dkgun::PartGet(&pn);
   std::string rows;
-  auto row = [&rows](const char* r, const char* move, const char* title) {
-    char one[160];
-    std::snprintf(one, sizeof(one), "%s{\"row\":\"%s\",\"move\":\"%s\",\"title\":\"%s\"}", rows.empty() ? "" : ",", r, move, title);
+  // "spot" (2026-12-22, the fingers per key): the hand's spot word on that row, exactly as "lspot" says it; the app
+  // names the key pose files of the row's move by it ("<gun> @ <spot> @ <frame>")
+  auto row = [&rows](const char* r, const char* move, const char* title, int zone) {
+    char one[240];
+    std::snprintf(one, sizeof(one), "%s{\"row\":\"%s\",\"move\":\"%s\",\"title\":\"%s\",\"spot\":\"%s\"}", rows.empty() ? "" : ",", r, move, title,
+                  dkgposes::SpotOf(zone).c_str());
     rows += one;
   };
-  if (pn.rack_row_part) row("part", dkgun::kMoveRackName, pn.rack_title);
-  if (pn.rack_row_grip) row("grip", dkgun::kMoveRackName, pn.rack_title);
-  if (pn.mag_row_well) row("well", dkgun::kMoveMagName, "Magazine pull");
+  if (pn.rack_row_part) row("part", dkgun::kMoveRackName, pn.rack_title, dkparts::kSlide);
+  if (pn.rack_row_grip) row("grip", dkgun::kMoveRackName, pn.rack_title, dkparts::kGrip);
+  if (pn.mag_row_well) row("well", dkgun::kMoveMagName, "Magazine pull", dkparts::kWell);
   char head[260];
   std::snprintf(head, sizeof(head), "\"step\":%.2f,\"steps\":%d,\"move\":\"%s\",\"part\":{\"joint\":\"%s\",\"ok\":%s,\"p\":%.4f,\"by\":\"%s\"},",
                 pn.step, pn.steps, pn.by == 1 ? g_move_said.c_str() : "", pn.joint, pn.ok ? "true" : "false", pn.p,

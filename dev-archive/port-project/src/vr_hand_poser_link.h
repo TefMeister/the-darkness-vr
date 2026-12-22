@@ -6,6 +6,8 @@
 #include <map>
 #include <string>
 
+#include "vr_pose_keys_logic.h"
+
 struct PPCContext;
 
 namespace dkposer {
@@ -34,7 +36,9 @@ void NoteGun(uint32_t value);
 //   Ring, Pinky, Thumb); app_hand 0 = left, 1 = right. False = not seen in the last two seconds.
 inline constexpr int kFingerNumbers = 45;
 bool ParsePose(const std::string& text, bool left, std::map<int, std::array<float, 3>>* out);
-void SetFilePoses(const std::map<int, std::array<float, 3>>& held);
+// 2026-12-22 (the fingers per key of a move, vr_pose_keys_logic.h): left_keys = the left hand's posed keys of the move
+//   its zone has (move -1 = none). While that move is live the left fingers are blended from them at every hand solve.
+void SetFilePoses(const std::map<int, std::array<float, 3>>& held, const dkpk::Set& left_keys);
 bool Fingers(int app_hand, float out[kFingerNumbers]);
 
 }  // namespace dkposer

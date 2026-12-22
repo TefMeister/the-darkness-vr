@@ -429,12 +429,21 @@ void PartGet(PartNow* out) {
   out->mag_row_well = gun && MagZone();
   out->rack_title = RackTitle(rz);
   out->which = g_part_which;
+  out->zone = g_part_zone;
   out->ok = g_part_which == kMoveRack || g_part_which == kMoveMag;
   out->joint = !out->ok ? "" : g_part_which == kMoveMag ? "magazine" : RackJoint(g_part_zone);
   out->p = g_part_p;
   out->by = g_part_by;
   out->step = g_part_step;
   out->steps = g_part_steps;
+}
+
+int TrackKeys(int which, int* at, int max) {
+  if (which < 0 || which >= kMoveTracks) return 0;
+  std::lock_guard<std::mutex> lock(g_mu);
+  int n = 0;
+  for (int i = 0; i < g_track[which].n && n < max; ++i) at[n++] = static_cast<int>(std::lround(g_track[which].keys[i].at));
+  return n;
 }
 
 bool DockStep(bool gun_held, const float right_pt[3], const float right_ax[3][3], const float left_ax[3][3], float left_pt[3]) {

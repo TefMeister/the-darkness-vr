@@ -17,7 +17,11 @@ What each line proves (the numbers are in the port's world units, 39.37 a metre)
   3  the rack WITH keys: the hand is shifted by the key's place and turned by its turn; between keys half of both
   4  the magazine's pull: frame 0 = no shift, frame 30 (of 30 here: its own step count) = one magazine length down
   5  a hold key on the well (a move that is neither): the hand shifted by frame 0's key, nothing pulled
-  6  the app gone (evp.json no longer rewritten): the hand is let go within 3 s, the slide home, no move
+  6  the fingers per key (2026-12-22): two hand-made pose files a move apart ("<gun> @ slide" and "... @ 60"): the
+     joint at frame 0 / 30 / 60 is the first file's, half way, the last file's; then THE MOVING SWEEP: the slider run
+     end to end without a stop, the fingers on their target at every look (poses.key_lag); then the magazine's pull.
+     Finger collision is off for this group and put back; any real pose file written over is put back too
+  7  the app gone (evp.json no longer rewritten): the hand is let go within 3 s, the slide home, no move
 """
 import json, math, os, subprocess, sys, threading, time
 
@@ -49,8 +53,22 @@ WHICH_NONE, WHICH_RACK, WHICH_MAG, WHICH_HOLD = -1, 0, 1, 2
 BY_APP = 1
 ZONE_WELL = 2
 NOT_DOCKED = 0
+# group 6, the fingers per key: the hand-made poses (degrees) and the moving sweep
+POSE_REST_DEG = 10.0          # the left index finger's middle joint in the spot's own file (frame 0)
+POSE_PULLED_DEG = 70.0        # ... and in the last key's file
+POSE_KNUCKLE_DEG = 20.0       # the finger's other two joints, the same in every file
+POSE_TIP_DEG = 15.0
+LJ_INDEX2_Z = 5               # "lj": joint 1 (Index 2), its z
+SWEEP_ONE_WAY_S = 2.0         # the slider from one end to the other
+SWEEP_LEAD_S = 0.5            # the sweep runs this long before the first look (the 0.12 s ease into the move is over)
+SWEEP_LOOKS = 8               # looks at the readouts during the sweep (each takes a moment: they land on different frames)
+SWEEP_LAG_DEG = 0.3           # shown against target; restarting the ease at every change leaves a degree or more
+SWEEP_MOVED_SHARE = 0.3       # the looks must have met different frames
+SWEEP_MOVED_DEG = 10.0
+NO_READING = 999.0            # printed for a readout the bridge did not answer
 
 g_fail = 0
+g_pose_kept = {}              # pose files this script wrote over -> what was there (None = nothing)
 
 
 def check(ok, what):
@@ -132,9 +150,120 @@ def hand_is(want, tol=TOL_U):
     return ok, "hand %s, wanted %s" % (" ".join("%.2f" % (g if g is not None else float("nan")) for g in got), " ".join("%.2f" % w for w in want))
 
 
+def bridge_set(name, value):
+    subprocess.run([sys.executable, BRIDGE, "darknessrecomp.exe", "set", name, str(value)], capture_output=True, text=True)
+
+
+def put_back(path, was):
+    """a pose file as it was before this script (None = there was none)"""
+    try:
+        if was is None:
+            if os.path.exists(path):
+                os.remove(path)
+        else:
+            with open(path, "wb") as f:
+                f.write(was)
+    except OSError:
+        pass
+
+
+def pose_file(guns_dir, name, curl_deg):
+    """a hand-made pose file: the left index finger's three joints, the middle one curled curl_deg; the file that was
+    there is remembered once and put back at the end"""
+    path = os.path.join(guns_dir, name + ".json")
+    if path not in g_pose_kept:
+        was = None
+        if os.path.exists(path):
+            with open(path, "rb") as f:
+                was = f.read()
+        g_pose_kept[path] = was
+    joints = {"L_IndexF1": [0.0, 0.0, POSE_KNUCKLE_DEG], "L_IndexF2": [0.0, 0.0, curl_deg], "L_IndexF3": [0.0, 0.0, POSE_TIP_DEG]}
+    with open(path + ".new", "w") as f:
+        json.dump({"joints": joints}, f)
+    os.replace(path + ".new", path)
+
+
+def curl(folder):
+    """the left index finger's middle joint as drawn (the state file's "lj": 15 joints x y z, Index 1-3 first)"""
+    lj = state(folder).get("lj")
+    return lj[LJ_INDEX2_Z] if lj and len(lj) > LJ_INDEX2_Z else None
+
+
+def fingers_per_key(app, folder, guns_dir, gun, tracks, settle):
+    """group 6: two hand-made pose files a move apart, the joint read back still and WHILE the slider moves"""
+    st = state(folder)
+    name = st.get("gunname", "")
+    spots = {m.get("row"): m.get("spot") for m in st.get("partmoves", [])}
+    check(bool(name) and spots.get("part") == "slide" and bool(spots.get("well")), "the state file names the gun (%r) and each move's spot (%s)" % (name, spots))
+    if not name or not spots.get("part") or not spots.get("well"):
+        return
+    os.makedirs(guns_dir, exist_ok=True)
+    slide = "%s @ %s" % (name, spots["part"])
+    pose_file(guns_dir, slide, POSE_REST_DEG)
+    pose_file(guns_dir, "%s @ %d" % (slide, RACK_STEPS), POSE_PULLED_DEG)
+    # three keys; the one at 30 has no pose file: it keys the hand's place only and the fingers pass straight through it
+    tracks({gun: {"rack": {"steps": RACK_STEPS, "keys": [{"at": a, "pos": [0, 0, 0]} for a in (0, RACK_STEPS // 2, RACK_STEPS)]}}})
+    app.say(puppet=True, lg=True, zone="part", move="rack", step=0.0)
+    settle(READ_EXTRA_S)
+    check(state(folder).get("lspot") == spots["part"], "the hand's spot on the slide is the row's own word (%r)" % state(folder).get("lspot"))
+    check(near(bridge_get("poses.keys"), 1, SAME), "one key pose file is in memory for the slide's rack (poses.keys %s)" % bridge_get("poses.keys"))
+    mid = (POSE_REST_DEG + POSE_PULLED_DEG) / 2.0
+    for step, want in ((0.0, POSE_REST_DEG), (RACK_STEPS / 2.0, mid), (float(RACK_STEPS), POSE_PULLED_DEG)):
+        app.say(step=step)
+        settle()
+        got = curl(folder)
+        check(near(got, want, TOL_DEG), "frame %d, still: the joint at %s degrees (wanted %.0f; keys %s to %s, share %s)"
+              % (step, "%.1f" % got if got is not None else "nothing", want, bridge_get("poses.key_lo"), bridge_get("poses.key_hi"), bridge_get("poses.key_k")))
+    # THE MOVING SWEEP: the slider run from the last frame to the first and back without a stop. A still slider cannot
+    # show a blend that waits for the target to stand still; here the fingers must be on their target at every look.
+    solves_before = bridge_get("poses.key_solves")
+    stop = threading.Event()
+
+    def sweep():
+        t0 = time.time()
+        while not stop.is_set():
+            phase = ((time.time() - t0) / SWEEP_ONE_WAY_S) % 2.0
+            app.say(step=RACK_STEPS * (1.0 - phase if phase < 1.0 else phase - 1.0))
+            time.sleep(BEAT_S)
+
+    runner = threading.Thread(target=sweep, daemon=True)
+    runner.start()
+    time.sleep(SWEEP_LEAD_S)
+    lags, shares, curls = [], [], []
+    for _ in range(SWEEP_LOOKS):
+        lags.append(bridge_get("poses.key_lag"))
+        shares.append(bridge_get("poses.key_k"))
+        curls.append(curl(folder))
+    stop.set()
+    runner.join(1.0)
+    seen = [c for c in curls if c is not None]
+    check(len(shares) == SWEEP_LOOKS and None not in shares and max(shares) - min(shares) > SWEEP_MOVED_SHARE,
+          "the sweep really moved the frame (the upper key's share seen from %s to %s)" % (min(s or 0 for s in shares), max(s or 0 for s in shares)))
+    check(None not in lags and max(lags) <= SWEEP_LAG_DEG, "WHILE MOVING the fingers are on their target at every look (behind by at most %s degrees; allowed %.1f)"
+          % (max(l if l is not None else NO_READING for l in lags), SWEEP_LAG_DEG))
+    check(len(seen) == SWEEP_LOOKS and max(seen) - min(seen) > SWEEP_MOVED_DEG and min(seen) > POSE_REST_DEG - TOL_DEG and max(seen) < POSE_PULLED_DEG + TOL_DEG,
+          "WHILE MOVING the joint as drawn moves between the two poses (seen %s)" % " ".join("%.0f" % c for c in seen))
+    after = bridge_get("poses.key_solves")
+    check(after is not None and solves_before is not None and after > solves_before, "the fingers came from the keys on %s hand solves of the sweep"
+          % (int(after - solves_before) if after is not None and solves_before is not None else "no"))
+    # the magazine's pull: its spot is the port's own word, which the app takes from the row since 2026-12-22
+    well = "%s @ %s" % (name, spots["well"])
+    pose_file(guns_dir, well, POSE_REST_DEG)
+    pose_file(guns_dir, "%s @ %d" % (well, MAG_STEPS), POSE_PULLED_DEG)
+    tracks({gun: {"mag-pull": {"steps": MAG_STEPS, "keys": [{"at": 0, "pos": [0, 0, 0]}, {"at": MAG_STEPS, "pos": [0, 0, 0]}]}}})
+    app.say(zone="well", move="mag-pull", step=MAG_STEPS / 2.0)
+    settle(READ_EXTRA_S)
+    got = curl(folder)
+    check(near(got, mid, TOL_DEG) and state(folder).get("lspot") == spots["well"],
+          "the magazine's pull, frame %d of %d: the joint half way (%s, wanted %.0f), the hand's spot %r" % (MAG_STEPS // 2, MAG_STEPS, "%.1f" % got if got is not None else "nothing", mid, state(folder).get("lspot")))
+    app.say(step=0.0)
+    settle()
+
+
 def main(argv):
     if not argv:
         sys.exit(__doc__)
+    guns_dir = os.path.join(os.path.abspath(argv[0]), "reframework", "data", "hand_poser", "guns")
     folder = os.path.join(os.path.abspath(argv[0]), "reframework", "data", "grip_zones")
     hold = float(argv[argv.index("--hold") + 1]) if "--hold" in argv else 0.0
     tracks_path = os.path.join(folder, "tracks.json")
@@ -228,7 +357,18 @@ def main(argv):
         ok, said = hand_is(rows_of(HOLD_KEY))
         check(near(bridge_get("moves.which"), WHICH_HOLD, SAME) and ok and near(bridge_get("moves.p"), 0.0, P_TOL), "the hand takes the key's place, nothing is pulled (%s)" % said)
 
-        print("6  the app gone")
+        print("6  the fingers per key of a move")
+        fingers_were = bridge_get("fingers.on")
+        bridge_set("fingers.on", 0)      # a finger giving way on the gun would bend the joint this group reads
+        try:
+            fingers_per_key(app, folder, guns_dir, gun, tracks, settle)
+        finally:
+            for path, was in g_pose_kept.items():
+                put_back(path, was)
+            if fingers_were is not None:
+                bridge_set("fingers.on", int(fingers_were))
+
+        print("7  the app gone")
         app.say(zone="part", move="rack", step=float(RACK_STEPS))
         settle()
         app.stop()
