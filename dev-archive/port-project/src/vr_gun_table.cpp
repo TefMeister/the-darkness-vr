@@ -112,6 +112,10 @@ const char* KindName(int kind) {
   }
 }
 
+bool HandLoaded(int gun) {
+  return gun >= 0 && gun < Count() && At(gun).kind == kPistol && At(gun).zone[2].live && At(gun).parts.magazine >= 0;
+}
+
 int Count() { return kCount; }
 const Gun& At(int i) { return kGuns[i]; }
 

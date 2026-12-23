@@ -203,6 +203,15 @@ int main() {
     Check(well_zone, "every pistol whose magazine zone takes the hand has a magazine that moves");
     Check(way, "every magazine's way out points down, one unit long, and is longer than 2 units");
     Check(pivots, "the pistols' parts are the bones whose pivots tell the gun");
+    int ours = 0;
+    bool right = true;
+    for (int i = 0; i < dkgt::Count(); ++i) {
+      if (!dkgt::HandLoaded(i)) continue;
+      ++ours;
+      if (dkgt::At(i).nodes > 5 || dkgt::At(i).kind != dkgt::kPistol) right = false;
+    }
+    Check(ours == 3 && right, "our hand reload covers three guns: the 1911, the .50 and the SO2");
+    Check(!dkgt::HandLoaded(-1) && !dkgt::HandLoaded(dkgt::Count()), "and no gun outside the table");
   }
   std::printf("PASSES=%d FAILS=%d\n", g_pass, g_fail);
   return g_fail == 0 ? 0 : 1;

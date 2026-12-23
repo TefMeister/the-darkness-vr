@@ -6,6 +6,9 @@
 //    reader's plan of 2026-11-29). For the item in the right hand, when the shot would leave 0 rounds, the original
 //    runs with r4 = 0 (the shot itself, its animation and its counter still happen) and the gun is "empty" (ours): the
 //    game never sees 0, so neither its automatic reload nor its automatic swap starts.
+//    2026-12-23 (port b094): ONLY for a gun this reload really covers (Covered below). Until then it was every gun: a rifle
+//    shot empty never saw 0, so its own reload never started, and it stayed dead until another weapon was taken
+//    [measured in a log of 2026-12-02, n=1]; and B took a magazine out of a revolver that could never go back in.
 // 2. THE TRIGGER IS HELD BACK while empty or while a rack is due (vr_bridge.cpp: the right trigger is not handed on).
 // 3. A MAGAZINE: the left grip squeezed at the left hip (vr_holsters.cpp has the spot) gives one, while a spare pistol
 //    is carried (inventory 0 holds another of the held number). With it, only the magazine well catches the hand.
@@ -40,6 +43,8 @@ extern "C" {
 #include <cstdlib>
 #include <mutex>
 
+#include "vr_gun_model.h"
+#include "vr_gun_table.h"
 #include "vr_hand_reload.h"
 #include "vr_reload_logic.h"
 
@@ -67,12 +72,21 @@ uint32_t g_ejects = 0, g_caught = 0;
 float g_eject_well_dist = -1.0f;
 std::mutex g_mu;
 dkrl::Reload g_r;
-uint32_t g_item = 0, g_number = 0, g_last_number = 0, g_spare_item = 0;
+uint32_t g_item = 0, g_number = 0, g_last_number = 0, g_last_item = 0, g_spare_item = 0;
 int32_t g_spares = 0;
 int32_t g_empty_shown = 0, g_rack_shown = 0, g_mag_shown = 0, g_own_shown = 0, g_chamber_shown = 1;
 uint32_t g_held_back = 0, g_swaps = 0, g_mags = 0, g_refused = 0, g_moved = 0;
 char g_text[160] = "not started";
 int g_log = 0;
+
+// Is the gun in the right hand one this reload covers? By its item number (the pistols' class) and by its drawn model
+// (vr_gun_table.h, HandLoaded). A pistol-class gun not seen drawn in the last half second counts as covered, as before.
+uint32_t g_not_ours = 0;
+bool Covered(uint32_t number) {
+  if (number != kPistolNumber) return false;
+  const int gun = dkgunmodel::HeldGun(nullptr);
+  return gun < 0 || dkgt::HandLoaded(gun);
+}
 
 void Show() {   // with g_mu held
   g_empty_shown = g_r.Empty() ? 1 : 0;
@@ -108,6 +122,7 @@ void RegisterVars() {
   bridge_var("reload.mag", BRIDGE_I32, &g_mag_shown, 0, "1 while a magazine is in the left hand");
   bridge_var("reload.spares", BRIDGE_I32, &g_spares, 0, "spare guns of the held kind carried (the game's reserve)");
   bridge_var("reload.item", BRIDGE_U32, &g_item, 0, "the item in the right hand (guest address)");
+  bridge_var("reload.not_ours", BRIDGE_U32, &g_not_ours, 0, "last rounds left to the game: guns the hand reload does not cover");
   bridge_var("reload.held_back", BRIDGE_U32, &g_held_back, 0, "shots whose last round was held back");
   bridge_var("reload.mags", BRIDGE_U32, &g_mags, 0, "magazines taken from the left hip");
   bridge_var("reload.refused", BRIDGE_U32, &g_refused, 0, "left grips at the hip that gave no magazine (no spare carried)");
@@ -130,12 +145,14 @@ void NoteHeld(uint32_t item, uint32_t number, int spares, uint32_t spare_item) {
   g_spare_item = spare_item;
   g_number = number;
   g_spares = spares;
-  if (number != 0u && g_last_number != 0u && number != g_last_number) {
+  // 2026-12-23 (port b095): another ITEM, not only another number. The 1911, the .50 and the SO2 all carry number 1, so a
+  // full .50 taken after an empty 1911 came up "empty" and dead [measured on the simulator, port b094, n=1].
+  if (number != 0u && g_last_number != 0u && (number != g_last_number || item != g_last_item)) {
     g_r.WeaponChanged();
     Show();
     Say("another weapon in the right hand: its reload state starts clean");
   }
-  if (number != 0u) g_last_number = number;
+  if (number != 0u) { g_last_number = number; g_last_item = item; }
 }
 
 // The eject, on the game thread (it reads the gun's count).
@@ -145,7 +162,7 @@ void EjectNow(uint8_t* base) {   // with g_mu held
       g_eject_ask.exchange(0) == 1)
     what = 1;                      // nobody decided (no hand feed): it falls
   if (what == 0) return;
-  if (g_item == 0u || g_number != kPistolNumber) { Say("B: no pistol in the right hand, nothing ejected"); return; }
+  if (g_item == 0u || !Covered(g_number)) { Say("B: no pistol in the right hand, nothing ejected"); return; }
   const int counted = static_cast<int16_t>(REX_LOAD_U16(g_item + kItemRounds));
   const dkrl::Reload::EjectResult r = g_r.Eject(counted, what == 2);
   if (r == dkrl::Reload::kNoMagazine) { Say("B: no magazine in the gun to eject"); return; }
@@ -190,6 +207,8 @@ void LeftGripAtHip() {
   if (g_on != 1) return;
   std::lock_guard<std::mutex> lock(g_mu);
   if (g_number == 0u || g_r.MagazineInHand()) return;
+  const int gun = dkgunmodel::HeldGun(nullptr);
+  if (gun >= 0 && dkgt::At(gun).parts.magazine < 0) return;   // no magazine on this gun (b094): none from the hip
   if (g_r.TakeMagazine(g_spares > 0)) {
     ++g_mags;
     Show();
@@ -233,13 +252,13 @@ bool MagazineInHand() {
 
 bool HoldFire() {
   std::lock_guard<std::mutex> lock(g_mu);
-  return g_on == 1 && g_number != 0u && g_r.HoldFire();
+  return g_on == 1 && Covered(g_number) && g_r.HoldFire();
 }
 
 bool SlideLocked() { return HoldFire(); }
 
 bool EjectOwnsB() {
-  return g_on == 1 && g_eject_on == 1 && g_number == kPistolNumber;
+  return g_on == 1 && g_eject_on == 1 && Covered(g_number);
 }
 
 void NoteB(bool down) {
@@ -277,7 +296,11 @@ REX_HOOK_RAW(sub_82325CA8) {
       const int16_t rounds = static_cast<int16_t>(REX_LOAD_U16(item + kItemRounds));
       const uint16_t size = REX_LOAD_U16(item + kItemSize);
       const int32_t used = static_cast<int32_t>(ctx.r4.u32);
-      if (size != kNoLimit && rounds > 0 && used > 0 && rounds - used <= 0) {
+      const bool last = size != kNoLimit && rounds > 0 && used > 0 && rounds - used <= 0;
+      if (last && !Covered(g_number)) {
+        ++g_not_ours;
+        Say("the last round fired: this gun's reload is the game's own");
+      } else if (last) {
         hold = true;
         ++g_held_back;
         g_r.ShotWouldEmpty();
@@ -289,7 +312,7 @@ REX_HOOK_RAW(sub_82325CA8) {
   if (hold) ctx.r4.u64 = 0;
   else if (g_on == 1 && item != 0u && static_cast<int32_t>(ctx.r4.u32) > 0) {   // a counted shot (DRK-025: the chamber)
     std::lock_guard<std::mutex> lock(g_mu);
-    if (item == g_item && REX_LOAD_U16(item + kItemSize) != kNoLimit) {
+    if (item == g_item && Covered(g_number) && REX_LOAD_U16(item + kItemSize) != kNoLimit) {
       const bool was = g_r.Chambered() && !g_r.MagazineInGun();
       g_r.Shot();
       if (was) { Show(); Say("the chamber round fired with the magazine out: the slide locks back"); }

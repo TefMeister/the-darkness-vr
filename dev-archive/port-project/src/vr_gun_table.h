@@ -72,6 +72,10 @@ struct Gun {
 };
 
 int Count();
+// 2026-12-23 (DRK-027, port b094): is this gun loaded by OUR hand reload (vr_hand_reload.cpp: the last round held back, B
+// ejects, a magazine from the hip pushed home, a rack)? A magazine pistol whose magazine the hand can change: the 1911, the
+// .50, the SO2. Every other gun keeps the game's own reload until its hand reload is built.
+bool HandLoaded(int gun);
 const Gun& At(int i);
 // Which gun a drawn skeleton is: its bone count and every bone's pivot (pivots[b] for b < nodes). -1 = none of them.
 int Find(int nodes, const float pivots[][3]);

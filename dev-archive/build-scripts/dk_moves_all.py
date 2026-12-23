@@ -18,6 +18,7 @@ LEARNED_N = 60                    # gunmodel.rel_n past this: the place in the h
 TRIES = 30
 TRY_S = 0.5
 IS_TABLE = {15: 1, 16: 2, 3: 8, 5: 9, 1: 6, 2: 7, 4: 5, 18: 10}   # give number -> the gun's row in vr_gun_table.cpp
+ASKS_MOST = 8                     # a gun with no rounds is never kept in the hand by the game: give it rounds first
 UID_S = 2.5                       # after an ask by uid: the new gun is drawn
 POSE_S = 3.0                      # the gun's own hand pose is taken after about 2 s held
 
@@ -26,14 +27,16 @@ def take_right_one(want):
     """the drawn gun is table gun `want`, or each carried one is tried by its uid (the uids change whenever the game shuffles
     its two hands, so the list is read again before every ask)"""
     tried = set()
-    while T.num("gunmodel.gun") != want:
+    for _ in range(ASKS_MOST):    # an ask can give every item a new uid, so "tried" alone never ends (2026-12-23)
+        if T.num("gunmodel.gun") == want:
+            return True
         left = [u for _, u, held in T.carried() if not held and u not in tried]
         if not left:
             return False
         tried.add(left[-1])       # the newest first
         T.bridge("set", "holster.want_uid", str(left[-1]))
         time.sleep(UID_S)
-    return True
+    return T.num("gunmodel.gun") == want
 
 
 def main(argv):
