@@ -55,7 +55,7 @@ Done where the push is done, the one place a run has shown to move a head: the s
 game's own copy (`sub_8224AB18`). The head's own line (head joint to snout) is turned onto the line to the camera,
 the four joints from bone 8 on each a quarter more, all about bone 7's place, eased in and out. No game call.
 
-## What was found for the colour and the hiss (the reader, static; `engine-research/inbox/2026-12-17-reader-heads-colour-hiss-recipes.md`)
+## What was found for the colour and the hiss (the reader, static; `engine-research/2026-12-17-reader-heads-colour-hiss-recipes.md`)
 
 - **Colour:** the animation state a head is drawn with carries a colour at + 32 (alpha, red, green, blue); the engine
   multiplies every surface layer of the model by it, and the game itself uses that field to turn the heads red for

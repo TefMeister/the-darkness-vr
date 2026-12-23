@@ -1431,6 +1431,14 @@ what `rov` and `rtv` add (`render_target_cache.cpp`, `dxbc_translator_om.cpp`), 
   deferred G-buffer (`XRShader_DeferredMRT`), stencil shadow volumes per light (`xr_stencilshadows`, `SV*` chunks) and
   shadow maps (`XRShadowMapManager`); the console culled with Hi-Stencil (`Render_SetHiStencil`), the port has none.
 - **b025: `sub_828621D0` (the console library's fast clear; it clears the aligned middle as a 4-sample surface of half the pitch) hooked to always clear plainly (`vr_plain_clear.cpp`, `DK_VR_PLAIN_CLEAR`), and `rtv`: alley 112-114 game frames a second against 79 for `rov` in the same exe** `[measured 2026-11-10, simulator, n=3]`; the picture the same in one still `[verified-live, n=1]`. That clear was the only costly re-view: FLOAT and FLOAT_AS_16_16_16_16 at one base share a host surface, colour writes off/on is no change `[inferred-static]`.
+- **Five places timed by The Optimizer** (port b086, test copy, pretend headset at 90, target 72) `[measured 2026-12-12,
+  simulator, n=1 tour]`: at 2 x 3 every place missed 72 on its slowest frames (average / slowest 1%: Chinatown 76.8 / 43.6,
+  Pier 19 75.9 / 46.9, the otherworld 73.7 / 55.8, the cemetery 89.7 / 62.9, NY3_Mansion 60.6 / 34.7 with 22% late). At
+  2 x 2 the card fell to 69-86% and all but the cemetery improved (the otherworld 89.4), the mansion only to 64.7 / 36.3:
+  its stutter is on the processor's side. The installed build is still 2 x 3; 2 x 2 is Tefa's call.
+- **The game asks for 2x MSAA and the backend emulates it with 4x**, using two of the four samples (`2x MSAA is not
+  supported, emulated via top-left and bottom-right samples of 4x MSAA`, every start `[measured 2026-12-21, n=31]`). That
+  this doubles the sample work is a `[hypothesis]`: time one scene with it off.
 - **Settings with no effect** `[measured n=1 each]`: `anisotropic_override = -1`; under `rtv`
   `gamma_render_target_as_unorm16 = false` + `depth_float24_convert_in_pixel_shader = true`.
 - **Dead weight found and removed:** patch 13's per-eye brightness log copied both eye pictures off the card every
@@ -1472,11 +1480,15 @@ is an independent second location to compare with our set-view hook `[hypothesis
 - Four dumps of the b027 test build (2026-11-12 16:40-17:32) all end `0xC0000374` (heap corruption) in
   `ntdll.dll+0x112FC5` `[measured 2026-11-12, the dumps, n=4]`; a different code from the 2026-11-06 crash after a quit
   (`0xC0000409`, Control Flow Guard).
-- It matches open rexglue-sdk issue #525 (since 2026-10-20): every exit where the title ends ITSELF frees the window
+- It matches rexglue-sdk issue #525 (opened 2026-10-20; closed as completed 2026-12-05 with no fix commit named, so somewhere in v0.12 to v0.14; our port is on v0.10.0 plus patches and still has the fault either way `[reported 2026-12-12]`; what a rebase would bring: `external-research/topics/2026-12-12-rexglue-0-12-to-0-14-what-a-rebase-would-bring.md`): every exit where the title ends ITSELF frees the window
   before the runtime, and the keyboard-and-mouse input driver later unhooks itself from the freed window during the
   input system's shutdown `[reported]`. b027's QUIT line runs the game's own `quit()`, the same trigger `[inferred-static]`.
 - Check and cure (board row): one dump's stack for the input driver's destructor under the runtime's shutdown; if so,
   shut the input system down in our app's shutdown hook before the window goes, then quit through the menu a few times.
+- **A second heap fault, at every START** (Gold Digger 2026-12-21): about 0.5 s after the first file-system lines the
+  runtime logs `BaseHeap::Release failed because address is not a region start`, then `PhysicalHeap::Release failed
+  due to parent heap failure` `[measured 2026-12-21, n=31 runs]`. That the unreleased block is freed wrongly again at
+  shutdown is a `[hypothesis]`; the line names no caller (a breakpoint on that error path would).
 
 ## 6i. The hand skeleton: finger bones, parents, and where the local turns live (2026-11-15, /lm reader, static)
 
@@ -2236,10 +2248,13 @@ sweep) `[measured 2026-12-02]`. No frame cost: 111.8 on / 111.1 off `[measured 2
 ⚠️ `heads.near*`, `depth`, `joint` are read from the table BEFORE the push: they read the same on and off.
 **Dead end kept:** why the b064 write into the very same table at the engine's call did not show is still NOT
 explained (the table is the drawn one and is not rewritten); not needed since b068.
-**The heads' own reaction (the reader, static, `engine-research/inbox/2026-12-02-mod-heads-hiss-colour-anger.md`, to
-be folded in):** `human_response.xsa` and `hitEffect_tentacle` are not it (enemy responses; tentacle blood); the heads
+**The heads' own reaction (the reader, static, `engine-research/2026-12-02-mod-heads-hiss-colour-anger.md`, corrected
+by `engine-research/2026-12-17-reader-heads-colour-hiss-recipes.md`: read the later one first):** `human_response.xsa` and `hitEffect_tentacle` are not it (enemy responses; tentacle blood); the heads
 have their own hiss / snarl / growl sounds, growls in `demonhead.xsa`, an impulse sender `sub_82728B20`, and tattoo glow
-layers in `sub_82739CE0` `[inferred-static 2026-12-02]`.
+layers in `sub_82739CE0` `[inferred-static 2026-12-02]`. From the later read: the heads are tentacle slots 1 and 2 (token
+bytes `cd + 1649`, `cd + 2289`); animation state + 32 is an ARGB every surface layer's colour is multiplied by, and the
+game itself tints the heads through it; impulses 20 / 22 / 25 are the three `hrt` animations on an idle timer, not growls.
+Built on it: port b087 (`modding-notes/2026-12-17-fingers-give-way-and-the-heads-answer-a-touch.md`).
 
 ## 6t. The game's own "give an item by name", and the cheats' fixed no (2026-12-03, `/pd`, static; the game was not launched)
 
