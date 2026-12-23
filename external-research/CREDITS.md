@@ -52,3 +52,8 @@ are not, or you are a rights holder who wants something corrected or removed, op
 - **ReXGlue** SDK developers, releases v0.12.0 to v0.14.0 and their contributors (WizardOfWor1969, dwreckgg, gtguerreiro-max, Tzeentchnet, Graine25 and others named in the notes); issue #525 closed — https://github.com/rexglue/rexglue-sdk
 - **portingpete** and contributors, The Darkness Recomp, pull requests #183 to #194 and issue #117 — https://github.com/portingpete/The-Darkness-Recomp
 - **invinceble55-wq**, Estacado (checked, no change since 2026-11-06) — https://github.com/invinceble55-wq/Estacado-The-Darkness-Recomp
+
+## Sources (2026-12-23)
+
+- **The ReXGlue developers**, SDK v0.15.0 release notes and pull requests #788, #791, #792, #796 to #799: https://github.com/rexglue/rexglue-sdk
+- **portingpete**, the PC port of the same game: pull requests #194 and #197, issues #200 and #201
