@@ -21,6 +21,9 @@ What each line proves (the numbers are in the port's world units, 39.37 a metre)
      joint at frame 0 / 30 / 60 is the first file's, half way, the last file's; then THE MOVING SWEEP: the slider run
      end to end without a stop, the fingers on their target at every look (poses.key_lag); then the magazine's pull.
      Finger collision is off for this group and put back; any real pose file written over is put back too
+     2026-12-23 (b093): the part and the magazine are checked as DRAWN on the model too (gunmodel.rack_off / mag_off, the
+     bones gunmodel.rack_bone / mag_bone), for the gun in hand's own row of the table. A gun with no magazine row in the
+     app (every long gun) gets a short check of its handle, bolt or pump only (group L), then 7.
   7  the app gone (evp.json no longer rewritten): the hand is let go within 3 s, the slide home, no move
 """
 import json, math, os, subprocess, sys, threading, time
@@ -30,7 +33,9 @@ BEAT_S = 0.03                 # the app's own beat
 SETTLE_S = 0.9                # after a change: several polls (50 ms) and hand solves, and a state write (250 ms)
 STALE_WAIT_S = 3.2            # the port lets go 2 s after the last rewrite
 UNITS_PER_M = 39.37
-MAG_LENGTH_U = 4.3            # vr_gun_model_logic.h kMagLength
+# vr_gun_table.cpp's rows by index (gunmodel.gun): the bone pulled back, the magazine's bone, the magazine's length (units)
+PARTS = {0: (2, 4, 4.3), 1: (3, 4, 4.4), 2: (2, 3, 3.5),                      # 1911, .50, SO2
+         5: (2, 3, 7.4), 6: (3, -1, 0.0), 7: (1, 2, 4.7), 8: (3, 2, 6.5), 9: (3, 2, 4.3), 10: (2, -1, 0.0)}   # the long guns
 TOL_U = 0.06                  # world units (1.5 mm)
 TOL_DEG = 1.0
 # the test's own keys (metres in the gun's axes: x left, y up, z forward; degrees)
@@ -260,6 +265,31 @@ def fingers_per_key(app, folder, guns_dir, gun, tracks, settle):
     settle()
 
 
+def drawn(name, want):
+    """a part as the model was last drawn with it (gunmodel.*)"""
+    got = bridge_get("gunmodel." + name)
+    return near(got, want, TOL_U), "%s %.2f, wanted %.2f" % (name, got if got is not None else float("nan"), want)
+
+
+def long_gun(app, row, travel, settle):
+    """group L: a long gun's handle, bolt or pump pulled by the app's rack, and drawn so"""
+    print("L  the %s's row: the part pulled, and drawn pulled" % row)
+    app.say(puppet=True, lg=True, zone=row, move="rack", step=0.0)
+    settle()
+    check(near(bridge_get("moves.which"), WHICH_RACK, SAME), "the app's hand is on it and plays the rack")
+    ok, said = drawn("rack_off", 0.0)
+    check(ok, "frame 0: drawn at rest (%s)" % said)
+    before = bridge_get("gunmodel.rack_draws")
+    for share in (0.5, 1.0):
+        app.say(step=share * RACK_STEPS)
+        settle()
+        ok_hand, said_hand = hand_is((0.0, share * travel, 0.0))
+        ok, said = drawn("rack_off", share * travel)
+        check(ok and ok_hand, "frame %d: %s; %s" % (share * RACK_STEPS, said, said_hand))
+    after = bridge_get("gunmodel.rack_draws")
+    check(before is not None and after is not None and after > before, "drawn moved (%s -> %s draws)" % (before, after))
+
+
 def main(argv):
     if not argv:
         sys.exit(__doc__)
@@ -276,6 +306,10 @@ def main(argv):
         sys.exit("no gun in the right hand (gun.model_a 0, or the bridge does not answer): nothing run")
     gun = str(int(gun))
     travel = bridge_get("slide.travel")
+    table = int(bridge_get("gunmodel.gun") if bridge_get("gunmodel.gun") is not None else -1)
+    if table not in PARTS:
+        sys.exit("table gun %d has no moving part (a revolver, the Mauser, or not in the table): nothing run" % table)
+    rack_bone, mag_bone, mag_length = PARTS[table]
     print("gun %s in the right hand, slide.travel %.2f" % (gun, travel))
     app = App(folder)
     try:
@@ -292,6 +326,17 @@ def main(argv):
         print("1  what the port offers")
         st = state(folder)
         pm = {m.get("row"): m.get("move") for m in st.get("partmoves", [])}
+        check(near(bridge_get("gunmodel.rack_bone"), rack_bone, SAME) and near(bridge_get("gunmodel.mag_bone"), mag_bone, SAME),
+              "table gun %d: bone %d is pulled back, bone %d is the magazine" % (table, rack_bone, mag_bone))
+        if "well" not in pm:
+            row = "grip" if pm.get("grip") == "rack" else "part"
+            check(pm.get(row) == "rack", "the state file names a rack for this gun (it says %s)" % pm)
+            long_gun(app, row, bridge_get("moves.pump_travel") if row == "grip" else travel, settle)
+            app.stop()
+            time.sleep(STALE_WAIT_S)
+            check(near(bridge_get("moves.which"), WHICH_NONE, SAME) and drawn("rack_off", 0.0)[0], "3 s after the last word: no move, drawn at rest")
+            print("FAILS=%d" % g_fail)
+            return 1 if g_fail else 0
         check(pm.get("part") == "rack" and pm.get("well") == "mag-pull", "the state file names part -> rack and well -> mag-pull (it says %s)" % pm)
         check(st.get("part", {}).get("by") == "none" and not st.get("part", {}).get("ok"), "nobody pulls a part yet")
 
@@ -306,6 +351,8 @@ def main(argv):
             settle()
             back = bridge_get("slide.back")
             ok, said = hand_is((0.0, share * travel, 0.0))
+            ok_drawn, said_drawn = drawn("rack_off", share * travel)
+            check(ok_drawn, "frame %d: the slide is DRAWN there on the model (%s)" % (step, said_drawn))
             check(near(back, share * travel, TOL_U) and ok, "frame %d: the slide %.2f back (wanted %.2f), %s" % (step, back if back is not None else -1, share * travel, said))
         st = state(folder)
         part = st.get("part", {})
@@ -342,13 +389,15 @@ def main(argv):
         settle()
         got = hand()
         length = math.sqrt(sum((g or 0.0) ** 2 for g in got))
-        check(near(length, MAG_LENGTH_U, TOL_U) and (got[2] or 0.0) < -DOWN_SHARE * MAG_LENGTH_U,
+        check(near(length, mag_length, TOL_U) and (got[2] or 0.0) < -DOWN_SHARE * mag_length,
               "frame %d of %d: the hand one magazine length (%.2f) from the well, down the handle (hand %s)" % (MAG_STEPS, MAG_STEPS, length, " ".join("%.2f" % (g or 0.0) for g in got)))
         st = state(folder)
         check(st.get("steps") == MAG_STEPS and st.get("part", {}).get("joint") == "magazine", "the state file: the magazine, %s frames" % st.get("steps"))
         moved_after = bridge_get("gunmodel.moved")
         check(moved_after is not None and moved_before is not None and moved_after > moved_before,
               "the pistol's own magazine was drawn moved (gunmodel.moved %s -> %s)" % (moved_before, moved_after))
+        ok, said = drawn("mag_off", mag_length)
+        check(ok, "and it is DRAWN this gun's own magazine length out (%s)" % said)
 
         print("5  a hold key (a part that does not move)")
         tracks({gun: {HOLD_MOVE: {"steps": RACK_STEPS, "keys": [{"at": 0, "pos": list(HOLD_KEY)}, {"at": RACK_STEPS, "pos": list(HOLD_KEY)}]}}})

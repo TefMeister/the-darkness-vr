@@ -17,8 +17,8 @@
 //   only when something has to change, the instance the caller made is put back with every bone = the item's world
 //   matrix (what "stiff" means) and then changed. [hypothesis: an instance whose bones all equal the item's matrix
 //   draws the same picture as no instance; the first run's picture settles it: gunmodel.stiff 0 switches (b) off].
-//   Only a model with the pistol's own 5 bones and pivots is touched (kPivot below; gunmodel.any 1 lifts the pivot
-//   test, for a first look at another gun).
+//   Only a gun known by its whole skeleton is touched (Identify: bone count and every pivot), and of it only the bones its
+//   row in vr_gun_table.cpp names as moving parts (dkgt::Parts; 2026-12-23, port b093: until then the 1911 alone).
 //
 // The thread's "which record is being set up" comes from vr_one_gun.cpp's hook (Begin / End), so nothing here guesses
 // whose gun it is.
@@ -59,15 +59,17 @@ constexpr uint32_t kSkelNodes = 12u;          // skeleton + this: the node block
 constexpr uint32_t kNodeFirst = 16u, kNodeSize = 48u;   // a record starts with the bone's pivot (vec4)
 constexpr uint32_t kMatrix = 64u;
 constexpr uint32_t kSizeBonesMax = 64u;       // no gun's skeleton has more bones than this (the Weapon tab's size)
-// the pistol's pivots in its model file (vr_gun_model_logic.h): the slide's and the magazine's
-constexpr float kPivot[2][3] = {{1.89f, 0.0f, 1.06f}, {0.33f, 0.0f, 0.77f}};
-constexpr float kPivotSlack = 0.25f;          // the running game's pivots may sit this far from the file's
+constexpr uint32_t kFrameBone = 0u;           // the bone a folded part is folded onto (the skeleton's root)
+constexpr int kDefaultGun = 0;                // the 1911's row: the magazine's way for a gun that has none of its own
 constexpr int kLogMax = 60;
 
 int32_t g_on = [] { const char* e = std::getenv("DK_VR_GUN_MODEL"); return e ? std::atoi(e) : 1; }();
 int32_t g_stiff = 1;                          // gunmodel.stiff: 1 = also when no animation plays (case b)
-int32_t g_any = 0;                            // gunmodel.any: 1 = no pivot test
-dkgm::Settings g_set;
+dkgm::Settings g_set;                         // mag_down is the gun's own at every use (WantFor)
+float g_down_test[2] = {0.0f, 0.0f};          // gunmodel.down_x / down_z: test, both 0 = the gun's own way
+int32_t g_rack_bone = -1, g_mag_bone = -1;    // gunmodel.rack_bone / mag_bone: the right-hand gun's, from its row
+uint32_t g_rack_draws = 0, g_mag_draws = 0;   // gunmodel.rack_draws / mag_draws: draws with that part moved or folded
+float g_rack_off = 0.0f, g_mag_off_shown = 0.0f;   // gunmodel.rack_off / mag_off: how far each was moved at the last draw
 std::atomic<float> g_slide_back{0.0f}, g_well_in{-1.0f};
 std::atomic<bool> g_mag_move{false};          // 2026-12-22 (DRK-039 Moves): the app plays the magazine's pull
 std::atomic<float> g_mag_off[3] = {};
@@ -75,7 +77,6 @@ std::atomic<uint32_t> g_drops_seen{0};
 std::atomic<int64_t> g_drop_ms{-1};
 uint32_t g_moved = 0, g_stiff_made = 0, g_other_model = 0, g_no_instance = 0;
 uint32_t g_nodes_shown = 0;
-float g_pivot_shown[2][3] = {};
 int32_t g_left_shown = 0, g_mag_gun_shown = 1;
 char g_text[160] = "not started";
 std::atomic<int> g_log{0};
@@ -154,8 +155,21 @@ void Say(const char* what) {
   if (g_log.fetch_add(1) < kLogMax) REXGPU_INFO("[GUNMODEL] {}", what);
 }
 
-// What the logic wants now.
-dkgm::Out Want() {
+// The magazine's way out of that gun (vr_gun_model.h, MagWay).
+void WayOf(int gun, float down[3], float* length) {
+  const bool own = gun >= 0 && dkgt::At(gun).parts.magazine >= 0;
+  const dkgt::Parts& p = dkgt::At(own ? gun : kDefaultGun).parts;
+  for (int i = 0; i < 3; ++i) down[i] = p.mag_down[i];
+  if (g_down_test[0] != 0.0f || g_down_test[1] != 0.0f) {
+    down[0] = g_down_test[0];
+    down[1] = 0.0f;
+    down[2] = g_down_test[1];
+  }
+  if (length != nullptr) *length = p.mag_len;
+}
+
+// What the logic wants now of that gun.
+dkgm::Out Want(int gun) {
   dkgm::In in{};
   bool in_gun = true, in_hand = false;
   unsigned drops = 0;
@@ -170,25 +184,9 @@ dkgm::Out Want() {
   for (int i = 0; i < 3; ++i) in.mag_off[i] = g_mag_off[i].load(std::memory_order_relaxed);
   in.drop_s = t0 < 0 ? -1.0f : static_cast<float>(NowMs() - t0) * 0.001f;
   g_mag_gun_shown = in_gun ? 1 : 0;
-  return dkgm::Step(in, g_set);
-}
-
-// Is this skeleton the pistol's? (5 bones, the slide's and the magazine's pivots where the file has them)
-bool IsPistol(uint8_t* base, uint32_t skel) {
-  const uint32_t block = REX_LOAD_U32(skel + kSkelNodes);
-  if (block == 0u) return false;
-  const uint32_t nodes = REX_LOAD_U32(block);
-  g_nodes_shown = nodes;
-  if (nodes != static_cast<uint32_t>(dkgm::kBones)) return false;
-  bool fits = true;
-  const int bone[2] = {dkgm::kSlide, dkgm::kMagazine};
-  for (int k = 0; k < 2; ++k)
-    for (int i = 0; i < 3; ++i) {
-      const float v = GuestFloat(base, block + kNodeFirst + kNodeSize * bone[k] + 4u * i);
-      g_pivot_shown[k][i] = v;
-      if (!(std::fabs(v - kPivot[k][i]) <= kPivotSlack)) fits = false;
-    }
-  return fits || g_any == 1;
+  dkgm::Settings s = g_set;
+  WayOf(gun, s.mag_down, nullptr);
+  return dkgm::Step(in, s);
 }
 
 // Which gun this skeleton is (vr_gun_table.h): its bone count and every bone's pivot.
@@ -196,6 +194,7 @@ int Identify(uint8_t* base, uint32_t skel) {
   const uint32_t block = REX_LOAD_U32(skel + kSkelNodes);
   if (block == 0u) return -1;
   const uint32_t nodes = REX_LOAD_U32(block);
+  g_nodes_shown = nodes;
   if (nodes == 0u || nodes > static_cast<uint32_t>(dkgt::kMaxNodes)) return -1;
   float piv[dkgt::kMaxNodes][3] = {};
   for (uint32_t b = 0; b < nodes; ++b)
@@ -252,24 +251,25 @@ void RegisterVars() {
   if (done.exchange(true)) return;
   bridge_var("gunmodel.sized", BRIDGE_U32, &g_sized, 0, "draws of the right-hand gun whose size the Weapon tab changed (gunaim.size)");
   bridge_var("gunmodel.size", BRIDGE_F32, &g_size_shown, 0, "the right-hand gun's size as last drawn: 1 = the game's own");
-  bridge_var("gunmodel.on", BRIDGE_I32, &g_on, 1, "1 = the pistol's slide and magazine are moved on the model, a magazine is seen in the left hand");
+  bridge_var("gunmodel.on", BRIDGE_I32, &g_on, 1, "1 = a gun's slide / handle / pump and magazine are moved on the model, a magazine is seen in the left hand");
   bridge_var("gunmodel.stiff", BRIDGE_I32, &g_stiff, 1, "1 = also while the gun plays no animation (an instance is put back for it); 0 = only while one plays");
-  bridge_var("gunmodel.any", BRIDGE_I32, &g_any, 1, "test: 1 = any 5-bone model, the pivot test off");
+  bridge_var("gunmodel.rack_bone", BRIDGE_I32, &g_rack_bone, 0, "the bone that is pulled back on the right-hand gun (slide, handle, bolt, pump; -1 = none)");
+  bridge_var("gunmodel.mag_bone", BRIDGE_I32, &g_mag_bone, 0, "the bone that is its magazine (-1 = none)");
+  bridge_var("gunmodel.rack_draws", BRIDGE_U32, &g_rack_draws, 0, "draws of the right-hand gun with that part pulled back");
+  bridge_var("gunmodel.mag_draws", BRIDGE_U32, &g_mag_draws, 0, "draws of the right-hand gun with its magazine moved or folded away");
+  bridge_var("gunmodel.rack_off", BRIDGE_F32, &g_rack_off, 0, "how far back that part was drawn last (world units)");
+  bridge_var("gunmodel.mag_off", BRIDGE_F32, &g_mag_off_shown, 0, "how far out the magazine was drawn last (world units)");
   bridge_var("gunmodel.back_x", BRIDGE_F32, &g_set.back[0], 1, "the slide's way back in the model, x (the barrel is +x)");
   bridge_var("gunmodel.back_z", BRIDGE_F32, &g_set.back[2], 1, "the slide's way back in the model, z");
-  bridge_var("gunmodel.down_x", BRIDGE_F32, &g_set.mag_down[0], 1, "the magazine's way out of the well in the model, x");
-  bridge_var("gunmodel.down_z", BRIDGE_F32, &g_set.mag_down[2], 1, "the magazine's way out of the well in the model, z");
+  bridge_var("gunmodel.down_x", BRIDGE_F32, &g_down_test[0], 1, "test: the magazine's way out of the gun in the model, x (x and z both 0 = the gun's own)");
+  bridge_var("gunmodel.down_z", BRIDGE_F32, &g_down_test[1], 1, "test: the magazine's way out of the gun in the model, z");
   bridge_var("gunmodel.out", BRIDGE_F32, &g_set.mag_out, 1, "how far a magazine 'half way in' sticks out (world units)");
   bridge_var("gunmodel.fall_s", BRIDGE_F32, &g_set.fall_s, 1, "how long the dropped magazine is seen falling (seconds)");
-  bridge_var("gunmodel.moved", BRIDGE_U32, &g_moved, 0, "draws of a held pistol whose bones were changed");
+  bridge_var("gunmodel.moved", BRIDGE_U32, &g_moved, 0, "draws of a held gun whose bones were changed");
   bridge_var("gunmodel.stiff_made", BRIDGE_U32, &g_stiff_made, 0, "of those, draws with no animation playing (the instance put back)");
-  bridge_var("gunmodel.other", BRIDGE_U32, &g_other_model, 0, "held items left alone: not the pistol's skeleton");
-  bridge_var("gunmodel.no_inst", BRIDGE_U32, &g_no_instance, 0, "held pistols left alone: no skeleton instance to change");
+  bridge_var("gunmodel.other", BRIDGE_U32, &g_other_model, 0, "held items left alone: no gun of the table, or one with no moving part");
+  bridge_var("gunmodel.no_inst", BRIDGE_U32, &g_no_instance, 0, "held guns left alone: no skeleton instance to change");
   bridge_var("gunmodel.nodes", BRIDGE_U32, &g_nodes_shown, 0, "the bones of the last held item's skeleton (the pistol: 5)");
-  bridge_var("gunmodel.pivot_slide_x", BRIDGE_F32, &g_pivot_shown[0][0], 0, "the running game's pivot of bone 2, x (the file: 1.89)");
-  bridge_var("gunmodel.pivot_slide_z", BRIDGE_F32, &g_pivot_shown[0][2], 0, "the running game's pivot of bone 2, z (the file: 1.06)");
-  bridge_var("gunmodel.pivot_mag_x", BRIDGE_F32, &g_pivot_shown[1][0], 0, "the running game's pivot of bone 4, x (the file: 0.33)");
-  bridge_var("gunmodel.pivot_mag_z", BRIDGE_F32, &g_pivot_shown[1][2], 0, "the running game's pivot of bone 4, z (the file: 0.77)");
   bridge_var("gunmodel.left", BRIDGE_I32, &g_left_shown, 0, "1 while the left-hand record is drawn as a magazine");
   bridge_var("gunmodel.mag_in_gun", BRIDGE_I32, &g_mag_gun_shown, 0, "1 while a magazine sits in the gun (the look only)");
   bridge_var_str("gunmodel.text", g_text, sizeof(g_text), 0, "the gun model's last event");
@@ -288,13 +288,11 @@ void NoteMagMove(bool on, const float off_model[3]) {
   g_mag_move.store(on, std::memory_order_relaxed);
 }
 
-void MagDown(float out[3]) {
-  for (int i = 0; i < 3; ++i) out[i] = g_set.mag_down[i];
-}
+void MagWay(int gun, float down[3], float* length) { WayOf(gun, down, length); }
 
 bool LeftDrawn() {
   RegisterVars();
-  const bool draw = g_on == 1 && Want().left_draw;
+  const bool draw = g_on == 1 && Want(-1).left_draw;   // whether, not where: the same for every gun
   g_left_shown = draw ? 1 : 0;
   return draw;
 }
@@ -325,32 +323,41 @@ REX_HOOK_RAW(sub_821D3DA0) {
   const uint32_t made = state != 0u ? REX_LOAD_U32(state + kStateInstance) : 0u;   // the instance the caller made
   __imp__sub_821D3DA0(ctx, base);
   if (ctx.r3.u32 == 0u || skel == 0u || state == 0u || world == 0u) return;
-  if (role == dkgunmodel::kRightGun) {   // 2026-12-07 (DRK-027): every gun, before the pistol's own parts below
+  const int gun = Identify(base, skel);
+  const dkgt::Parts parts = gun >= 0 ? dkgt::At(gun).parts : dkgt::Parts{-1, -1, {0.0f, 0.0f, -1.0f}, 0.0f};
+  if (role == dkgunmodel::kRightGun) {   // 2026-12-07 (DRK-027): every gun, before its own parts below
     float item[16];
     LoadMatrix(base, world, item);
-    NoteRightGun(Identify(base, skel), item);
+    NoteRightGun(gun, item);
+    g_rack_bone = parts.rack;
+    g_mag_bone = parts.magazine;
+    g_rack_off = g_mag_off_shown = 0.0f;
   }
-  // 2026-12-11 (DRK-039): whatever path the pistol's own parts take below, the Weapon tab's size is written after it
+  // 2026-12-11 (DRK-039): whatever path the gun's own parts take below, the Weapon tab's size is written after it
   struct SizeLast {
     uint8_t* base; uint32_t state, world; bool right;
     ~SizeLast() { if (right) SizeRightGun(base, state, world); }
   } size_last{base, state, world, role == dkgunmodel::kRightGun};
-  if (!IsPistol(base, skel)) {
+  const bool left = role == dkgunmodel::kLeftMagazine;
+  if ((parts.rack < 0 && parts.magazine < 0) || (left && parts.magazine < 0)) {   // nothing on it moves, or no magazine to show
     if (g_other_model++ == 0u) {
       char what[150];
-      std::snprintf(what, sizeof(what), "a held item that is not the pistol (%u bones; bone 2 pivot %.2f %.2f %.2f): left alone",
-                    g_nodes_shown, g_pivot_shown[0][0], g_pivot_shown[0][1], g_pivot_shown[0][2]);
+      std::snprintf(what, sizeof(what), "a held item left alone: %s (%u bones), no moving part to draw",
+                    gun >= 0 ? dkgt::At(gun).name : "not in the gun table", g_nodes_shown);
       Say(what);
     }
     return;
   }
-  const dkgm::Out want = Want();
-  const dkgm::Bone* bones = role == dkgunmodel::kLeftMagazine ? want.left : want.right;
-  if (role == dkgunmodel::kRightGun && !want.right_changes) {
-    tl_done = true;
-    return;
+  const dkgm::Out want = Want(gun);
+  if (left && !want.left_draw) return;
+  if (!left) {
+    const bool rack_moves = parts.rack >= 0 && want.rack.off[0] != 0.0f;
+    const bool mag_moves = parts.magazine >= 0 && (want.mag.hide || want.mag.off[0] != 0.0f || want.mag.off[1] != 0.0f || want.mag.off[2] != 0.0f);
+    if (!rack_moves && !mag_moves) {          // the gun exactly as the game draws it
+      tl_done = true;
+      return;
+    }
   }
-  if (role == dkgunmodel::kLeftMagazine && !want.left_draw) return;
 
   uint32_t inst = REX_LOAD_U32(state + kStateInstance);
   bool stiff = false;
@@ -360,31 +367,36 @@ REX_HOOK_RAW(sub_821D3DA0) {
     stiff = true;
   }
   const uint32_t table = REX_LOAD_U32(inst + kInstWorld);
-  if (table == 0u || REX_LOAD_U16(inst + kInstWorldCount) < static_cast<uint32_t>(dkgm::kBones)) { ++g_no_instance; return; }
+  const int bones = dkgt::At(gun).nodes;
+  if (table == 0u || REX_LOAD_U16(inst + kInstWorldCount) < static_cast<uint32_t>(bones)) { ++g_no_instance; return; }
   float item[16];
   LoadMatrix(base, world, item);
   if (stiff) {
-    for (int b = 0; b < dkgm::kBones; ++b) StoreMatrix(base, table + kMatrix * b, item);
+    for (int b = 0; b < bones; ++b) StoreMatrix(base, table + kMatrix * b, item);
     REX_STORE_U32(state + kStateInstance, inst);
     ++g_stiff_made;
   }
   float frame[16];
-  LoadMatrix(base, table + kMatrix * dkgm::kFrame, frame);
-  for (int b = 0; b < dkgm::kBones; ++b) {
-    const dkgm::Bone& w = bones[b];
+  LoadMatrix(base, table + kMatrix * kFrameBone, frame);
+  for (int b = 0; b < bones; ++b) {
+    const dkgm::Bone w = dkgm::BoneOf(want, left, b, parts.rack, parts.magazine);
     if (!w.hide && w.off[0] == 0.0f && w.off[1] == 0.0f && w.off[2] == 0.0f) continue;
     float m[16];
     LoadMatrix(base, table + kMatrix * b, m);
     if (w.hide) dkgm::Fold(m, &frame[12]); else dkgm::Move(m, w.off);
     StoreMatrix(base, table + kMatrix * b, m);
+    if (left) continue;
+    const float far_off = std::sqrt(w.off[0] * w.off[0] + w.off[1] * w.off[1] + w.off[2] * w.off[2]);
+    if (b == parts.rack) { ++g_rack_draws; g_rack_off = far_off; }
+    if (b == parts.magazine) { ++g_mag_draws; g_mag_off_shown = far_off; }
   }
   tl_done = true;
   if (g_moved++ == 0u || (stiff && g_stiff_made == 1u)) {
     char what[150];
     std::snprintf(what, sizeof(what), "first %s draw changed (%s): slide %.2f back, magazine %s",
-                  role == dkgunmodel::kLeftMagazine ? "left-hand magazine" : "right-hand gun",
+                  left ? "left-hand magazine" : dkgt::At(gun).name,
                   stiff ? "no animation playing, instance put back" : "animation playing",
-                  want.right[dkgm::kSlide].off[0], want.right[dkgm::kMagazine].hide ? "out" : "in or moving");
+                  want.rack.off[0], want.mag.hide ? "out" : "in or moving");
     Say(what);
   }
 }

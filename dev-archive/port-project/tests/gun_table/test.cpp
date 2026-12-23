@@ -184,6 +184,26 @@ int main() {
         if (!Near(o3[i][j], o2[i][j], 0.03f)) same = false;
     Check(same, "the gun's pose does not depend on the empty hands' pose it was measured under");
   }
+  {   // 2026-12-23 (b093): every gun's moving parts
+    std::printf("the moving parts\n");
+    bool range = true, slide_zone = true, well_zone = true, way = true, pivots = true;
+    for (int i = 0; i < dkgt::Count(); ++i) {
+      const dkgt::Gun& g = dkgt::At(i);
+      const dkgt::Parts& p = g.parts;
+      if (p.rack >= g.nodes || p.magazine >= g.nodes || p.rack == 0 || p.magazine == 0 || (p.rack >= 0 && p.rack == p.magazine)) range = false;
+      if (g.zone[1].live && p.rack < 0) slide_zone = false;
+      if (g.zone[2].live && g.kind == dkgt::kPistol && p.magazine < 0) well_zone = false;
+      const float len = std::sqrt(p.mag_down[0] * p.mag_down[0] + p.mag_down[1] * p.mag_down[1] + p.mag_down[2] * p.mag_down[2]);
+      if (p.magazine >= 0 && (!Near(len, 1.0f, 0.01f) || p.mag_len < 2.0f || p.mag_down[2] > -0.9f)) way = false;
+      if (g.kind == dkgt::kPistol && p.rack >= 0 && (p.rack != g.pivot_bone[0] || p.magazine != g.pivot_bone[1])) pivots = false;
+      std::printf("  %-18s bones %2d  pulled %2d  magazine %2d  %.1f long\n", g.name, g.nodes, p.rack, p.magazine, p.mag_len);
+    }
+    Check(range, "every part is a bone of its gun, never the root, never the same bone twice");
+    Check(slide_zone, "every gun whose slide / handle zone takes the hand has the part that moves");
+    Check(well_zone, "every pistol whose magazine zone takes the hand has a magazine that moves");
+    Check(way, "every magazine's way out points down, one unit long, and is longer than 2 units");
+    Check(pivots, "the pistols' parts are the bones whose pivots tell the gun");
+  }
   std::printf("PASSES=%d FAILS=%d\n", g_pass, g_fail);
   return g_fail == 0 ? 0 : 1;
 }

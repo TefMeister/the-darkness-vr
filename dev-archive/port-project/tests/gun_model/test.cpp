@@ -38,13 +38,14 @@ dkgm::In Rest() {
 
 int main() {
   using namespace dkgm;
+  constexpr int kRack = 2, kMag = 4;   // the 1911's bones
   Settings s;
 
   // 1. the gun at rest is the game's own
   {
     const Out o = Step(Rest(), s);
     bool all = true;
-    for (int b = 0; b < kBones; ++b) all = all && Zero(o.right[b]);
+    for (int b = 0; b < 5; ++b) all = all && Zero(BoneOf(o, false, b, kRack, kMag));
     Check(!o.right_changes && all && !o.left_draw, "at rest: nothing changed, no magazine in the left hand");
   }
   // 2. the slide
@@ -52,9 +53,9 @@ int main() {
     In in = Rest();
     in.slide_back = 1.2f;
     const Out o = Step(in, s);
-    Check(o.right_changes && std::fabs(o.right[kSlide].off[0] + 1.2f) < 1e-6f && o.right[kSlide].off[2] == 0.0f,
+    Check(o.right_changes && std::fabs(o.rack.off[0] + 1.2f) < 1e-6f && o.rack.off[2] == 0.0f,
           "the slide 1.2 back: bone 2 moved 1.2 along -x");
-    Check(Zero(o.right[kFrame]) && Zero(o.right[kHammer]) && Zero(o.right[kMagazine]), "and nothing else moved");
+    Check(Zero(BoneOf(o, false, 0, kRack, kMag)) && Zero(BoneOf(o, false, 3, kRack, kMag)) && Zero(o.mag), "and nothing else moved");
   }
   // 3. the old magazine drops: it moves down the handle, faster and faster, then it is gone
   {
@@ -62,20 +63,20 @@ int main() {
     in.mag_in_gun = false;
     in.drop_s = 0.0f;
     Out o = Step(in, s);
-    Check(o.right_changes && !o.right[kMagazine].hide && Len(o.right[kMagazine].off) == 0.0f, "the moment it lets go: still in place");
+    Check(o.right_changes && !o.mag.hide && Len(o.mag.off) == 0.0f, "the moment it lets go: still in place");
     in.drop_s = 0.1f;
-    const float d1 = Len(Step(in, s).right[kMagazine].off);
+    const float d1 = Len(Step(in, s).mag.off);
     in.drop_s = 0.2f;
     o = Step(in, s);
-    const float d2 = Len(o.right[kMagazine].off);
+    const float d2 = Len(o.mag.off);
     Check(std::fabs(d1 - 0.5f * s.fall * 0.01f * Len(s.mag_down)) < 1e-3f && std::fabs(d2 - 4.0f * d1) < 1e-3f,
           "0.1 s: half of fall x t squared down; 0.2 s: four times as far");
-    Check(o.right[kMagazine].off[2] < 0.0f && o.right[kMagazine].off[0] < 0.0f, "down and a little back, along the handle");
+    Check(o.mag.off[2] < 0.0f && o.mag.off[0] < 0.0f, "down and a little back, along the handle");
     in.drop_s = s.fall_s + 0.01f;
     o = Step(in, s);
-    Check(o.right[kMagazine].hide && o.right_changes, "after the fall: the well is empty (the magazine folded away)");
+    Check(o.mag.hide && o.right_changes, "after the fall: the well is empty (the magazine folded away)");
     in.drop_s = -1.0f;
-    Check(Step(in, s).right[kMagazine].hide, "no magazine and none falling: an empty well");
+    Check(Step(in, s).mag.hide, "no magazine and none falling: an empty well");
   }
   // 4. the new magazine: in the left hand, then half way in the well, then home
   {
@@ -84,21 +85,21 @@ int main() {
     in.drop_s = 5.0f;
     in.mag_in_hand = true;
     Out o = Step(in, s);
-    Check(o.left_draw && o.left[kFrame].hide && o.left[kSlide].hide && o.left[kHammer].hide && Zero(o.left[kMagazine]),
+    Check(o.left_draw && BoneOf(o, true, 0, kRack, kMag).hide && BoneOf(o, true, kRack, kRack, kMag).hide && BoneOf(o, true, 3, kRack, kMag).hide && Zero(BoneOf(o, true, kMag, kRack, kMag)),
           "a magazine carried: the left-hand pistol drawn with all but its magazine folded away");
-    Check(o.right[kMagazine].hide, "and the right gun's well is empty");
+    Check(o.mag.hide, "and the right gun's well is empty");
     in.well_in = 0.0f;
     o = Step(in, s);
     Check(!o.left_draw, "docked on the well: the left-hand copy is not drawn");
-    Check(!o.right[kMagazine].hide && std::fabs(Len(o.right[kMagazine].off) - s.mag_out * Len(s.mag_down)) < 1e-5f,
+    Check(!o.mag.hide && std::fabs(Len(o.mag.off) - s.mag_out * Len(s.mag_down)) < 1e-5f,
           "the gun's own magazine shows, sticking mag_out out of the well");
     in.well_in = 0.5f;
-    Check(std::fabs(Len(Step(in, s).right[kMagazine].off) - 0.5f * s.mag_out * Len(s.mag_down)) < 1e-5f, "pushed half: half as far out");
+    Check(std::fabs(Len(Step(in, s).mag.off) - 0.5f * s.mag_out * Len(s.mag_down)) < 1e-5f, "pushed half: half as far out");
     in.well_in = 1.0f;
     in.mag_in_gun = true;
     in.mag_in_hand = false;
     o = Step(in, s);
-    Check(Zero(o.right[kMagazine]) && !o.left_draw, "home: the magazine where the game has it");
+    Check(Zero(o.mag) && !o.left_draw, "home: the magazine where the game has it");
   }
   // 5. the slide locked back with a magazine going in: both at once
   {
@@ -108,7 +109,7 @@ int main() {
     in.mag_in_hand = true;
     in.well_in = 0.25f;
     const Out o = Step(in, s);
-    Check(o.right[kSlide].off[0] < 0.0f && !o.right[kMagazine].hide && Len(o.right[kMagazine].off) > 0.0f, "slide back and magazine part in, together");
+    Check(o.rack.off[0] < 0.0f && !o.mag.hide && Len(o.mag.off) > 0.0f, "slide back and magazine part in, together");
   }
   // 6. Move and Fold on the game's kind of matrix, against points pushed through by hand
   {
@@ -151,10 +152,10 @@ int main() {
     in.mag_move = true;
     in.mag_off[0] = -0.4f; in.mag_off[1] = 0.1f; in.mag_off[2] = -2.0f;
     Out o = Step(in, s);
-    Check(o.right_changes && !o.right[kMagazine].hide && o.right[kMagazine].off[0] == -0.4f && o.right[kMagazine].off[1] == 0.1f &&
-              o.right[kMagazine].off[2] == -2.0f,
+    Check(o.right_changes && !o.mag.hide && o.mag.off[0] == -0.4f && o.mag.off[1] == 0.1f &&
+              o.mag.off[2] == -2.0f,
           "the magazine is drawn where the move's frame puts it, whatever the reload says");
-    Check(!o.left_draw && o.right[kSlide].off[0] == 0.0f && !o.right[kFrame].hide, "nothing else of the gun changes, no magazine in the left hand");
+    Check(!o.left_draw && o.rack.off[0] == 0.0f && !BoneOf(o, false, 0, kRack, kMag).hide, "nothing else of the gun changes, no magazine in the left hand");
     in.mag_off[0] = in.mag_off[1] = in.mag_off[2] = 0.0f;
     in.mag_in_gun = true;
     in.well_in = -1.0f;
@@ -163,7 +164,31 @@ int main() {
     in.mag_move = false;
     in.mag_off[2] = -2.0f;
     o = Step(in, s);
-    Check(!o.right_changes && o.right[kMagazine].off[2] == 0.0f, "the move off: its numbers are not used");
+    Check(!o.right_changes && o.mag.off[2] == 0.0f, "the move off: its numbers are not used");
+  }
+  {   // 2026-12-23 (b093): the same answer laid on other skeletons
+    std::printf("which bone is which part\n");
+    In in = Rest();
+    in.slide_back = 1.0f;
+    in.mag_move = true;
+    in.mag_off[2] = -2.0f;
+    const Out o = Step(in, s);
+    int moved = 0;
+    for (int b = 0; b < 4; ++b) moved += Zero(BoneOf(o, false, b, 2, 3)) ? 0 : 1;
+    Check(moved == 2 && BoneOf(o, false, 2, 2, 3).off[0] == -1.0f && BoneOf(o, false, 3, 2, 3).off[2] == -2.0f, "the SO2 (slide 2, magazine 3 of 4 bones): those two and no other");
+    moved = 0;
+    for (int b = 0; b < 5; ++b) moved += Zero(BoneOf(o, false, b, 3, -1)) ? 0 : 1;
+    Check(moved == 1 && BoneOf(o, false, 3, 3, -1).off[0] == -1.0f, "a pump gun with no magazine part: the pump alone");
+    moved = 0;
+    for (int b = 0; b < 14; ++b) moved += Zero(BoneOf(o, false, b, -1, -1)) ? 0 : 1;
+    Check(moved == 0, "a revolver (no part of either kind): nothing");
+    Settings other = s;
+    other.mag_down[0] = 0.0f;
+    other.mag_down[2] = -1.0f;
+    In half = Rest();
+    half.well_in = 0.0f;
+    const Out d = Step(half, other);
+    Check(d.mag.off[0] == 0.0f && std::fabs(d.mag.off[2] + s.mag_out) < 1e-6f, "the gun's own way out is the one used");
   }
   std::printf("PASS=%d FAILS=%d\n", g_pass, g_fail);
   return g_fail ? 1 : 0;

@@ -1,5 +1,5 @@
-// The Darkness VR: the pistol's own moving parts, seen (2026-12-02, DRK-015). Pure logic, no SDK; vr_gun_model.cpp
-// feeds it and writes the result into the game's bone table; tests/gun_model/ covers it.
+// The Darkness VR: a gun's own moving parts, seen (2026-12-02, DRK-015: the 1911; 2026-12-23, b093: every gun with a part).
+// Pure logic, no SDK; vr_gun_model.cpp feeds it and writes the result into the game's bone table; tests/gun_model/.
 //
 // Tefa 2026-12-01: "a mag actually shows up in hand and that also drops out of the gun"; "games own [models] if you can
 // use them"; 2026-12-02: "getting a mag in hand or the slides to move when racking".
@@ -17,24 +17,24 @@
 // So nothing new has to be drawn: the slide is moved back along -x, the magazine is moved down its own length, let
 // fall, or folded away; and the magazine in the LEFT hand is the game's second pistol (the left-hand record the one-gun
 // rule hides) drawn with everything but its magazine folded away.
+//
+// 2026-12-23 (DRK-039 / DRK-027, port b093): the same for the other guns. The rules below speak of two PARTS, the one that
+// is pulled back (a slide, a handle, a bolt, a pump) and the magazine; which BONE each is on a gun, and the magazine's
+// way out of it, stands in the gun's row of vr_gun_table.cpp (dkgt::Parts). BoneOf lays the answer on a skeleton.
 #pragma once
 
 namespace dkgm {
 
-constexpr int kBones = 5;
-constexpr int kFrame = 0, kParent = 1, kSlide = 2, kHammer = 3, kMagazine = 4;
-constexpr float kMagLength = 4.3f;   // the pistol's magazine, end to end (world units; the list above)
-
 struct Settings {
-  float back[3] = {-1.0f, 0.0f, 0.0f};          // the slide's way back in the model
-  float mag_down[3] = {-0.18f, 0.0f, -0.98f};   // the magazine's way out of the well in the model (down the handle)
+  float back[3] = {-1.0f, 0.0f, 0.0f};          // the pulled part's way back in the model
+  float mag_down[3] = {-0.18f, 0.0f, -0.98f};   // the magazine's way out of the gun in the model (the gun's row; this = the 1911's)
   float mag_out = 2.0f;        // "half way in": how far the magazine still sticks out (vr_gun_parts.h has the same number)
   float fall = 386.0f;         // the dropped magazine speeds up by this (world units a second a second: about 1 g)
   float fall_s = 0.35f;        // and is gone after this long
 };
 
 struct In {
-  float slide_back;            // how far the slide is back, world units (dkparts::Out::slide_back)
+  float slide_back;            // how far the slide / handle / pump is back, world units (vr_one_gun.cpp)
   bool mag_in_gun;             // a magazine sits in the gun
   float drop_s;                // seconds since the old magazine left the gun; < 0 = none is falling
   float well_in;               // a magazine in the well: 0 = half way .. 1 = home; < 0 = none there
@@ -52,12 +52,15 @@ struct Bone {
 
 struct Out {
   bool right_changes;          // the right-hand gun differs from the game's own pose at all
-  Bone right[kBones];
-  bool left_draw;              // the left-hand record is drawn (as a magazine)
-  Bone left[kBones];
+  Bone rack;                   // its slide / handle / bolt / pump
+  Bone mag;                    // its magazine
+  bool left_draw;              // the left-hand record is drawn (as a magazine: everything but its magazine folded away)
 };
 
 Out Step(const In& in, const Settings& s);
+// What becomes of bone b of a skeleton whose pulled part is bone rack_bone and whose magazine is mag_bone (-1 = the gun has
+// none): the right hand's gun (left = false), or the left-hand record standing in as a magazine (left = true).
+Bone BoneOf(const Out& o, bool left, int b, int rack_bone, int mag_bone);
 
 // The game's bone-to-world matrix: 16 floats, rows = the bone's axes in the world, row 3 = its position; a point of
 // the model is a row vector, p' = p * M. Moving the bone's points by `off` in the model's space = adding off * M's 3x3

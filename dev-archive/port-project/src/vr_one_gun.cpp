@@ -586,7 +586,7 @@ bool DockStep(bool gun_held, const float right_pt[3], const float right_ax[3][3]
   // the zone and the pull, before the hand's target is handed back. Who pulls: the app (its hand on the move's own
   // zone: step / steps), else the hand (a real pull of the slide: how far it is back). Then the keys at that frame
   // shift and turn the hand on the part. With no keys in the file the shift is zero and the turn none.
-  float slide_back = o.slide_back;
+  float slide_back = RackZone() == dkparts::kGrip ? 0.0f : o.slide_back;   // a pump is drawn back by the app's move only (b093)
   float hand_pt[3], hand_ax[3][3];
   for (int i = 0; i < 3; ++i) {
     hand_pt[i] = o.left_pt[i];
@@ -624,13 +624,14 @@ bool DockStep(bool gun_held, const float right_pt[3], const float right_ax[3][3]
       if (which == kMoveRack) {
         const float travel = o.zone == dkparts::kGrip ? g_pump_travel : s.travel;
         shift[dkparts::kBack] = p * travel;
-        if (o.zone == dkparts::kSlide) slide_back = p * travel;
+        slide_back = p * travel;
       } else if (which == kMoveMag) {
         // down the handle: the model's own line for the magazine when the gun's place in the hand is known, else straight down
         float down[3];
-        dkgunmodel::MagDown(down);
+        float mag_len = 0.0f;
+        dkgunmodel::MagWay(g_gun_shown, down, &mag_len);   // the gun in hand's own (2026-12-23, b093)
         const float len = std::sqrt(down[0] * down[0] + down[1] * down[1] + down[2] * down[2]);
-        const float pull = p * dkgm::kMagLength;
+        const float pull = p * mag_len;
         if (rel_sane && len > 1e-4f) {
           for (int k = 0; k < 3; ++k)
             shift[k] = pull * (rel.rot[k][0] * down[0] + rel.rot[k][1] * down[1] + rel.rot[k][2] * down[2]) / len;

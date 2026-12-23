@@ -1,5 +1,5 @@
-// The Darkness VR: the pistol's slide and magazine seen to move, a magazine seen in the left hand (vr_gun_model.cpp),
-// 2026-12-02, DRK-015.
+// The Darkness VR: a gun's slide, handle or pump and its magazine seen to move, a magazine seen in the left hand
+// (vr_gun_model.cpp), 2026-12-02, DRK-015; every gun of vr_gun_table.cpp with such a part since 2026-12-23 (b093).
 #pragma once
 
 #include "vr_gun_table.h"
@@ -15,8 +15,9 @@ void NoteParts(float slide_back, float well_in);
 // 2026-12-22 (DRK-039 Moves): while Enhanced VR Presence plays the magazine's pull: the magazine drawn moved by
 // off_model (the model's own space, world units). on = false: the reload's own look again.
 void NoteMagMove(bool on, const float off_model[3]);
-// the magazine's way out of the well in the model's own space (gunmodel.down_x / down_z), not made a unit
-void MagDown(float out[3]);
+// the magazine's way out of the gun in the model's own space, not made a unit, and how far until it is clear of it (world
+// units): gun = its index in vr_gun_table.cpp (its own row there); -1, or a gun with no magazine = the 1911's
+void MagWay(int gun, float down[3], float* length);
 // The held-item hook: is the left-hand record to be drawn now (as a magazine)?
 bool LeftDrawn();
 // The held-item hook, around the game's own set-up of one record of the drawn player: which record it is.

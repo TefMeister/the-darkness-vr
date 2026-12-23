@@ -49,6 +49,15 @@ struct ZoneDef {
   const char* label;  // what the part is on this gun ("front grip", "pump", "bolt", ...)
 };
 
+// 2026-12-23 (DRK-039 / DRK-027, port b093): the gun's own moving parts, as bones of its skeleton. vr_gun_model.cpp draws
+// them moved; vr_one_gun.cpp takes the magazine's way out for the hand that pulls it.
+struct Parts {
+  int rack;                   // what the hand pulls back along the barrel: slide, handle, bolt or pump (-1 = none)
+  int magazine;               // the magazine or drum that comes out (-1 = none, or fixed to the gun)
+  float mag_down[3];          // the magazine's way out, the model's own space
+  float mag_len;              // that far and it is clear of the gun: its own length, world units
+};
+
 struct Gun {
   const char* file;           // the model file in models\weapons\ (the reader's name for it)
   const char* name;           // in plain words
@@ -59,6 +68,7 @@ struct Gun {
   bool hand_space;            // the old spots around the right hand (the pistols), not placed on the model
   ZoneDef zone[kZones];
   float fore_x[2];            // a long gun's fore-end along x: the left hand may hold it anywhere between (0, 0 = not long)
+  Parts parts;
 };
 
 int Count();
