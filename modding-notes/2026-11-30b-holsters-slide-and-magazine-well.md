@@ -116,7 +116,7 @@ minus the grip pose's Z, which runs along the controller's HANDLE (little finger
 sits 89.76 degrees from it. So on the pistol **F = up, Y = along the barrel (+ = back), X = right**. b050's "5 cm
 lower" was along Y: it moved the hand 5 cm along the barrel and left the height alone; b052-b054's slide and well spots,
 the slide pull and the well push were laid on the same wrong rows, and so were the Grip Zones window's up / forward
-sliders `[inferred from the 2026-11-28 measurement; not seen in the headset]`.
+sliders `[hypothesis]` (from the 2026-11-28 measurement; not seen in the headset).
 
 Port b055: the front grip 6 cm down (along F) and 3 cm right (along X) from b050's spot; the slide above the hand along
 F and pulled back along +Y; the well under the handle along F and pushed up along +F; the window's sliders on the right

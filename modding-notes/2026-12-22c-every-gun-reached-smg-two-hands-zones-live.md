@@ -68,7 +68,8 @@ the assault rifle in NY3_Mansion; `weapon_ww1_rifle_01` in OW1_Trench draws the 
 ## 5. Not done
 
 - The long guns' hand reload. The magazine zone holds the hand; B is still the game's own reload for them. In every
-  readout a long gun's reserve fields (+ 872 / + 876) read +0 / -1, so its spare rounds are kept somewhere not read yet.
+  readout a long gun's reserve fields (+ 872 / + 876) read +0 / -1, so its spare rounds are kept somewhere not read yet. **Corrected 2026-12-23: they ARE in + 872, as whole magazines; one given gun
+  has none spare. See 2026-12-23b.**
 - The handles' own model parts do not move with the hand (vr_gun_model.cpp: the 5-bone pistols only).
 - The combat shotgun's pump stroke.
 - Nothing of this was worn. The home copy is `build-home-xr-b091`.

@@ -1437,7 +1437,10 @@ what `rov` and `rtv` add (`render_target_cache.cpp`, `dxbc_translator_om.cpp`), 
   2 x 2 the card fell to 69-86% and all but the cemetery improved (the otherworld 89.4), the mansion only to 64.7 / 36.3:
   its stutter is on the processor's side. The installed build is still 2 x 3; 2 x 2 is Tefa's call.
 - **The game asks for 2x MSAA and the backend emulates it with 4x**, using two of the four samples (`2x MSAA is not
-  supported, emulated via top-left and bottom-right samples of 4x MSAA`, every start `[measured 2026-12-21, n=31]`). That
+  supported, emulated via top-left and bottom-right samples of 4x MSAA`, every start `[measured 2026-12-21, n=31]`).
+  **2026-12-23 (/gr): "not supported" = switched off by our own settings file** (`native_2x_msaa = false`, checked in b095's), and
+  our start scripts set `DK_VR_NO_AA = 1`, so there is nothing to win while the smoothing is off. If it is ever turned on
+  again, set `native_2x_msaa = true` with it. That
   this doubles the sample work is a `[hypothesis]`: time one scene with it off.
 - **Settings with no effect** `[measured n=1 each]`: `anisotropic_override = -1`; under `rtv`
   `gamma_render_target_as_unorm16 = false` + `depth_float24_convert_in_pixel_shader = true`.
@@ -2264,6 +2267,21 @@ Built on it: port b087 (`modding-notes/2026-12-17-fingers-give-way-and-the-heads
   hands start after the level is live `[verified-live, simulator, n=2 launches]`; one launch with the hands started earlier gave
   another place, 7 degrees off `[measured 2026-12-22, n=1]`; why is a `[hypothesis]` (note 2026-12-23).
 - The game makes held items anew, with new uids, when its two-gun hands shuffle `[measured 2026-12-23, n=1]`.
+
+### Every gun's moving bones, and the reserve proved (2026-12-23, `/lm`, simulator, ports b093 to b095)
+
+Note: `modding-notes/2026-12-23b-every-guns-parts-and-the-dead-gun.md`. Reader's text: `2026-12-23-reader-long-gun-reserve-and-reload.md`.
+
+- Rack / magazine bone per gun: 1911 2 / 4, .50 3 / 4, SO2 2 / 3, SMG 2 / 3, combat shotgun 3 (the pump) / none, riot shotgun
+  1 / 2, assault rifle 3 / 2, tactical rifle 3 / 2, WW1 rifle 2 / none. Drawn moved on all but the WW1 rifle
+  `[verified-live 2026-12-23, simulator, n=1 each]`; seen as the right piece on the 1911, .50, SO2 and SMG only.
+- **A gun's reserve is item + 872 = spare MAGAZINES** `[verified-live 2026-12-23, simulator, n=2]`: the assault rifle at 0 filled
+  itself to 20 and the field went 2, 1, 0. One given gun = one full magazine, 0 spare.
+- Two kinds `[measured, Sv.xcr]`: MAGAZINE (assault 13, tactical 14, WW1 rifle 9, riot 20, combat 21: guns of one number
+  merge) and SWAP (`throwawayonempty`: SMG 4 and all number 1 pistols: the reserve is the other guns of that number).
+- The game's reload is `sub_8232C140(item, owner number)`: rounds = size, + 872 - 1, all at once, the shotguns too; the rounds left in
+  the old magazine are lost. Called by message 4333 from inside the animation. `[inferred-static 2026-12-23]`; never called by us.
+- Dead end: holding back the last round on a gun our reload does not cover kills that gun (ports up to b093).
 
 ## 6t. The game's own "give an item by name", and the cheats' fixed no (2026-12-03, `/pd`, static; the game was not launched)
 

@@ -36,6 +36,7 @@ Which model goes with OW_Rifle is my reading of the registry `[inferred-static]`
 ## Magazine part on long guns
 
 - **Not established.** The model files keep no readable part names that I could find.
+- **Corrected 2026-12-23 `[measured, Sv.xcr]`: the shotgun set is on the two shotguns; WEAPON_TACTICAL has the assault set.** Was:
 - The registry puts the shotgun reload set (`AnimSet_ShotGunReload`) on WEAPON_TACTICAL, which suggests shell-by-shell
   loading with no magazine part `[hypothesis]`.
 - The Automatic uses `AnimSet_AssaultReload`, so that is the likelier one to have a magazine part `[hypothesis]`.

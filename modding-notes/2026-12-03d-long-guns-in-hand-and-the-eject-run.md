@@ -85,6 +85,7 @@
   game's own switch does the same (our `holster.want` forces the switch) is not known.
 - Long guns' magazine parts: the bone counts above; which bone (if any) is a magazine is not known. The reader: the
   tactical uses the shotgun's reload set (shell by shell), the assault rifle the assault set (`[hypothesis]`).
+  **Corrected 2026-12-23: the shotgun set is on the two shotguns, the tactical rifle has the assault set `[measured, Sv.xcr]`.**
 
 ## NOT established
 

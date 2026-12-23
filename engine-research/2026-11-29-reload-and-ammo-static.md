@@ -125,6 +125,7 @@ Before that, `sub_82325E70` refuses the shot when item + 396 == 0 (unless input 
   guns** (inventory 0), which is what CD + 7146 shows.
 
 ### 3c. Which of the two the pistols are
+**Settled 2026-11-30 and 2026-12-23: the swap kind (dossier 6o, 6t's neighbour of 2026-12-23).** Was:
 Not settled. For the swap `[hypothesis]`: `Sv.xcr` has the flag strings
 `unique+throwawayonempty+nolastthrowaway+cloneattachitem+autopickup+nocivzone` near the gun and SMG templates
 `[measured: strings only, the file's records were not decoded]`; the live pistol's flags carry `nomerge` (6k), so a
