@@ -26,7 +26,9 @@ Our build first reached live gameplay on 2026-09-16 and made its first left/righ
 about 72 eye pairs a second in the headset and guns held in the hands; built after that and seen so far
 mostly on the pretend headset: two hands on the long guns, the pistol's slide and magazine worked by hand,
 and Jackie's body following you the way it does in our Village mod. In December the Enhanced VR Presence window was brought over from Village, so the gun
-aim, finger poses and holster spots can be tuned live (2026-12-11, on the pretend headset, not yet worn).
+aim, finger poses and holster spots can be tuned live (2026-12-11, on the pretend headset, not yet worn). Since then
+every gun of the campaign can be taken in the hand, all six long guns aim from both hands, and each gun's own slide,
+handle or pump moves when it is pulled (2026-12-23, on the pretend headset, not yet worn). There is no download yet.
 
 Like the community ports, it ships no game content: every user supplies the files from their own copy.
 
