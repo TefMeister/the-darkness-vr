@@ -53,3 +53,12 @@ to 1, then the SO2 12 to 1, then the rifle `[verified-live 2026-12-23, simulator
   state per item of the reload plan.
 - Spares are counted by number: a .50's rounds still fill a 1911 (seen: "1 rounds from the spare" out of an emptied .50 / SO2).
 - Nothing of this was worn, and the real app did not drive it.
+
+## From the logs (Gold Digger, read the same session)
+
+- The last run drew 26 frames a second `[measured 2026-12-23, n=1]` with the PC's processor at 100% (many other programs open): say nothing about
+  the port's speed from these runs. No new errors: the same six start-up lines in all three runs.
+- **A gun's learned place came out far off several times** while the free camera was on or the hands were moving as the gun was
+  taken: tactical rifle 6.91 right / -4.67 back, SMG once pointing down (barrel up -0.91), assault rifle 3.78 low, 1911 3.42 left
+  `[measured 2026-12-23, n=4 of about 20 learnings]`; in the calm runs it is right. Why is a `[hypothesis]`: it is learned from
+  30 draws whatever the hands do meanwhile. If a worn gun ever sits wrong after a quick draw, look here first (`[GUNS] ... n 30`).
