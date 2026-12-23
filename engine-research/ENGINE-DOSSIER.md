@@ -2256,6 +2256,15 @@ bytes `cd + 1649`, `cd + 2289`); animation state + 32 is an ARGB every surface l
 game itself tints the heads through it; impulses 20 / 22 / 25 are the three `hrt` animations on an idle timer, not growls.
 Built on it: port b087 (`modding-notes/2026-12-17-fingers-give-way-and-the-heads-answer-a-touch.md`).
 
+### The held gun's learned place, and the touch push while a hand is held on a move (2026-12-23, `/lm`, simulator, port b092)
+
+- A hand docked on a gun part is never pushed off the gun. The `[TOUCH] the left hand met the gun (moved 0.7 units)` line
+  during a move is the one solve in which the hand changes rows and is not docked `[measured 2026-12-23, n=4 of 4]`.
+- The 1911's learned place is 0.22 right / -0.70 back / 1.36 up with the barrel on the controller's line when the robot's
+  hands start after the level is live `[verified-live, simulator, n=2 launches]`; one launch with the hands started earlier gave
+  another place, 7 degrees off `[measured 2026-12-22, n=1]`; why is a `[hypothesis]` (note 2026-12-23).
+- The game makes held items anew, with new uids, when its two-gun hands shuffle `[measured 2026-12-23, n=1]`.
+
 ## 6t. The game's own "give an item by name", and the cheats' fixed no (2026-12-03, `/pd`, static; the game was not launched)
 
 Full note: `modding-notes/2026-12-03b-the-games-own-give-item.md`. All `[inferred-static 2026-12-03]`; nothing run.
