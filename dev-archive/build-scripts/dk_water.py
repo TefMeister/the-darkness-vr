@@ -9,7 +9,7 @@ near or far. So per band of rows (sky, horizon, water, ground) it prints how man
 step to the next: a band that goes another way than its neighbours is drawn for another view. The simulator's picture is ONE
 eye. On NY3_Mansion wait 75 s: before the eclipse the sea is white and nothing in it can be followed.
 Views (default "ours"): ours = the headset's wide view; own = the game's own; tall = our height, no sideways trim;
-zoom / shape = ours, trimmed by viewport+224 / by viewport+276 (from b098).
+fixed / before = ours, with and without the cure for the mirror picture (from b098).
 Head angles are radians, + = left."""
 import glob, os, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -18,7 +18,7 @@ import numpy as np
 from PIL import Image
 
 STEPS = [-0.15, -0.10, -0.05, 0.0, 0.05, 0.10, 0.15]
-VIEWS = {"ours": {"view.auto": 1}, "zoom": {"view.auto": 1, "view.trim_by": 0}, "shape": {"view.auto": 1, "view.trim_by": 1},
+VIEWS = {"ours": {"view.auto": 1}, "fixed": {"view.auto": 1, "view.mirror_fix": 1}, "before": {"view.auto": 1, "view.mirror_fix": 0},
          "own": {"view.auto": 0, "view.fov": 0, "view.zx": 1, "view.zy": 1},
          "tall": {"view.auto": 0, "view.fov": 117.46, "view.zx": 1, "view.zy": 1}}
 BANDS = 10

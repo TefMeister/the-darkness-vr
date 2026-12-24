@@ -42,12 +42,14 @@ float g_aspect = EnvF("DK_VIEW_ASPECT");
 // picture that overshoots sideways, so the width is trimmed with the viewport's own two zoom numbers (+224 x, +228 y,
 // both 1.0 as shipped; the builder multiplies its focal lengths by them).
 float g_zx = EnvF("DK_VIEW_ZX"), g_zy = EnvF("DK_VIEW_ZY");
-// WHICH NUMBER TRIMS THE WIDTH (2026-12-24, F-586: the water's mirror picture lay 1.78 times too far to the side, 1.78
-// being the trim, and slid when the view turned): the builder multiplies its sideways focal length by +224 (the zoom)
-// AND by +276 (1.0 as shipped). The water's lookup in its 512 x 512 mirror picture leaves the zoom out [verified-live,
-// simulator: with no trim, or with the game's own view, the reflection sits right]. view.trim_by: 0 = +224, 1 = +276.
-constexpr uint32_t kZoomX = 224u, kPixelShape = 276u;
-int32_t g_trim_by = std::getenv("DK_VIEW_TRIM_BY") ? int32_t(EnvF("DK_VIEW_TRIM_BY")) : 0;
+// THE WATER'S MIRROR PICTURE (2026-12-24, F-586: reflections lay 1.78 times too far to the side and slid when the view
+// turned). The game draws the reflection into a 512 x 512 picture through a COPY of our view, set by its scale (+256 = 1,
+// +268 = 0.8 x ours) instead of by an angle. The copy carries our sideways trim (+224) along, but the water looks things up
+// by +268 alone [measured: the mirror's own projection was 0.6478 x 0.3644 where the lookup wants 0.3644 x 0.3644]. So a
+// copy of another shape than the screen gets the game's own 1.0 back. view.mirror_fix / DK_MIRROR_FIX: 0 = as before.
+int32_t g_mirror_fix = std::getenv("DK_MIRROR_FIX") ? int32_t(EnvF("DK_MIRROR_FIX")) : 1;
+int32_t g_mirror_count = 0;
+void MirrorKeepsItsOwnWidth(uint8_t* base, uint32_t vp);
 // DK_VIEW_AUTO=1 (view.auto): fit the view to the headset by itself, from the tangents the SDK reports
 // (rex_xr_headset_tangents: both eyes together). fov = 2 atan(tan_y * aspect), zx = tan_y * (w/h) / tan_x.
 int32_t g_auto = int32_t(EnvF("DK_VIEW_AUTO"));
@@ -67,7 +69,7 @@ std::atomic<uint64_t> g_cam_ms{0};
 uint64_t NowMs() { return GetTickCount64(); }
 std::atomic<bool> g_paused{false};   // the journal / pause screen is up (NoteCommand below)
 bool InLevel() { if (g_paused.load(std::memory_order_relaxed)) return false; const uint64_t c = g_cam_ms.load(std::memory_order_relaxed); return c != 0 && NowMs() - c < 500u; }
-struct Orig { uint32_t vp = 0; float fov = 0.0f, zx = 1.0f, zy = 1.0f, shape = 1.0f, said_tx = 0.0f, said_ty = 0.0f; int said = 0; };
+struct Orig { uint32_t vp = 0; float fov = 0.0f, zx = 1.0f, zy = 1.0f, said_tx = 0.0f, said_ty = 0.0f; int said = 0; };
 Orig g_orig[16];
 Orig* OrigFor(uint32_t vp) {
   for (Orig& o : g_orig) if (o.vp == vp) return &o;
@@ -115,7 +117,8 @@ void Vars() {
   bridge_var("view.fov", BRIDGE_F32, &g_fov, 1, "the world view's FOV in the engine's degrees (0 = the game's own, 70)");
   bridge_var("view.aspect", BRIDGE_F32, &g_aspect, 1, "the world view's aspect (0 = the game's own)");
   bridge_var("view.zx", BRIDGE_F32, &g_zx, 1, "sideways zoom of the world view (viewport+224; 0 = leave, 1 = none): trims the width");
-  bridge_var("view.trim_by", BRIDGE_I32, &g_trim_by, 1, "which number trims the width: 0 = the zoom (viewport+224), 1 = the pixel shape (+276)");
+  bridge_var("view.mirror_fix", BRIDGE_I32, &g_mirror_fix, 1, "1 = the water's mirror picture leaves our sideways trim out (F-586), 0 = as before");
+  bridge_var("view.mirror_count", BRIDGE_I32, &g_mirror_count, 0, "how many mirror pictures were put right");
   bridge_var("view.zy", BRIDGE_F32, &g_zy, 1, "up-down zoom of the world view (viewport+228; 0 = leave)");
   bridge_var("view.flat_world", BRIDGE_I32, &g_flat_world, 1, "1 = out of a level the picture is a screen held in the room (menus, films)");
   bridge_var("view.level_only", BRIDGE_I32, &g_level_only, 1, "1 = widen only in a level (menus and films keep the game's own view)");
@@ -197,6 +200,28 @@ void Flat(uint8_t* base, uint32_t projection) {
 }
 }  // namespace dkview
 
+namespace {
+void MirrorKeepsItsOwnWidth(uint8_t* base, uint32_t vp) {
+  const float zx = LoadF(base, vp + 224);
+  const int32_t w = int32_t(REX_LOAD_U32(vp + 324)) - int32_t(REX_LOAD_U32(vp + 316));
+  const int32_t h = int32_t(REX_LOAD_U32(vp + 328)) - int32_t(REX_LOAD_U32(vp + 320));
+  static std::atomic<uint64_t> sizes[8];   // one line per picture size, so a new kind of copy shows itself
+  const uint64_t key = (uint64_t(uint32_t(w)) << 32) | uint32_t(h);
+  for (auto& s : sizes) {
+    uint64_t was = 0;
+    if (s.load(std::memory_order_relaxed) == key) break;
+    if (!s.compare_exchange_strong(was, key)) { if (was == key) break; continue; }
+    REXGPU_INFO("[VIEW] a view set by its scale: {}x{} at {:08X}, scale {:.4f}, +224 {:.4f} +228 {:.4f}", w, h, vp, LoadF(base, vp + 268), zx, LoadF(base, vp + 228));
+    break;
+  }
+  if (g_mirror_fix != 1 || !(g_zx > 0.0f) || std::fabs(zx - g_zx) > 0.0005f || w <= 0 || h <= 0) return;
+  if (w * 9 == h * 16) return;   // the shape of the screen itself: not a mirror picture, left alone
+  StoreF(base, vp + 224, 1.0f);
+  REX_STORE_U8(vp + 336, 1);
+  ++g_mirror_count;
+}
+}  // namespace
+
 void DkMemProbeInit(uint8_t* base);   // vr_mem_probe.cpp
 
 DECLARE_REX_FUNC(sub_8275EEF8);
@@ -215,13 +240,8 @@ REX_HOOK_RAW(sub_8275EEF8) {
     const bool fov_is_ours = g_fov > 0.0f && std::fabs(fov - g_fov) <= 0.01f;
     if (!fov_is_ours) { g_game_fov = fov; if (o) o->fov = fov; }
     if (g_aspect <= 0.0f || std::fabs(aspect - g_aspect) > 0.0005f) g_game_aspect = aspect;
-    // the trim goes into one of two numbers; the other keeps (or gets back) what the game had there
-    const uint32_t trim = g_trim_by == 1 ? kPixelShape : kZoomX, spare = g_trim_by == 1 ? kZoomX : kPixelShape;
-    const float zx = LoadF(base, vp + trim), zy = LoadF(base, vp + 228), other = LoadF(base, vp + spare);
-    float* const trim_was = o ? (g_trim_by == 1 ? &o->shape : &o->zx) : nullptr;
-    const float spare_was = o ? (g_trim_by == 1 ? o->zx : o->shape) : 1.0f;
-    if (trim_was && !(g_zx > 0.0f && std::fabs(zx - g_zx) <= 0.0005f)) *trim_was = zx;
-    if (g_zx > 0.0f && std::fabs(other - g_zx) <= 0.0005f && std::fabs(spare_was - g_zx) > 0.0005f) { StoreF(base, vp + spare, spare_was); REX_STORE_U8(vp + 336, 1); }
+    const float zx = LoadF(base, vp + 224), zy = LoadF(base, vp + 228);
+    if (o && !(g_zx > 0.0f && std::fabs(zx - g_zx) <= 0.0005f)) o->zx = zx;
     if (o && !(g_zy > 0.0f && std::fabs(zy - g_zy) <= 0.0005f)) o->zy = zy;
     if (active) {
       if (g_auto == 1) {
@@ -229,16 +249,17 @@ REX_HOOK_RAW(sub_8275EEF8) {
                 float(int32_t(REX_LOAD_U32(vp + 328)) - int32_t(REX_LOAD_U32(vp + 320))),
                 g_aspect > 0.0f ? g_aspect : aspect);
       }
-      if (g_zx > 0.0f) { ours = true; if (std::fabs(zx - g_zx) > 0.0005f) { StoreF(base, vp + trim, g_zx); REX_STORE_U8(vp + 336, 1); } }
+      if (g_zx > 0.0f) { ours = true; if (std::fabs(zx - g_zx) > 0.0005f) { StoreF(base, vp + 224, g_zx); REX_STORE_U8(vp + 336, 1); } }
       if (g_zy > 0.0f) { ours = true; if (std::fabs(zy - g_zy) > 0.0005f) { StoreF(base, vp + 228, g_zy); REX_STORE_U8(vp + 336, 1); } }
       if (g_fov > 0.0f) { ours = true; if (!fov_is_ours) { StoreF(base, vp + 260, g_fov); REX_STORE_U8(vp + 336, 1); } }
       if (g_aspect > 0.0f) { ours = true; if (std::fabs(aspect - g_aspect) > 0.0005f) { StoreF(base, vp + 264, g_aspect); REX_STORE_U8(vp + 336, 1); } }
     } else if (o) {   // out of the level: this viewport gets its own numbers back
       if (fov_is_ours && o->fov > 0.0f) { StoreF(base, vp + 260, o->fov); REX_STORE_U8(vp + 336, 1); }
-      if (g_zx > 0.0f && std::fabs(zx - g_zx) <= 0.0005f && std::fabs(*trim_was - g_zx) > 0.0005f) { StoreF(base, vp + trim, *trim_was); REX_STORE_U8(vp + 336, 1); }
+      if (g_zx > 0.0f && std::fabs(zx - g_zx) <= 0.0005f && std::fabs(o->zx - g_zx) > 0.0005f) { StoreF(base, vp + 224, o->zx); REX_STORE_U8(vp + 336, 1); }
       if (g_zy > 0.0f && std::fabs(zy - g_zy) <= 0.0005f && std::fabs(o->zy - g_zy) > 0.0005f) { StoreF(base, vp + 228, o->zy); REX_STORE_U8(vp + 336, 1); }
     }
   }
+  if (!by_fov) MirrorKeepsItsOwnWidth(base, vp);
   const bool rebuilt = REX_LOAD_U8(vp + 336) != 0;
   __imp__sub_8275EEF8(ctx, base);
   if (!by_fov || !rebuilt) return;
@@ -247,18 +268,6 @@ REX_HOOK_RAW(sub_8275EEF8) {
   const float p00 = LoadF(base, vp + 0), p11 = LoadF(base, vp + 20);
   if (!(w > 0.0f) || !(h > 0.0f) || p00 == 0.0f || p11 == 0.0f) return;
   const float tx = w / (2.0f * std::fabs(p00)), ty = h / (2.0f * std::fabs(p11));
-  {   // one line per picture size: the water's mirror picture is a view of its own
-    static std::atomic<uint64_t> sizes[8];
-    const uint64_t key = (uint64_t(uint32_t(w)) << 32) | uint32_t(h);
-    for (auto& s : sizes) {
-      uint64_t was = 0;
-      if (s.load(std::memory_order_relaxed) == key) break;
-      if (!s.compare_exchange_strong(was, key)) { if (was == key) break; continue; }
-      REXGPU_INFO("[VIEW] a view of a new size: {}x{} at {:08X}, tan {:.4f} x {:.4f}, +224 {:.4f} +276 {:.4f}", int(w), int(h), vp, tx, ty,
-                  LoadF(base, vp + 224), LoadF(base, vp + 276));
-      break;
-    }
-  }
   // one line per viewport and change, at most 6 per viewport (the menu's two views swap numbers every frame)
   Orig* said = OrigFor(vp);
   if (said == nullptr || said->said >= 6) return;

@@ -1,5 +1,6 @@
-The Darkness VR, SDK patch 20 (2026-12-24, DRK-056): DK_PS_LOG=<file> writes every pixel shader once: its console code, its
-textures (size, edges, filter), its constants, its target. Off unless the switch is set.
+The Darkness VR, SDK patch 20 (2026-12-24, DRK-056, DRK-057): DK_PS_LOG=<file> writes every pixel shader once per drawn size: its
+console code, its textures (size, edges, filter), its constants, its target, and the vertex shader with its constants (so: which
+view each picture is drawn with). Off unless the switch is set.
 
 --- a/src/graphics/d3d12/command_processor.cpp
 +++ b/src/graphics/d3d12/command_processor.cpp
@@ -11,12 +12,12 @@ textures (size, edges, filter), its constants, its target. Off unless the switch
  #include <sstream>
  #include <utility>
  
-@@ -2628,6 +2629,42 @@
+@@ -2628,6 +2629,54 @@
    return pipeline_cache_->LoadShader(shader_type, host_address, dword_count);
  }
  
 +// Patch 20 (2026-12-24, DRK-056): see its call in IssueDraw.
-+static void DkLogPixelShaderOnce(const Shader& shader, const RegisterFile& regs) {
++static void DkLogPixelShaderOnce(const Shader& shader, const Shader& vertex_shader, const RegisterFile& regs) {
 +  static std::FILE* const file = [] {
 +    const char* path = std::getenv("DK_PS_LOG");
 +    return path && *path ? std::fopen(path, "wb") : nullptr;
@@ -24,15 +25,19 @@ textures (size, edges, filter), its constants, its target. Off unless the switch
 +  if (!file) {
 +    return;
 +  }
++  // Once per shader, target width and drawn size: the same shader draws the world and the water's mirror picture.
++  const float vx = regs.Get<float>(XE_GPU_REG_PA_CL_VPORT_XSCALE), vy = regs.Get<float>(XE_GPU_REG_PA_CL_VPORT_YSCALE);
++  const uint64_t size_key = (uint64_t(regs.Get<reg::RB_SURFACE_INFO>().surface_pitch) << 48) ^
++                            (uint64_t(uint32_t(int32_t(vx))) << 20) ^ (uint64_t(uint16_t(int32_t(vy))) << 4);
 +  static std::set<uint64_t> seen;
-+  if (!seen.insert(shader.ucode_data_hash()).second) {
++  if (!seen.insert(shader.ucode_data_hash() ^ size_key).second) {
 +    return;
 +  }
 +  auto color = regs.Get<reg::RB_COLOR_INFO>();
-+  std::fprintf(file, "\n#### pixel shader %016llX | target base %u fmt %u exp %d | pitch %u\n",
++  std::fprintf(file, "\n#### pixel shader %016llX | target base %u fmt %u exp %d | pitch %u | half size %g x %g\n",
 +               static_cast<unsigned long long>(shader.ucode_data_hash()), uint32_t(color.color_base),
 +               uint32_t(color.color_format), int32_t(color.color_exp_bias),
-+               uint32_t(regs.Get<reg::RB_SURFACE_INFO>().surface_pitch));
++               uint32_t(regs.Get<reg::RB_SURFACE_INFO>().surface_pitch), vx, vy);
 +  for (const Shader::TextureBinding& binding : shader.texture_bindings()) {
 +    const xenos::xe_gpu_texture_fetch_t fetch = regs.GetTextureFetch(binding.fetch_constant);
 +    std::fprintf(file, "  tf%u dim(instr) %u dim(data) %u fmt %u clamp x%u y%u z%u mag %u min %u signs %u%u%u%u size %08X addr %08X raw",
@@ -47,14 +52,22 @@ textures (size, edges, filter), its constants, its target. Off unless the switch
 +    const float* c = reinterpret_cast<const float*>(&regs[XE_GPU_REG_SHADER_CONSTANT_256_X + i * 4]);
 +    std::fprintf(file, "  c%u %g %g %g %g\n", i, c[0], c[1], c[2], c[3]);
 +  }
-+  std::fprintf(file, "%s\n", shader.ucode_disassembly().c_str());
++  std::fprintf(file, "%s\n-- vertex shader %016llX\n", shader.ucode_disassembly().c_str(),
++               static_cast<unsigned long long>(vertex_shader.ucode_data_hash()));
++  for (uint32_t i = 0; i < 96; ++i) {
++    const float* c = reinterpret_cast<const float*>(&regs[XE_GPU_REG_SHADER_CONSTANT_000_X + i * 4]);
++    if (c[0] != 0.0f || c[1] != 0.0f || c[2] != 0.0f || c[3] != 0.0f) {
++      std::fprintf(file, "  v%u %g %g %g %g\n", i, c[0], c[1], c[2], c[3]);
++    }
++  }
++  std::fprintf(file, "%s\n", vertex_shader.ucode_disassembly().c_str());
 +  std::fflush(file);
 +}
 +
  bool D3D12CommandProcessor::IssueDraw(xenos::PrimitiveType primitive_type, uint32_t index_count,
                                        IndexBufferInfo* index_buffer_info,
                                        bool major_mode_explicit) {
-@@ -2719,6 +2756,11 @@
+@@ -2719,6 +2768,11 @@
        // This draw has no effect.
        return true;
      }
@@ -62,7 +75,7 @@ textures (size, edges, filter), its constants, its target. Off unless the switch
 +  // The Darkness VR, patch 20: DK_PS_LOG=<file> writes every pixel shader once, the first time it draws: its console code,
 +  // the textures it reads (the raw fetch constant, size, how it treats the edges), its first constants, where it draws to.
 +  if (pixel_shader) {
-+    DkLogPixelShaderOnce(*pixel_shader, regs);
++    DkLogPixelShaderOnce(*pixel_shader, *vertex_shader, regs);
    }
    bool memexport_used_pixel = pixel_shader && (pixel_shader->memexport_eM_written() != 0);
    bool memexport_used = memexport_used_vertex || memexport_used_pixel;

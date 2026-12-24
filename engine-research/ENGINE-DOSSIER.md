@@ -463,6 +463,11 @@ with the key function emulated in Python and its algebra checked against random 
   near/far planes at `+300`/`+304`; a D3D-style row-vector perspective, with an orthographic branch for 2D. Who *sets*
   the FOV is not traced — `vp_fov` / `vp_zoom` / `vp_frontplane` / `vp_backplane` are registered as entity keys in
   `sub_82389D18`, most likely a camera/viewport entity `[hypothesis]`.
+- **A viewport is set in one of two ways (`+256`)**: 0 = by the FOV angle, 1 = by its scale at `+268` (what the angle comes to otherwise).
+  Final sideways scale = `+224` × `+276` × `+268`, up and down = `+228` × `+268` × width/height. The water's 512 × 512 mirror picture is a
+  copy of the main view of the second kind with 0.8 × its `+268`; the water (`sub_824C2348`) looks things up by `+268` alone, so whatever we
+  put in `+224` or `+276` must be taken out of the copy again. `[measured 2026-12-24]`,
+  modding-notes/2026-12-24c-the-waters-mirror-did-not-know-our-width.md
 - **`sub_82248A78` is the only function that writes c0–c7** — a scan of every generated function found no other writer.
   It is called only from the pre-draw commit `sub_82249488`, when the matrix-dirty bits are set. `[inferred-static]`
 - **What it computes, verified against the emulation** `[verified-numerically 2026-09-16, n=50 random M and P]`:
