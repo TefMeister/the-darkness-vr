@@ -29,7 +29,7 @@ one flat block); the lookup (two reads of the same table) does the console's own
 of the picture keeps its full size. `DK_LUT_FIX=0` = as before. Patch 20 is a log of the pixel shaders (`DK_PS_LOG=<file>`), off unless
 asked for.
 
-`[verified-live 2026-12-24, simulator, 2 x 3, n=1]`: the journal's black is (0, 0, 0), 0.0 % green or purple dark points in 8 pictures;
+`[verified-live 2026-12-24, simulator, 2 x 3, n=2, the second on the exact files of b097]`: the journal's black is (0, 0, 0), 0.0 % green or purple dark points in 8 pictures;
 before, 5.9 % on the journal and up to 77 % in the drowning film's fade to black. Jackie's coat and hair are black.
 
 ## Looked at and cleared `[measured 2026-12-24, simulator, n=1 each]`
@@ -46,3 +46,14 @@ before, 5.9 % on the journal and up to 77 % in the drowning film's fade to black
 
 - `dk_journal.py`: what black comes out as; `dk_colour.py`: tinted dark points at fixed moments; `dk_grade.py`: turns one colour
   switch at a time on the still journal page.
+
+## The pale sky was not a fault
+
+b017's orange sky against today's pale one looked like a second fault. It is the level's own eclipse ("the sun shall fall into darkness"): it
+opens in full sun and gets darker by itself. Today's build goes from (255, 255, 215) to (71, 65, 49) in about two minutes, b017 from (228, 169, 110)
+to (108, 72, 49) in its 45 s; b017 was filmed later in it, because `dk_place.py` waits 90 s for a log line b017 does not have. A picture at a fixed
+moment after "live" does not compare two builds here: use `dk_minute.py`. `[measured 2026-12-24, simulator]`
+
+Frame rate on the beach at 2 x 3: 111 game frames a second with the fix, 95 without (n=1 each: no cost seen, not a gain proved).
+
+Installed as `build-home-xr-b097` (exe 1c7cd12b4d65 = b096's, rexgpu-xenos.dll 05e663e9267f), saved `DRK-056/v0.1.0-b079`.
