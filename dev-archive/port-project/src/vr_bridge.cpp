@@ -466,7 +466,7 @@ class BridgePadDriver final : public rex::input::InputDriver {
             qi.wheel_open = wheel_open;
             qi.y_hold_ms = dkwheel::YHoldMs();
             qi.b_ejects = in_level && dkreload::EjectOwnsB();   // 2026-12-03 (DRK-025): B ejects the pistol's magazine
-            dkreload::NoteB(qi.b_ejects && (b & kXrB) != 0u);
+            dkreload::NoteB(g_quest.LevelB(b, in_level) && qi.b_ejects);   // 2026-12-24 (DC-001): not the B that closed a menu
             qi.now_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
                             std::chrono::steady_clock::now().time_since_epoch()).count();
             dkqc::PadOut p = g_quest.Step(qi);

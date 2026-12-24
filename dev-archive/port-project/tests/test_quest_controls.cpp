@@ -289,6 +289,36 @@ int main() {
     CHECK(!(seen & (pLeft | pRight | pUp | pDown)));
   });
 
+  // 2026-12-24 (DC-001, DRK-051): B closed a menu; the level is back 11 to 19 ms later with B still down. That B is spent.
+  Test("b_that_closed_a_menu_does_not_reload", [] {
+    QuestControls q;
+    uint16_t seen = 0;
+    CHECK(Run(q, 0, 50, kB, 0, 0, false) & pB);   // in the menu it is the plain B
+    seen |= Run(q, 60, 250, kB);                  // the level is back, B still down
+    seen |= Run(q, 260, 500, 0);                  // let go
+    CHECK(!(seen & pB));
+    seen = Run(q, 510, 600, kB);                  // the next one counts again
+    seen |= Run(q, 610, 800, 0);
+    CHECK(seen & pB);
+  });
+  Test("b_that_closed_a_menu_does_not_eject", [] {
+    QuestControls q;
+    int ejects = 0;
+    bool was = false;
+    const auto feed = [&](int64_t t, uint32_t b, bool level) {   // as vr_bridge.cpp asks before the magazine eject
+      const bool down = q.LevelB(b, level);
+      if (down && !was) ++ejects;
+      was = down;
+      q.Step(In(t, b, 0, 0, level));
+    };
+    for (int64_t t = 0; t <= 50; t += 10) feed(t, kB, false);
+    for (int64_t t = 60; t <= 250; t += 10) feed(t, kB, true);
+    for (int64_t t = 260; t <= 300; t += 10) feed(t, 0, true);
+    CHECK(ejects == 0);
+    for (int64_t t = 310; t <= 400; t += 10) feed(t, kB, true);
+    CHECK(ejects == 1);
+  });
+
   std::printf(g_fail ? "%d FAILED, %d passed\n" : "ALL %d PASSED\n", g_fail ? g_fail : g_pass, g_pass);
   return g_fail ? 1 : 0;
 }

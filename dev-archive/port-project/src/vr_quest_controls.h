@@ -42,6 +42,9 @@ struct PadOut {
 class QuestControls {
  public:
   PadOut Step(const QuestIn& in);
+  // B as the level may count it: a B that was already down when the level came back (it closed the menu) is spent until
+  // it is let go (DC-001, 2026-12-24). Step uses it too; asking twice for one reading changes nothing.
+  bool LevelB(uint32_t buttons, bool in_level);
 
  private:
   enum Flick { kNone, kUp, kDown, kLeft, kRight };
@@ -51,6 +54,7 @@ class QuestControls {
   bool menu_was_ = false, start_sent_ = false;
   int64_t menu_since_ = 0;
   bool b_was_ = false;
+  bool b_spent_ = false;
   bool y_was_ = false, y_counts_ = false;   // 2026-12-01: Y decided on letting go (wheels on)
   int64_t y_since_ = 0;
   int y_reads_ = 0;

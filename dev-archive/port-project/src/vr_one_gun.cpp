@@ -49,6 +49,7 @@ extern "C" {
 #include "vr_gun_table.h"
 #include "vr_hand_reload.h"
 #include "vr_one_gun.h"
+#include "vr_hand_still.h"
 #include "vr_part_move_logic.h"
 #include "vr_two_hand_logic.h"
 
@@ -132,7 +133,8 @@ float g_model_spot[dkparts::kZones][3] = {};     // a placed gun's zones from it
 float g_model_r[dkparts::kZones] = {};
 bool g_placed = false;                           // the gun in hand has its zones on its model now
 int32_t g_gun_shown = -1, g_placed_shown = 0;
-float g_last_pt[3] = {}, g_last_ax[3][3] = {}, g_prev_pt[3] = {};
+float g_last_pt[3] = {}, g_last_ax[3][3] = {};
+dkgun::HandStill g_still;          // the right hand against the last controller reading (vr_hand_still.h)
 int64_t g_last_ms = -1;
 bool g_last_still = false;
 
@@ -446,9 +448,16 @@ int TrackKeys(int which, int* at, int max) {
   return n;
 }
 
-bool DockStep(bool gun_held, const float right_pt[3], const float right_ax[3][3], const float left_ax[3][3], float left_pt[3]) {
+bool DockStep(bool gun_held, uint32_t serial, const float right_pt[3], const float right_ax[3][3], const float left_ax[3][3], float left_pt[3]) {
   RegisterVars();
   std::lock_guard<std::mutex> lock(g_mu);
+  // 2026-12-24 (DC-002, DRK-052): TwoHandAim runs only with a gun in hand and both controllers seen, so the last two-hand
+  // direction stayed for good when the gun was put away with LG held, or a controller was lost. This runs on every feed.
+  if (!gun_held && g_two_valid) {
+    g_two_valid = false;
+    g_two_active = 0;
+    REXGPU_INFO("[TWO] no gun or a controller lost: the right hand turns with its controller again");
+  }
   dkparts::In in{};
   // 2026-12-11 (DRK-039): the app holds the left hand on a zone: the zone's middle, as the last solve placed it on the
   // gun, IS the left controller's place for this solve (before anything below reads it), and the app's grip counts
@@ -540,15 +549,11 @@ bool DockStep(bool gun_held, const float right_pt[3], const float right_ax[3][3]
   g_eff = s;
   // the right controller this solve placed the gun from: the draw learns the model's place in the hand from it
   {
-    float moved2 = 0.0f;
     for (int i = 0; i < 3; ++i) {
-      const float d = right_pt[i] - g_prev_pt[i];
-      moved2 += d * d;
-      g_prev_pt[i] = right_pt[i];
       g_last_pt[i] = right_pt[i];
       for (int j = 0; j < 3; ++j) g_last_ax[i][j] = right_ax[i][j];
     }
-    g_last_still = moved2 <= kHandStill * kHandStill;
+    g_last_still = g_still.Step(serial, right_pt, kHandStill);   // 2026-12-24 (DC-003): against the last READING, not the last feed
     g_last_ms = NowMs();
   }
   const dkparts::Out o = g_dock.Step(in, s);

@@ -24,6 +24,12 @@ $env:DK_VR_FLAT_VIEW = "1"
 $env:DK_VR_AIM_GUN = "0"   # 2026-11-28 (port b043): OFF. Worn twice (b041, b042): turning the view angles turns Jackie's whole body. The shot itself must be aimed instead.
 $env:DK_VR_AIM_TRIM_YAW = "0"
 $env:DK_VR_AIM_TRIM_PITCH = "0"
+# 2026-11-28 (port b044): THE SHOT ALONG THE GUN. Found: the pistols' bullets already leave the muzzle along the gun model's barrel
+# (never the camera). 2 = every gun's shot is held to its barrel, and the two trims below turn the shot against the barrel,
+# in degrees (to the right / upward). 0 = the game's own. 1 = test only. Live: shot.aim / shot.trim_yaw / shot.trim_pitch
+$env:DK_VR_SHOT_AIM = "2"
+$env:DK_VR_SHOT_TRIM_YAW = "0"
+$env:DK_VR_SHOT_TRIM_PITCH = "0"
 # 2026-10-29: the screen effects off (Tefa: "motion blur is so blurry")
 $env:DK_VR_SCREEN_FX_OFF = "1"
 $env:DK_EYE_BY_PACKET = "1"
@@ -55,9 +61,19 @@ if (-not $env:DK_DEVMENU_MAIN_CMD) {
     $env:DK_DEVMENU_GAME_CMD = "noop()"
 }
 # 2026-11-06 (b013): the headset brightness dial, 1.0 = as the game draws it, 1.1-1.3 = deeper shadows; turn it live with the bridge var xr.gamma
+# 2026-12-01 (Tefa: "load me into the level with more ammo"): a hand reload never empties the spare pistol. Testing only.
+$env:DK_VR_ENDLESS_AMMO = "1"
 $env:DK_XR_GAMMA = "1.0"
 # 2026-11-06 (b014): the game's auto exposure, -1 = the game's own, 0 / 1 = force engine+656 bit 0 clear / set; live with the bridge var fx.exposure
 $env:DK_VR_EXPOSURE = "0"   # 2026-11-06: the game's auto exposure off; with it on the picture blew out to 83 % white and pumped (simulator)
+# 2026-12-02 (b068, DRK-022): the Darkness heads bend away from the hands; live with the bridge var heads.on (0 = off)
+# 2026-12-03 (b069): bigger touch balls, the head shies 2.5x the overlap and holds 0.35 s (heads.gain, heads.hold)
+# 2026-12-03 (b070, DRK-024): a long gun (shotgun, rifle class) docked with LG aims from the right hand to the left; live two.on (0 = off), two.gun 1 = SMGs of the pistol class too
+# 2026-12-03 (b071): the two-hand aim keeps the front grip under the barrel (b070 aimed about 8 degrees low)
+# 2026-12-03 (b075, DRK-024): the five long guns (combat + riot shotgun, assault rifle, SMG, tactical) handed to Jackie 4 s into
+# every level by the game's own pickup (testing only: the unlock rule). "" = off; "all" = all 14 guns. Live: give.item / give.set
+$env:DK_GIVE = "long"
+$env:DK_VR_HEADS = "1"
 Remove-Item Env:XR_RUNTIME_JSON -ErrorAction SilentlyContinue
 $p = Start-Process -FilePath (Join-Path $PSScriptRoot "darknessrecomp.exe") -WorkingDirectory $PSScriptRoot -PassThru
 "pid=$($p.Id)"

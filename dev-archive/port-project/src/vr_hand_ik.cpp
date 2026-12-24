@@ -189,7 +189,16 @@ void RegisterVars() {
 // Called with g_mu held.
 int NoteObject(uint8_t* base, uint32_t ik) {
   for (int i = 0; i < g_seen_n; ++i)
-    if (g_seen[i] == ik) return i;
+    if (g_seen[i] == ik) {
+      // 2026-12-24 (DC-007): is an address ever given to another kind of object? Only told, nothing acts on it.
+      const uint32_t now_vt = REX_LOAD_U32(ik - kClientDataBack);
+      static uint32_t told[kSeenMax] = {};
+      if (now_vt != g_seen_vt[i] && told[i] != now_vt) {
+        told[i] = now_vt;
+        REXGPU_INFO("[HANDS] the object at {:08X} changed its kind: {:08X} -> {:08X} (DC-007)", ik, g_seen_vt[i], now_vt);
+      }
+      return i;
+    }
   int slot = g_seen_n;
   if (g_seen_n >= kSeenMax) {   // full: the one met longest ago makes room (objects die at a level change)
     slot = 0;
@@ -385,7 +394,7 @@ void Feed(uint8_t* base, uint32_t ik) {
       // head and chest first, so the gun and the dock ride on where it is drawn; then the free left hand out of the
       // body, the right hand and the gun (vr_body_touch.cpp)
       dktouch::Touch(rows, have, pts, false, right_gun != 0u, both ? ax[1] : nullptr, false);
-      const bool docked = dkgun::DockStep(both && right_gun != 0u, pts[1], ax[1], ax[0], pts[0]);
+      const bool docked = dkgun::DockStep(both && right_gun != 0u, h.serial, pts[1], ax[1], ax[0], pts[0]);
       dktouch::Touch(rows, have, pts, true, right_gun != 0u, both ? ax[1] : nullptr, docked);
     }
     for (int hand = 0; hand < 2; ++hand) {

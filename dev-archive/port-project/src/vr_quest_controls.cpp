@@ -48,12 +48,20 @@ float DegFrom(float x, float y, float ax, float ay) {
 }
 }  // namespace
 
+bool QuestControls::LevelB(uint32_t buttons, bool in_level) {
+  const bool down = (buttons & qB) != 0;
+  if (!in_level) b_spent_ = down;
+  else if (!down) b_spent_ = false;
+  return in_level && down && !b_spent_;
+}
+
 PadOut QuestControls::Step(const QuestIn& in) {
   PadOut o{};
   const uint32_t b = in.buttons;
   const int64_t now = in.now_ms;
 
   // The menu button: the same in and out of a level.
+  const bool level_b = LevelB(b, in.in_level);
   const bool menu = (b & qMenu) != 0;
   if (menu && !menu_was_) { menu_since_ = now; start_sent_ = false; }
   if (menu) {
@@ -99,7 +107,7 @@ PadOut QuestControls::Step(const QuestIn& in) {
   if (wheel) { o.rt = 0.0f; o.lt = 0.0f; o.buttons = static_cast<uint16_t>(o.buttons & ~pRB); }
 
   // B: decided when it is let go (a tap reloads; a 1 s hold is the drop, a later job).
-  const bool bdown = (b & qB) != 0;
+  const bool bdown = level_b;   // not the B that closed a menu (LevelB)
   if (bdown && !b_was_) b_since_ = now;
   if (in.b_ejects) b_reads_ = 0;   // the magazine eject has B (DRK-025)
   else if (!bdown && b_was_ && now - b_since_ < kBHoldMs) b_reads_ = kPulseReads;

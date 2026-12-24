@@ -24,7 +24,8 @@ bool ZoneSpot(int zone, float spot_units[3], float* reach_units, float* units_pe
 void NotePlayerKind(uint32_t client_data);
 // The hand hook, once per feed of a player's object with both controllers known (axes as rows X, Y, F in the world):
 // while docked, left_pt is moved to the dock spot on the gun. True = docked.
-bool DockStep(bool gun_held, const float right_pt[3], const float right_ax[3][3], const float left_ax[3][3], float left_pt[3]);
+// gun_held = a gun is out AND both controllers are seen; serial = the controller reading's number (dkxr::HandSample).
+bool DockStep(bool gun_held, uint32_t serial, const float right_pt[3], const float right_ax[3][3], const float left_ax[3][3], float left_pt[3]);
 // The rotation hook: the axes the left hand takes while docked (riding with the gun). False = not docked.
 bool DockAxes(float out[3][3]);
 // 2026-12-11 (DRK-039, Enhanced VR Presence's Grip zones rows; PORTING.md step 9): THE APP HOLDS THE LEFT HAND ON A ZONE.
