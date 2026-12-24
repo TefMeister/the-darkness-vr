@@ -48,14 +48,15 @@ def main():
             time.sleep(1.0)
             hands(rstick=(0.0, -1.0)); time.sleep(0.5); hands(); look(b, "crouched")
             hands(rstick=(0.0, -1.0)); time.sleep(0.5); hands(); look(b, "standing up")
+            # kneeling and the jump come BEFORE the runs: the runs can still end in the water, and nothing after that counts
+            head(y=1.1); look(b, "head at 1.1 m (kneeling)"); head(); look(b, "standing again")
+            hands(rstick=(0.0, 1.0)); time.sleep(0.4); hands(); look(b, "a jump", 1.5)
             # 2026-12-24: short runs only. Three seconds forward in NY3_Mansion goes off the pier: Jackie drowns, the camera
             # leaves him and every number after it says nothing.
             for n in range(4):
                 hands(stick=(0.0, 1.0)); look(b, "running forward %d" % (n + 1), RUN_S)
                 hands(stick=(0.0, -1.0)); look(b, "running back %d" % (n + 1), RUN_S)
-            hands(); time.sleep(0.5)
-            hands(rstick=(0.0, 1.0)); time.sleep(0.4); hands(); look(b, "a jump", 1.5)
-            head(y=1.1); look(b, "head at 1.1 m (kneeling)"); head(); look(b, "standing again")
+            hands(); time.sleep(0.5); look(b, "standing at the end")
         finally:
             head(); I.write(I.Input().mode(poses="pass", buttons="pass"))
 

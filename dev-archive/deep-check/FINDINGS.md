@@ -17,6 +17,8 @@ Nothing found in the files read.
 
 - **DC-001 · CERTAIN · the magazine drops out when a menu is closed with B** `[inferred-static 2026-12-23]`, its timing
   `[measured, kept logs, n=5 of 5]`
+  ✅ **fixed in build b096** `[verified-live 2026-12-24, simulator, n=3; the old build b095 fails the same check 3 of 3]`:
+  the journal closed with B three times, `reload.ejects` stayed; a B pressed in the level still ejects. `LevelB` in `vr_quest_controls`.
   What the player would see: with a pistol in hand, closing the pause menu or the journal with B throws the pistol's
   magazine on the floor (or into the left palm if that hand is at the well with LG held).
   Where: `vr_bridge.cpp` 468-469. In a menu the eject does not own B, so `NoteB(false)` is told every read. The menu
@@ -30,6 +32,9 @@ Nothing found in the files read.
 
 - **DC-002 · CERTAIN · the right hand keeps pointing the old way after a long gun held in both hands is gone**
   `[inferred-static 2026-12-23]`
+  ✅ **fixed in build b096** `[verified-live 2026-12-24, simulator, n=1; b095 fails it]`: the rifle put away with LG held,
+  `two.active` 0, taken again 1. Its second half (the left controller out of sight) is NOT tested: the pretend headset has
+  no switch for one controller; it goes through the same line of code.
   What the player would see: a rifle put on the shoulder while the left grip is still squeezed: the empty right hand
   stops turning with the controller and stays fixed in the world until another gun is in hand. The same freeze, with the
   rifle still in hand, while the left controller is out of the headset's sight.
@@ -41,6 +46,8 @@ Nothing found in the files read.
 
 - **DC-003 · CERTAIN · the "is the hand still?" check never says no** `[inferred-static 2026-12-23]`, the number of
   feeds `[measured, kept logs, 81 runs]`
+  ✅ **fixed in build b096** `[verified-live 2026-12-24, simulator, n=1; b095 fails it]`: 5 s of swinging gave 0 samples
+  (b095: 190), and held still the pose was back within 2.5 s. `vr_hand_still.h`, number test `tests/hand_still`.
   What the player would see: on a fresh install a gun can sit a little crooked in the hand for good, and the spots
   where the left hand docks can sit off after quick moves. Probably the cause of "a gun's learned place came out far
   off" (note 2026-12-23b).
@@ -63,6 +70,11 @@ Nothing found in the files read.
 
 - **DC-005 · SUSPECTED · the hands let go of the controllers for moments when a third Jackie is about**
   `[measured, one kept log]`
+  ✅ **cleared 2026-12-24: it is the game's own drowning film, not a fault.** Seen on pictures `[verified-live, b095, n=1]`: off the
+  pier in NY3_Mansion Jackie drowns, the game plays a film with more than one Jackie and the camera flying round him, and the
+  picks jump between three bodies at 48.8, 60 and 77 to 79 units. The b093 log has the same bodies, distances and rhythm, right
+  after the free camera sent the body off the pier `[inferred-static]`. Head turned right round and back on the ground:
+  0 refused, never let go (n=2). Not looked at: after loading a save.
   What the player would see: both hands stop following the controllers for about half a second, again and again.
   Seen: the b093 run on the pretend headset, 62 times in 140 seconds (42 s in all, up to 1.5 s each). It began within
   two seconds of the head being swung right round (the body turned after it by 178 degrees and took a step, DRK-028,
@@ -74,6 +86,9 @@ Nothing found in the files read.
   after loading a save. More than two objects of kind `82061FE0`, or shoulders over 45 on the ground plan = the cause.
 
 - **DC-006 · SUSPECTED · the "own view" limit is close to normal play** `[measured, one wear's log]`
+  Looked at 2026-12-24 `[measured, simulator, b095 and b096, n=2]`: standing, turning, looking far up and down, crouched and
+  kneeling (head at 1.1 m) 0 refused, 28 below the camera. A jump: 27 of 287 calls refused, the hands still fed. The first run
+  forward came to 22.3 below, 2 above the limit: running stays the open case (both runs ended in the water, so no more is proven).
   What the player would see: a hand that sticks for a moment while moving.
   Where: `vr_hand_ik.cpp` 127, shoulders at least 20 units below the camera. In the b068 wear one of the player's two
   hand objects was refused outside the snake rides with 14.8, 15.0, 17.1, 18.0 and 19.4 (the log writes one line per
@@ -82,6 +97,7 @@ Nothing found in the files read.
   Test: pretend headset, run, crouch, reload; `ik.own_refused` before and after, with a picture of the hand.
 
 - **DC-007 · SUSPECTED · dead hands for one level** `[inferred-static 2026-12-23]`
+  Since b096 the change is logged ("changed its kind ... (DC-007)"); nothing acts on it yet.
   What the player would see: after a level change the hands do not follow the controllers until the next one.
   Where: `vr_hand_ik.cpp` 190-203: a hand object's kind is read once and remembered by its address. If the next level
   puts Jackie at an address an ordinary person had, he counts as an ordinary person.
@@ -130,6 +146,7 @@ Nothing found in the files read.
 ### Leftovers
 
 - **DC-016 · CERTAIN · the headset start script in this repo is older than the installed one** `[measured 2026-12-23]`
+  ✅ **fixed 2026-12-24**: the repo's copy is the installed one again.
   `dev-archive/build-scripts/dk_vr_headset_hands.ps1` stopped at port b043. It lacks `DK_VR_SHOT_AIM=2` (every shot along
   the barrel; the code's own default is 0), `DK_VR_HEADS` and the two test switches. Whoever builds from the repo gets
   another game than Tefa plays. Either bring the copy up to date or make 2 the code's default (the standing rule:
