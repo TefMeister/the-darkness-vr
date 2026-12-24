@@ -57,3 +57,23 @@ moment after "live" does not compare two builds here: use `dk_minute.py`. `[meas
 Frame rate on the beach at 2 x 3: 111 game frames a second with the fix, 95 without (n=1 each: no cost seen, not a gain proved).
 
 Installed as `build-home-xr-b097` (exe 1c7cd12b4d65 = b096's, rexgpu-xenos.dll 05e663e9267f), saved `DRK-056/v0.1.0-b079`.
+
+## 23:10 to 23:30: the menus, the fades and the death scenes, the fix on against off (F-311, DRK-012)
+
+The exact installed files (`build-test-b098`), pretend headset, level OW1_Trench, one run each way `[verified-live 2026-12-24, simulator, n=1 each]`:
+
+| Picture | Fix on | Fix off (`DK_LUT_FIX=0`) |
+| --- | --- | --- |
+| main menu, darkest third | (0,0,0), 0 % coloured | (15,10,12), purple between the lights |
+| the fade out of the menu | black | flat dark brown (17,14,14) |
+| a death scene (Skip top right) | hair and shadows neutral | the dark hands purple (13,10,12) |
+| the trench itself | (4,5,5) | (5,6,5), hardly different: "in play they look right" |
+
+That is Tefa's report of 2026-11-12 word for word: wrong in menus and small scenes, right in play.
+
+**The spotlight scenes** (Jackie talking while a level loads) are the map keys `VOCAP` (who and what he says) and `LOADINGCC` (a colour
+table for the scene, OW1_Trench: `cc_loadmono_02`), drawn by `CGameGUI::RenderLoadingScene` (0x8235D788) `[inferred-static]`. They did not
+come up by robot: not in a jump without `cg_blackloading()` (`dk_place.py --scene`), not with the game's own `changemap('OW1_Trench', 4)` from
+the pause-menu doorway in SUB_Canal. Bit 25 of the client word at +40696 skips the 3D part; who sets it was not looked for. Loads take 3 s here.
+
+In a level the pause menu is the LEFT controller's menu button held 0.7 s; the right one does nothing there.

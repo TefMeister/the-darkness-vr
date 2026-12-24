@@ -47,6 +47,9 @@ STATE_BITS = ((0x10, "ny1"), (0x20, "ny2"), (0x40, "ny3"),
 # Word for word the developer menu's own jump line (CubeWnd.xcr), with the state and the map swapped in.
 JUMP_LINE = ("setgamekey(\"DEFAULTSPAWNFLAGS\",\"%s\"); cachecommand(\"cg_blackloading(); campaignmap('%s')\"); "
              "cg_rootmenu(\"begin_loadtransform\")")
+# 2026-12-24: without cg_blackloading() the load shows the map's own loading scene (Jackie talking in a spotlight; the map's
+# keys VOCAP = who and what he says, LOADINGCC = the scene's colour table, e.g. OW1_Trench "cc_loadmono_02").
+BLACK_LOAD = "cg_blackloading(); "
 
 
 def press(name, hold=TAP_HOLD_S, hand=None):
@@ -89,6 +92,7 @@ def main():
     ap.add_argument("--at", default="15,30")
     ap.add_argument("--press", default="")
     ap.add_argument("--state", default="", help="the story state, e.g. ny2+layer1; default: the map's lowest load set")
+    ap.add_argument("--scene", action="store_true", help="let the load show the map's own spotlight scene instead of black")
     ap.add_argument("--keep", action="store_true", help="leave the game running in the level (live work through the bridge); close it with dk_close.py and switch VR Bench off after")
     a = ap.parse_args()
     if "test" not in os.path.basename(os.path.normpath(a.folder)).lower():
@@ -107,7 +111,7 @@ def main():
     if not state:
         sys.exit("refused: no load set found for %s (look in Content/Xdf), and no --state given" % a.map)
     print("story state:", state, "| this map has:", ", ".join(have) or "none found", flush=True)
-    env = dict(os.environ, DK_DEVMENU="1", DK_DEVMENU_MAIN_CMD=JUMP_LINE % (state, a.map))
+    env = dict(os.environ, DK_DEVMENU="1", DK_DEVMENU_MAIN_CMD=(JUMP_LINE.replace(BLACK_LOAD, "") if a.scene else JUMP_LINE) % (state, a.map))
     door = doorway(a.folder)
     import dk_clash; dk_clash.take_or_exit()   # 2026-11-14: one game at a time on this PC
     exe = os.path.join(a.folder, "darknessrecomp.exe")
