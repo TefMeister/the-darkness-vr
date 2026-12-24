@@ -13,13 +13,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import dk_own as D            # hands(), and the bridge and VR Bench on the path
 import dk_dc as T            # frame(): the journal's button
+import dk_journal as J         # top(): the commonest colours
 import vb_sim
 import numpy as np
 from PIL import Image
 
 DARK_LO, DARK_HI = 12, 90
 TINT = 1.35                   # one channel this many times the next: a tint, not a grey
-FILM_S = 14
+FILM_S = 6
 ARRIVE_S = 20                 # the boat ride into NY3_Mansion plays first; no journal and no walking before it ends (2026-12-24)
 
 
@@ -42,7 +43,7 @@ def measure(path):
 def shot(prefix, name):
     path = "%s-%s.png" % (prefix, name)
     vb_sim.screenshot(path, 2.0)
-    print("%-10s %s" % (name, measure(path)), flush=True)
+    print("%-10s %s | commonest %s" % (name, measure(path), J.top(path, 2)), flush=True)
 
 
 def main(prefix):

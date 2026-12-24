@@ -1,0 +1,104 @@
+The Darkness VR, SDK patch 21 (2026-12-24, DRK-056): the game's 324 x 18 colour table is read as the console reads it when the
+picture is drawn larger; before, black came out purple (2 x 3) or grey-brown (2 x 2). DK_LUT_FIX=0 = as before.
+
+--- a/include/rex/graphics/pipeline/shader/dxbc_translator.h
++++ b/include/rex/graphics/pipeline/shader/dxbc_translator.h
+@@ -595,6 +595,8 @@
+ 
+   void ProcessVertexFetchInstruction(const ParsedVertexFetchInstruction& instr) override;
+   void ProcessTextureFetchInstruction(const ParsedTextureFetchInstruction& instr) override;
++  // The Darkness VR, patch 21: the 324 x 18 color table read as the console reads it (dxbc_translator_fetch.cpp).
++  void DkColorTableCoordinates(uint32_t tfetch_index, uint32_t coord_temp, uint32_t size_temp);
+   void ProcessAluInstruction(const ParsedAluInstruction& instr,
+                              uint8_t memexport_eM_potentially_written_before) override;
+ 
+--- a/src/graphics/pipeline/shader/dxbc_translator_fetch.cpp
++++ b/src/graphics/pipeline/shader/dxbc_translator_fetch.cpp
+@@ -9,6 +9,7 @@
+  * @modified    Tom Clay, 2026 - Adapted for ReXGlue runtime
+  */
+ 
++#include <cstdlib>
+ #include <algorithm>
+ #include <cmath>
+ #include <memory>
+@@ -557,6 +558,69 @@
+   return uint32_t(sampler_bindings_.size() - 1);
+ }
+ 
++// The Darkness VR, patch 21 (2026-12-24, DRK-056: black came out grey, green or purple).
++// The game's color table is a 324 x 18 picture: 18 slices of 16 x 16 colors, each with a border one texel wide that the
++// console never reads: it copies the table texel for texel and looks colors up from texel center to texel center. With the
++// draw resolution scale the copy is drawn larger, its extra pixels lie between the texels, and the border gets in: at 2x
++// in X, 1/8 of black is the border's white. So, for a texture of exactly this size:
++// - read once in the shader (the copy passes): every host pixel takes the center of its guest texel, so a guest texel is
++//   one flat block;
++// - read twice or more, and drawn larger (the final pass, two slices per color): the console's own linear filter between
++//   the two guest texels, moved to the one host texel step where those flat blocks meet.
++// DK_LUT_FIX=0 leaves it all as it was.
++void DxbcShaderTranslator::DkColorTableCoordinates(uint32_t tfetch_index, uint32_t coord_temp,
++                                                   uint32_t size_temp) {
++  constexpr uint32_t kColorTableSize = (uint32_t(18 - 1) << 13) | uint32_t(324 - 1);
++  constexpr size_t kMaxFetches = 8;  // post-processing only: material shaders read more and never read the table
++  static const bool wanted = [] {
++    const char* e = std::getenv("DK_LUT_FIX");
++    return !(e && e[0] == '0');
++  }();
++  if (!wanted || !is_pixel_shader() || (draw_resolution_scale_x_ <= 1 && draw_resolution_scale_y_ <= 1)) {
++    return;
++  }
++  const auto& bindings = current_shader().texture_bindings();
++  if (bindings.size() > kMaxFetches) {
++    return;
++  }
++  size_t reads = 0;
++  for (const auto& binding : bindings) {
++    reads += binding.fetch_constant == tfetch_index ? 1 : 0;
++  }
++  const bool lookup = reads >= 2;
++  const uint32_t temp = PushSystemTemp();
++  const dxbc::Src temp_x(dxbc::Src::R(temp, dxbc::Src::kXXXX));
++  a_.OpIEq(dxbc::Dest::R(temp, 0b0001), RequestTextureFetchConstantWord(tfetch_index, 2),
++           dxbc::Src::LU(kColorTableSize));
++  if (lookup) {
++    a_.OpAnd(dxbc::Dest::R(temp, 0b0010),
++             LoadSystemConstant(SystemConstants::Index::kTexturesResolutionScaled,
++                                offsetof(SystemConstants, textures_resolution_scaled), dxbc::Src::kXXXX),
++             dxbc::Src::LU(uint32_t(1) << tfetch_index));
++    a_.OpMovC(dxbc::Dest::R(temp, 0b0001), temp_x, dxbc::Src::R(temp, dxbc::Src::kYYYY), dxbc::Src::LU(0));
++  }
++  a_.OpIf(true, temp_x);
++  if (lookup) {
++    // temp.xy = the guest texel on the near side, temp.zw = how far on to the next one.
++    a_.OpMAd(dxbc::Dest::R(temp, 0b0011), dxbc::Src::R(coord_temp), dxbc::Src::R(size_temp),
++             dxbc::Src::LF(-0.5f));
++    a_.OpFrc(dxbc::Dest::R(temp, 0b1100), dxbc::Src::R(temp, 0b01000000));
++    a_.OpRoundNI(dxbc::Dest::R(temp, 0b0011), dxbc::Src::R(temp));
++    // Their shared edge, and half a host texel to either side of it.
++    const float step_x = 1.0f / float(draw_resolution_scale_x_), step_y = 1.0f / float(draw_resolution_scale_y_);
++    a_.OpMAd(dxbc::Dest::R(temp, 0b1100), dxbc::Src::R(temp), dxbc::Src::LF(0.0f, 0.0f, step_x, step_y),
++             dxbc::Src::LF(0.0f, 0.0f, 1.0f - 0.5f * step_x, 1.0f - 0.5f * step_y));
++    a_.OpAdd(dxbc::Dest::R(temp, 0b0011), dxbc::Src::R(temp), dxbc::Src::R(temp, 0b00001110));
++  } else {
++    a_.OpMul(dxbc::Dest::R(temp, 0b0011), dxbc::Src::R(coord_temp), dxbc::Src::R(size_temp));
++    a_.OpRoundNI(dxbc::Dest::R(temp, 0b0011), dxbc::Src::R(temp));
++    a_.OpAdd(dxbc::Dest::R(temp, 0b0011), dxbc::Src::R(temp), dxbc::Src::LF(0.5f));
++  }
++  a_.OpDiv(dxbc::Dest::R(coord_temp, 0b0011), dxbc::Src::R(temp), dxbc::Src::R(size_temp));
++  a_.OpEndIf();
++  PopSystemTemp();
++}
++
+ void DxbcShaderTranslator::ProcessTextureFetchInstruction(
+     const ParsedTextureFetchInstruction& instr) {
+   if (emit_source_map_) {
+@@ -1151,6 +1215,9 @@
+         a_.OpMov(dxbc::Dest::R(coord_and_sampler_temp, 0b0110), dxbc::Src::LF(0.0f));
+         break;
+       case xenos::FetchOpDimension::k2D:
++        if (instr.opcode == FetchOpcode::kTextureFetch && (size_needed_components & 0b0011) == 0b0011) {
++          DkColorTableCoordinates(tfetch_index, coord_and_sampler_temp, size_and_is_3d_temp);
++        }
+         // Pad to 2D array coordinates.
+         a_.OpMov(dxbc::Dest::R(coord_and_sampler_temp, 0b0100), dxbc::Src::LF(0.0f));
+         break;
