@@ -12,7 +12,7 @@ port: we built our own, with the open ReXGlue toolkit and files from a disc we o
 ## Where it stands
 
 <!-- where it stands: copied by Lanes from the front page's row; change the row, not this line -->
-**Newest (2026-12-23):** The Enhanced VR Presence window reaches The Darkness: gun aim and size, finger poses per gun, holster spots and a left hand on a grip zone (pretend headset, not yet worn); the pistol's slide and magazine now play frame by frame from the window with the hand keyed along them, proven on the pretend headset (19 of 19 checks, port b088). Every campaign gun can now be put in the hand and passes its checks on the pretend headset: all six long guns, the SMG included, aim from both hands, and each gun's handle and magazine take the hand. Every gun's own slide, handle or pump now moves when it is pulled, and a rifle shot empty reloads again (port b095). Jackie's body follows you the Village way.
+**Newest (2026-12-24):** Black is real black again in menus, films and the journal, and the water's reflections sit under what they mirror and stay put when the view turns (port b098, pretend headset, not yet worn). Every campaign gun passes its checks there: the long guns aim from both hands, each slide, handle, pump and magazine moves with the hand that pulls it, and Jackie's body follows you the Village way.
 <!-- /where it stands -->
 
 ## What is here
