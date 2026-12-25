@@ -11,9 +11,9 @@
 // 3. POINTING: the right controller's pointing pose (rex_xr_hands_aim, read with every head sample) crossed with the
 //    wheel: vr_wheel_logic.cpp SliceAt. The middle lights nothing (letting go there keeps what is in hand).
 // 4. PICKING, on letting go:
-//    - right gun wheel: the game's own equip, through the holsters' game-thread hook (dkhol::WantItem ->
-//      sub_8217FF98(character, item number)), the same call the holster spots use [verified-live 2026-11-30 there].
-//      The slices are the distinct item numbers carried in inventory 0 (the holsters' readout), the empty hands last.
+//    - right gun wheel: the game's own equip, through the holsters' game-thread hook (dkhol::WantKind).
+//      The slices are the KINDS of gun carried in inventory 0 (vr_carried_logic.h: the pistols share one item number
+//      and are told apart by their magazine size; 2026-12-25, DRK-054), the empty hands last.
 //    - left gun wheel: shown, greyed: the left hand holds no gun of its own yet (Tefa's order: one-handed shooting
 //      first, then the left hand alone, then dual wielding).
 //    - powers wheel: the game's own D-pad steps (up = the next power, down = the one before; seen working
@@ -60,16 +60,6 @@ constexpr int kMaxGuns = dkwheel::kMaxSlices;
 const char* const kPowerNames[] = {"Creeping Dark", "Demon Arm", "Darkness Guns", "Black Hole"};
 constexpr int kPowerNamesN = 4;
 
-// Names for the item numbers seen so far (+ 320). The rest show as "Weapon <number>" until a run reads them.
-const char* GunName(int32_t n, char* buf, size_t len) {
-  switch (n) {
-    case 0: return "Empty hands";
-    case 1: return "Pistol";
-    case 7: return "Darkness guns";
-    default: std::snprintf(buf, len, "Weapon %d", n); return buf;
-  }
-}
-
 int32_t g_on = [] { const char* e = std::getenv("DK_VR_WHEELS"); return e ? std::atoi(e) : 1; }();
 dkwheel::Settings g_set;
 int32_t g_power_n = kPowerNamesN;          // wheel.power_n
@@ -83,7 +73,7 @@ dkwheel::Opener g_opener;
 dkwheel::Place g_place;
 dkwheel::Look g_look;
 char g_names[kMaxGuns][32];
-int32_t g_numbers[kMaxGuns];               // the gun wheel's item numbers, slice by slice
+dkcar::Kind g_kinds[kMaxGuns];             // the gun wheel's kinds of gun, slice by slice
 std::vector<uint8_t> g_px;
 int g_log = 0;
 
@@ -132,14 +122,14 @@ void BuildLook(int kind) {
     g_look.current = g_power_now >= 0 && g_power_now < n ? g_power_now : -1;
     return;
   }
-  int32_t carried[64];
-  const int got = dkhol::CarriedNumbers(carried, 64);
+  dkcar::Kind carried[dkcar::kMaxKinds];
+  const int got = dkhol::CarriedKinds(carried, dkcar::kMaxKinds);
   int n = 0;
   for (int pass = 0; pass < 2; ++pass) {   // the weapons first, the empty hands (#0) last
     for (int i = 0; i < got && n < kMaxGuns; ++i) {
-      if ((carried[i] == 0) != (pass == 1)) continue;
-      g_numbers[n] = carried[i];
-      const char* name = GunName(carried[i], g_names[n], sizeof(g_names[n]));
+      if ((carried[i].number == 0) != (pass == 1)) continue;
+      g_kinds[n] = carried[i];
+      const char* name = dkcar::Name(carried[i].number, carried[i].mag, g_names[n], sizeof(g_names[n]));
       if (name != g_names[n]) std::snprintf(g_names[n], sizeof(g_names[n]), "%s", name);
       g_look.names[n] = g_names[n];
       ++n;
@@ -148,8 +138,7 @@ void BuildLook(int kind) {
   g_look.count = n;
   if (kind == dkwheel::kRightGuns) {
     g_look.title = got < 0 ? "NO WEAPONS READ YET" : "RIGHT HAND";
-    const int32_t held = dkhol::HeldNumber();
-    for (int i = 0; i < n; ++i) if (g_numbers[i] == held) g_look.current = i;
+    for (int i = 0; i < n; ++i) if (g_kinds[i].held) g_look.current = i;
   } else {
     g_look.title = "LEFT HAND: NOT YET";   // greyed until the left hand holds a gun of its own
     g_look.any_usable_given = true;
@@ -169,14 +158,11 @@ void Pick(int kind, int k) {
   }
   ++g_picks;
   if (kind == dkwheel::kRightGuns) {
-    const int32_t number = g_numbers[k];
-    if (number == dkhol::HeldNumber()) {
-      Text("right wheel: number %d is already in hand (slice %d)", number, k);
-    } else {
-      dkhol::WantItem(number);
-      Text("right wheel: asked the game for weapon number %d (slice %d)", number, k);
-    }
-    std::snprintf(line, sizeof(line), "right wheel: slice %d = %s (item number %d)", k, g_look.names[k], number);
+    const int32_t number = g_kinds[k].number;
+    if (dkhol::WantKind(g_kinds[k])) Text("right wheel: asked the game for weapon number %d (slice %d)", number, k);
+    else Text("right wheel: number %d is already in hand (slice %d)", number, k);
+    std::snprintf(line, sizeof(line), "right wheel: slice %d = %s (item number %d, magazine %d)", k, g_look.names[k], number,
+                  g_kinds[k].mag);
     Log(line);
     return;
   }

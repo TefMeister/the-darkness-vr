@@ -4,6 +4,8 @@
 
 #include <cstdint>
 
+#include "vr_carried_logic.h"
+
 namespace dkhol {
 
 void RegisterVars();
@@ -12,13 +14,10 @@ int SpotsRoom(const float head_p[3], const float head_q[4], float out[4][3], con
 // From the pad thread, with every controller read: the raw Quest buttons (SDK patch 11).
 void NotePad(uint32_t raw_buttons);
 
-// 2026-12-01 (DRK-021, the weapon wheel): the distinct item numbers (+ 320) carried in inventory 0, as the last
+// 2026-12-01 (DRK-021, the weapon wheel), 2026-12-25 (DRK-054): the kinds of gun carried in inventory 0, as the last
 // readout saw them (up to `max`); returns how many. -1 = no readout yet.
-int CarriedNumbers(int32_t* out, int max);
-// The item number in the right hand now (0 = the empty hands).
-int32_t HeldNumber();
-// Asks the game to equip this item number on its next tick, as a holster spot would (never the held one: that would
-// put it away).
-void WantItem(int32_t number);
+int CarriedKinds(dkcar::Kind* out, int max);
+// Asks the game to equip a gun of this kind on its next tick. False = that kind is in hand already, nothing asked.
+bool WantKind(const dkcar::Kind& kind);
 
 }  // namespace dkhol

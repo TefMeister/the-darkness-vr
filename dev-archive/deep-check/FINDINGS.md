@@ -61,6 +61,8 @@ Nothing found in the files read.
   Cure: compare only when the controller sample's `serial` has changed.
 
 - **DC-004 · CERTAIN · only the first pistol carried can be taken out** `[inferred-static 2026-12-23]`
+  🔧 **cure written in port b099 (2026-12-25), not run**: note `modding-notes/2026-12-25-every-pistol-can-be-taken-out-b099-built-not-run.md`,
+  test `dk_dc.py pistols`.
   What the player would see: carrying the 1911 and the .50 (or the SO2), the wheel offers one pistol and the hip gives
   the 1911; the other one cannot be reached.
   Where: the game gives those pistols one item number (1). `vr_holsters.cpp` lists each number once and asks for a gun

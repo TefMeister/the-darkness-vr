@@ -1,19 +1,22 @@
-"""dk_dc.py -- the live check of the deep check's three hand faults DC-001, DC-002, DC-003 (DRK-051..053, 2026-12-24).
+"""dk_dc.py -- the live check of the deep check's hand faults DC-001 to DC-004 (DRK-051..054, 2026-12-24 and -25).
 
     python dk_dc.py b            DC-001: 1911 in hand, journal open, B held shut it: no eject; the next B ejects
     python dk_dc.py two          DC-002: assault rifle in both hands with LG held, then put away: the two-hand aim lets go
     python dk_dc.py still        DC-003: a swinging right hand never teaches the gun its place; held still it does
-    python dk_dc.py              all three
+    python dk_dc.py pistols      DC-004: the .50 and the SO2 beside the 1911: the wheel gives each, the hip the last one held
+    python dk_dc.py              all four
 
 The game must be in a level on the pretend headset (dk_place.py --keep). Under a minute each. PASS / FAIL per line, exit 0 =
-all passed; the controllers are freed at the end. No shot is fired and no save touched. Port b095 fails, b096 passes.
+all passed; the controllers are freed at the end. No shot is fired and no save touched. Port b095 fails the first three, b096
+passes them; `pistols` needs a level whose files hold the .50 and the SO2 (NY3_Mansion) and fails on b098.
 """
-import math, os, sys, time
+import math, os, re, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.expanduser("~/github-backups/mcp-game-bridge-cubed/server"))
 import dk_parts as P                       # also puts VR Bench's folder on the path
+import dk_holster as H, dk_wheel as W
 import vb_input as I, vb_settings as S
 import bridge_client as B
 
@@ -29,6 +32,10 @@ WRITE_S = 0.006
 POLL_S = 0.1              # between two looks at a value the game is asked to change
 LEARN_S = 8.0             # held still: the pose must be back within this
 RIFLE, RIFLE_NUMBER = 3, 13   # give.item's number for the assault rifle, and the weapon's own
+PISTOL = 1                    # the item number every pistol has
+FIFTY, SO2 = 15, 16           # give.item's numbers
+NAMES = {7: "1911", 8: ".50", 12: "SO2", 6: "revolver"}   # by magazine size, as the port tells them apart
+WHEEL_S = 1.0                 # the wheel held open, pointing at the slice
 fails = 0
 
 
@@ -159,12 +166,76 @@ def test_still(b):
     check(back is not None, "held still: the pose is back after %s s | %s" % ("%.1f" % back if back else "more than %.0f" % LEARN_S, b.get("guns.lineup_text")))
 
 
+def bag(b):
+    """inventory 0 from holster.inv, in its order: (number, uid, magazine size, in hand)"""
+    text = str(b.get("holster.inv")["holster.inv"]).split("|")[0]
+    return [(int(m[2]), int(m[3]), int(m[5]), bool(m[1])) for m in
+            re.finditer(r"(\*?)#(\d+) uid (-?\d+) class \d+ f2 0x[0-9A-F]+ \[(-?\d+)/(-?\d+)", text)]
+
+
+def in_hand(b):
+    return next(((n, mag) for n, _, mag, held in bag(b) if held), None)
+
+
+def slices(b):
+    """the right wheel's slices as the port lays them: the kinds in carrying order, the empty hands last"""
+    kinds = []
+    for n, _, mag, _ in bag(b):
+        if (n, mag) not in kinds:
+            kinds.append((n, mag))
+    return [k for k in kinds if k[0] != 0] + [k for k in kinds if k[0] == 0]
+
+
+def pick(b, kind):
+    s = slices(b)
+    W.hold(W.BEFORE_S, s.index(kind), len(s))
+    W.hold(WHEEL_S, s.index(kind), len(s), stick_click=True)
+    W.hold(SETTLE_S, s.index(kind), len(s))
+
+
+def hip():
+    H.put(H.SPOTS["rhip"], 0.0, H.HOLD_BEFORE_S)
+    H.put(H.SPOTS["rhip"], 1.0, 0.5)
+    H.put(H.SPOTS["rhip"], 0.0, H.LET_GO_S)
+    H.put(H.FRONT, 0.0, SETTLE_S)
+
+
+def test_pistols(b):
+    print("DC-004: every pistol carried can be taken out", flush=True)
+    frame()
+    for g in (FIFTY, SO2):
+        have = {mag for n, _, mag, _ in bag(b) if n == PISTOL}
+        if {FIFTY: 8, SO2: 12}[g] not in have:
+            b.set("holster.want", "0") if in_hand(b) and in_hand(b)[0] else None   # empty hands: a second pistol met with one held is dual wield
+            time.sleep(SETTLE_S)
+            b.set("give.select", "0")
+            b.set("give.item", str(g))
+            time.sleep(SETTLE_S)
+    print("    carried: %s" % bag(b), flush=True)
+    pistols = [k for k in slices(b) if k[0] == PISTOL]
+    if len(pistols) < 2:
+        return check(False, "NOT TESTED: only %d kind(s) of pistol carried" % len(pistols))
+    for kind in pistols + pistols[:1]:
+        name = NAMES.get(kind[1], "magazine %d" % kind[1])
+        pick(b, kind)
+        check(in_hand(b) == kind, "the wheel's %s: in hand %s | %s" % (name, in_hand(b), b.get("wheel.text")))
+        spares = sum(1 for n, _, mag, held in bag(b) if (n, mag) == kind and not held)
+        check((num(b, "reload.spares") or 0) <= spares, "its spares are its own kind only: %s (carried: %d)" % (num(b, "reload.spares"), spares))
+    last = pistols[-1]
+    pick(b, last)
+    hip()
+    check(in_hand(b) is None or in_hand(b)[0] == 0, "the hip puts it away: in hand %s" % (in_hand(b),))
+    hip()
+    check(in_hand(b) == last, "the hip gives the one last in hand (%s): in hand %s" % (NAMES.get(last[1]), in_hand(b)))
+    frame()
+
+
 def main(argv):
-    todo = argv or ["b", "two", "still"]
+    todo = argv or ["b", "two", "still", "pistols"]
     with B.Bridge(B.resolve("darknessrecomp.exe")) as b:
         try:
             for what in todo:
-                {"b": test_b, "two": test_two, "still": test_still}[what](b)
+                {"b": test_b, "two": test_two, "still": test_still, "pistols": test_pistols}[what](b)
         finally:
             I.write(I.Input().mode(poses="pass", buttons="pass"))
     print("%d failed" % fails)

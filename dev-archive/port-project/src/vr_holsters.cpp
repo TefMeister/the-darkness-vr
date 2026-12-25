@@ -91,6 +91,10 @@ float g_left_hip_shown = 0.0f;
 std::mutex g_mu;                                  // g_hol and the texts
 std::atomic<int32_t> g_want{-1};                  // an item number asked for, waiting for the game thread (-1 = none)
 std::atomic<int32_t> g_want_spot{-1};
+// 2026-12-25 (DRK-054): the magazine size of the kind asked for by the wheel, written BEFORE g_want (kAnyMag = by number
+// alone: a spot or the bridge; vr_carried_logic.h says why a number is not enough).
+constexpr int32_t kAnyMag = INT32_MIN;
+std::atomic<int32_t> g_want_mag{kAnyMag};
 // 2026-12-22 (DRK-027): one exact carried item asked for by its uid (+ 628), for the guns that share a number
 // (every pistol-class gun is #1, and the number route always finds the first one). -1 = none.
 std::atomic<int32_t> g_want_uid{-1};
@@ -100,8 +104,9 @@ int g_log = 0;                                    // readout lines
 int g_log_ev = 0;                                 // event lines (kept apart, so the readout never uses them up)
 int64_t g_read_ms = 0;
 std::string g_last_key, g_last_ammo;
-int32_t g_carried[kMaxItems] = {};               // 2026-12-01 (DRK-021): distinct numbers in inventory 0, for the wheel
-int g_carried_n = -1;                             // -1 = no readout yet
+dkcar::Item g_items[kMaxItems];                  // 2026-12-25 (DRK-054): inventory 0 as the last readout saw it (g_mu to change it)
+int g_items_n = -1;                               // -1 = no readout yet
+dkcar::LastKinds g_last_kinds;                    // game thread: the kind of each number last in hand, for the hip
 
 int64_t NowMs() {
   return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
@@ -141,8 +146,10 @@ Carried Readout(uint8_t* base, uint32_t chr, int32_t want) {
   Carried c;
   Held h;
   std::string ids, key, ammo, text;
-  uint32_t numbers[kMaxItems] = {}, items[kMaxItems] = {};
+  uint32_t items[kMaxItems] = {};
+  dkcar::Item seen[kMaxItems];
   uint32_t inv0_n = 0;
+  int held_i = -1;
   for (int r = 0; r < 2; ++r) {
     const uint32_t inv = Inventory(base, chr, static_cast<uint32_t>(kReadoutInvs[r]));
     if (inv == 0u) continue;
@@ -163,7 +170,12 @@ Carried Readout(uint8_t* base, uint32_t chr, int32_t want) {
       if (r == 0 && static_cast<int32_t>(num) == want) c.want = true;
       if (r == 0 && num == 0u) c.empty_hands = true;
       if (r == 0 && held) { g_held = num; h.item = it; h.number = num; }
-      if (r == 0 && inv0_n < kMaxItems) { numbers[inv0_n] = num; items[inv0_n++] = it; }
+      if (r == 0 && inv0_n < kMaxItems) {
+        if (held) held_i = static_cast<int>(inv0_n);
+        seen[inv0_n] = {static_cast<int32_t>(num), static_cast<int16_t>(REX_LOAD_U16(it + kItemMag)),
+                        static_cast<int16_t>(REX_LOAD_U16(it + kItemRounds)), uid, held};
+        items[inv0_n++] = it;
+      }
       char one[160];
       std::snprintf(one, sizeof(one), " %s#%u uid %d class %u f2 0x%X", held ? "*" : "", num, uid,
                     REX_LOAD_U32(it + kItemClass), REX_LOAD_U32(it + kItemFlags2));
@@ -181,8 +193,9 @@ Carried Readout(uint8_t* base, uint32_t chr, int32_t want) {
     text += " | ";
   }
   for (uint32_t i = 0; i < inv0_n; ++i) {
-    if (h.number == 0u || numbers[i] != h.number || items[i] == h.item) continue;
-    const int16_t rounds = static_cast<int16_t>(REX_LOAD_U16(items[i] + kItemRounds));
+    // 2026-12-25 (DRK-054): a spare is another gun of the same KIND; by number alone the .50's rounds filled the 1911
+    if (h.number == 0u || held_i < 0 || !dkcar::Same(seen[i], seen[held_i]) || items[i] == h.item) continue;
+    const int16_t rounds = seen[i].rounds;
     if (rounds <= 0) continue;
     ++h.spares;
     if (rounds > h.spare_rounds) { h.spare_rounds = rounds; h.spare = items[i]; }
@@ -190,13 +203,10 @@ Carried Readout(uint8_t* base, uint32_t chr, int32_t want) {
   dkreload::NoteHeld(h.item, h.number, h.spares, h.spare);   // the spares: the others of its number with rounds
   // 2026-12-03 (DRK-024): its class decides whether it is a long gun, held in both hands
   dkgun::NoteHeldItem(h.item ? REX_LOAD_U32(h.item) : 0u, h.item ? REX_LOAD_U32(h.item + kItemClass) : 0u, h.number);
+  g_last_kinds.Note(seen, static_cast<int>(inv0_n));
   std::lock_guard<std::mutex> lock(g_mu);
-  g_carried_n = 0;
-  for (uint32_t i = 0; i < inv0_n; ++i) {
-    bool seen = false;
-    for (int j = 0; j < g_carried_n; ++j) seen = seen || g_carried[j] == static_cast<int32_t>(numbers[i]);
-    if (!seen && g_carried_n < static_cast<int>(kMaxItems)) g_carried[g_carried_n++] = static_cast<int32_t>(numbers[i]);
-  }
+  g_items_n = static_cast<int>(inv0_n);
+  for (uint32_t i = 0; i < inv0_n; ++i) g_items[i] = seen[i];
   std::snprintf(g_inv, sizeof(g_inv), "%s", text.c_str());
   if (key != g_last_key && g_log < kLogMax) {
     ++g_log;
@@ -269,20 +279,22 @@ void RegisterVars() {
   bridge_var_str("holster.inv", g_inv, sizeof(g_inv), 0, "inventories 0 and 2: #number uid class flags2 [rounds/magazine +spare/most], * = in hand");
 }
 
-int CarriedNumbers(int32_t* out, int max) {
+int CarriedKinds(dkcar::Kind* out, int max) {
   std::lock_guard<std::mutex> lock(g_mu);
-  if (g_carried_n < 0) return -1;
-  const int n = g_carried_n < max ? g_carried_n : max;
-  for (int i = 0; i < n; ++i) out[i] = g_carried[i];
-  return n;
+  return g_items_n < 0 ? -1 : dkcar::Kinds(g_items, g_items_n, out, max);
 }
 
-int32_t HeldNumber() { return static_cast<int32_t>(g_held); }
-
-void WantItem(int32_t number) {
-  if (number < 0 || number == static_cast<int32_t>(g_held)) return;
+bool WantKind(const dkcar::Kind& kind) {
+  if (kind.number < 0) return false;
+  {
+    std::lock_guard<std::mutex> lock(g_mu);
+    for (int i = 0; i < g_items_n; ++i)
+      if (g_items[i].held && g_items[i].number == kind.number && g_items[i].mag == kind.mag) return false;
+  }
   g_want_spot.store(-1);
-  g_want.store(number);
+  g_want_mag.store(kind.mag);
+  g_want.store(kind.number);
+  return true;
 }
 
 void NotePad(uint32_t b) {
@@ -321,6 +333,7 @@ void NotePad(uint32_t b) {
       if (g_log_ev < kLogMax) { ++g_log_ev; REXGPU_INFO("[HOLSTER] right grip at the {}: an empty spot", SpotName(o.pressed)); }
     } else {
       g_want_spot.store(o.pressed);
+      g_want_mag.store(kAnyMag);
       g_want.store(id);
     }
   }
@@ -352,8 +365,7 @@ uint32_t ItemByUid(uint8_t* base, uint32_t chr, int32_t uid) {
   return 0u;
 }
 
-void EquipUid(PPCContext& ctx, uint8_t* base, uint32_t chr) {
-  const int32_t uid = g_want_uid.exchange(-1);
+void EquipUid(PPCContext& ctx, uint8_t* base, uint32_t chr, int32_t uid, const char* who) {
   if (uid < 0) return;
   const uint32_t item = ItemByUid(base, chr, uid);
   if (item == 0u) {
@@ -379,8 +391,8 @@ void EquipUid(PPCContext& ctx, uint8_t* base, uint32_t chr) {
   }
   if (g_log_ev < kLogMax) {
     ++g_log_ev;
-    REXGPU_INFO("[HOLSTER] the bridge: the game was asked to equip the item of uid {} (#{}, class {}); it answered {}", uid,
-                REX_LOAD_U32(item + kItemNumber), REX_LOAD_U32(item + kItemClass), answered);
+    REXGPU_INFO("[HOLSTER] {}: the game was asked to equip the item of uid {} (#{}, magazine {}); it answered {}", who, uid,
+                REX_LOAD_U32(item + kItemNumber), static_cast<int16_t>(REX_LOAD_U16(item + kItemMag)), answered);
   }
 }
 }  // namespace
@@ -395,7 +407,7 @@ REX_HOOK_RAW(sub_8211C540) {
   g_char = chr;
   dkreload::GameTick(base);   // a magazine pushed home: the game's own swap
   dkgive::GameTick(ctx, base, chr);   // 2026-12-03 (DRK-024): the test switch that gives items by name
-  EquipUid(ctx, base, chr);           // 2026-12-22 (DRK-027): the test switch that equips one exact item
+  EquipUid(ctx, base, chr, g_want_uid.exchange(-1), "the bridge");   // 2026-12-22 (DRK-027): the test switch that equips one exact item
   const int32_t want = g_want.load();
   const int64_t now = NowMs();
   if (want < 0 && now - g_read_ms < kReadEveryMs) return;
@@ -404,23 +416,35 @@ REX_HOOK_RAW(sub_8211C540) {
   if (want < 0) return;
   g_want.store(-1);
   const int spot = g_want_spot.exchange(-1);
+  const int32_t mag = g_want_mag.exchange(kAnyMag);
   const char* where = spot >= 0 ? dkhol::SpotName(spot) : "the wheel or the bridge";
+  // 2026-12-25 (DRK-054): guns that share a number are asked for as the exact item: the kind the wheel named, or for a
+  // spot the one last in hand. A number with one kind only keeps the game's own call below.
+  bool kind_gone = false, kind_held = false;
+  if (want > 0 && (mag != kAnyMag || static_cast<int32_t>(g_held) != want)) {
+    const int32_t uid = mag != kAnyMag ? dkcar::UidOf(g_items, g_items_n, want, static_cast<int16_t>(mag))
+                                       : g_last_kinds.Pick(g_items, g_items_n, want);
+    for (int i = 0; i < g_items_n; ++i) kind_held = kind_held || (g_items[i].held && g_items[i].uid == uid);
+    if (uid >= 0 && !kind_held) { EquipUid(ctx, base, chr, uid, where); return; }
+    kind_gone = mag != kAnyMag && uid < 0;   // thrown away since the wheel opened: never another gun of its number instead
+  }
   // The held gun's own spot puts it away (the empty hands, #0), as the other Visceral mods' holsters do.
-  const bool put_away = static_cast<int32_t>(g_held) == want && want != 0;
+  const bool put_away = static_cast<int32_t>(g_held) == want && want != 0 && mag == kAnyMag;
   const int32_t target = put_away ? 0 : want;
-  const bool ok = put_away ? carried.empty_hands : (carried.want && static_cast<int32_t>(g_held) != want);
+  const bool there = carried.want && !kind_gone;
+  const bool ok = put_away ? carried.empty_hands : (there && !kind_held && static_cast<int32_t>(g_held) != want);
   if (!ok) {
     ++g_refused;
     {
       std::lock_guard<std::mutex> lock(g_mu);
       SetText(put_away ? "number %d: no empty hands to put it away into (spot %d)"
-                       : carried.want ? "number %d: already in hand (spot %d)" : "number %d: not carried (spot %d)",
+                       : there ? "number %d: already in hand (spot %d)" : "number %d: not carried (spot %d)",
               want, spot);
     }
     if (g_log_ev < kLogMax) {
       ++g_log_ev;
       REXGPU_INFO("[HOLSTER] {}: weapon number {} {}", where, want,
-                  put_away ? "cannot be put away (no empty hands item)" : carried.want ? "is already in hand" : "is not carried");
+                  put_away ? "cannot be put away (no empty hands item)" : there ? "is already in hand" : "is not carried");
     }
     return;
   }
