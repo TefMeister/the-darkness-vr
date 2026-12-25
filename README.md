@@ -12,7 +12,7 @@ port: we built our own, with the open ReXGlue toolkit and files from a disc we o
 ## Where it stands
 
 <!-- where it stands: copied by Lanes from the front page's row; change the row, not this line -->
-**Newest (2026-12-24):** Black is real black again in menus, films and the journal, and the water's reflections sit under what they mirror and stay put when the view turns (port b098, pretend headset, not yet worn). Every campaign gun passes its checks there: the long guns aim from both hands, each slide, handle, pump and magazine moves with the hand that pulls it, and Jackie's body follows you the Village way.
+**Newest (2026-12-25):** Black is real black again in menus, films and the journal, and the water's reflections sit under what they mirror and stay put when the view turns (port b098, pretend headset, not yet worn). Every campaign gun passes its checks there: the long guns aim from both hands, each slide, handle, pump and magazine moves with the hand that pulls it, and Jackie's body follows you the Village way. Written next, not yet run in the game (port b099): every pistol you carry can be taken out, each kind with its own name on the weapon wheel.
 <!-- /where it stands -->
 
 ## What is here
