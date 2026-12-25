@@ -159,7 +159,7 @@ void Pick(int kind, int k) {
   ++g_picks;
   if (kind == dkwheel::kRightGuns) {
     const int32_t number = g_kinds[k].number;
-    if (dkhol::WantKind(g_kinds[k])) Text("right wheel: asked the game for weapon number %d (slice %d)", number, k);
+    if (dkhol::PickedOnWheel(g_kinds[k])) Text("right wheel: asked the game for weapon number %d (slice %d)", number, k);
     else Text("right wheel: number %d is already in hand (slice %d)", number, k);
     std::snprintf(line, sizeof(line), "right wheel: slice %d = %s (item number %d, magazine %d)", k, g_look.names[k], number,
                   g_kinds[k].mag);
@@ -192,6 +192,7 @@ void RegisterVars() {
   bridge_var("wheel.dist", BRIDGE_F32, &g_set.dist_m, 1, "the wheel's distance in front of the eyes (m)");
   bridge_var("wheel.size", BRIDGE_F32, &g_set.size_m, 1, "the wheel's width in the room (m)");
   bridge_var("wheel.dead", BRIDGE_F32, &g_set.dead_frac, 1, "the middle that lights nothing, share of the radius");
+  bridge_var("wheel.b_hold", BRIDGE_I32, &g_set.b_hold_ms, 1, "B held this many ms opens the right gun wheel (0 = never)");
   bridge_var("wheel.y_hold", BRIDGE_I32, &g_set.y_hold_ms, 1, "Y held this many ms opens the powers wheel");
   bridge_var("wheel.power_n", BRIDGE_I32, &g_power_n, 1, "how many powers the D-pad steps through");
   bridge_var("wheel.power_now", BRIDGE_I32, &g_power_now, 1, "the power selected, as COUNTED by the wheel (not read from the game)");

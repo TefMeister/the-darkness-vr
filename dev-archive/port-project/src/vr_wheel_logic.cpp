@@ -5,7 +5,7 @@
 
 namespace dkwheel {
 namespace {
-constexpr uint32_t qY = 0x8000u, qLStick = 0x0040u, qRStick = 0x0080u;
+constexpr uint32_t qB = 0x2000u, qY = 0x8000u, qLStick = 0x0040u, qRStick = 0x0080u;
 constexpr float kPi = 3.14159265f;
 
 void Rotate(const float q[4], const float v[3], float out[3]) {   // q * v * q^-1
@@ -20,23 +20,28 @@ float Dot(const float a[3], const float b[3]) { return a[0] * b[0] + a[1] * b[1]
 
 OpenOut Opener::Step(const OpenIn& in, const Settings& s) {
   OpenOut o;
+  const bool b = (in.buttons & qB) != 0u;
   const bool y = (in.buttons & qY) != 0u, rs = (in.buttons & qRStick) != 0u, ls = (in.buttons & qLStick) != 0u;
   if (!in.in_level) {
     if (open_ != kClosed) { o.cancelled = true; open_ = kClosed; }
-    y_counts_ = false;
+    y_counts_ = b_counts_ = false;
   } else if (open_ == kClosed) {
     if (y && !y_was_) { y_counts_ = true; y_since_ = in.now_ms; }
     if (!y) y_counts_ = false;
+    if (b && !b_was_) { b_counts_ = true; b_since_ = in.now_ms; }
+    if (!b) b_counts_ = false;
+    by_b_ = false;
     if (rs && !rs_was_) open_ = kRightGuns;
+    else if (b && b_counts_ && s.b_hold_ms > 0 && in.now_ms - b_since_ >= s.b_hold_ms) { open_ = kRightGuns; by_b_ = true; }
     else if (ls && !ls_was_) open_ = kLeftGuns;
     else if (y && y_counts_ && in.now_ms - y_since_ >= s.y_hold_ms) open_ = kPowers;
-    if (open_ != kClosed) { o.opened = open_; if (open_ != kPowers) y_counts_ = false; }
+    if (open_ != kClosed) { o.opened = open_; b_counts_ = false; if (open_ != kPowers) y_counts_ = false; }
   } else {
     if (y && !y_was_) y_counts_ = false;   // Y pressed while a gun wheel is open: not a powers wheel
-    const bool let_go = (open_ == kRightGuns && !rs) || (open_ == kLeftGuns && !ls) || (open_ == kPowers && !y);
+    const bool let_go = (open_ == kRightGuns && !(by_b_ ? b : rs)) || (open_ == kLeftGuns && !ls) || (open_ == kPowers && !y);
     if (let_go) { o.closed = open_; open_ = kClosed; y_counts_ = false; }
   }
-  y_was_ = y; rs_was_ = rs; ls_was_ = ls;
+  b_was_ = b; y_was_ = y; rs_was_ = rs; ls_was_ = ls;
   o.open = open_;
   return o;
 }

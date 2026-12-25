@@ -7,7 +7,8 @@
 // wheel to come out".
 //
 // So:
-//   right stick clicked in and held = the right hand's gun wheel; let go = take the lit slice
+//   B held (kBHold, 2026-12-25, DRK-046: every game's weapon wheel) = the right hand's gun wheel; let go = take the lit slice
+//   right stick clicked in and held = the same wheel, the first way in (2026-12-01), still there
 //   left stick clicked in and held  = the left hand's gun wheel
 //   Y held (kYWheelHoldMs)           = the Darkness powers wheel (a quicker Y is still the Darkness out / in)
 // The wheel hangs in the room where the head looked when it opened; the RIGHT controller's pointing ray picks the
@@ -21,6 +22,7 @@ namespace dkwheel {
 enum Kind : int { kClosed = -1, kRightGuns = 0, kLeftGuns = 1, kPowers = 2 };
 
 struct Settings {
+  int32_t b_hold_ms = 250;     // B held this long opens the right hand's gun wheel (DRK-046; 0 = B never does)
   int32_t y_hold_ms = 300;     // Y held this long opens the powers wheel (shorter = the Darkness out / in)
   float dist_m = 0.45f;        // the wheel's centre this far in front of the eyes
   float size_m = 0.34f;        // the wheel's width (and height) in the room
@@ -31,7 +33,7 @@ struct Settings {
 // ---- opening and closing --------------------------------------------------------------------------------------
 
 struct OpenIn {
-  uint32_t buttons = 0;   // the raw bits (vr_quest_controls.h: Y 0x8000, left stick click 0x0040, right 0x0080)
+  uint32_t buttons = 0;   // the raw bits (vr_quest_controls.h: B 0x2000, Y 0x8000, left stick click 0x0040, right 0x0080)
   int64_t now_ms = 0;
   bool in_level = false;
 };
@@ -52,6 +54,9 @@ class Opener {
   bool y_was_ = false, rs_was_ = false, ls_was_ = false;
   bool y_counts_ = false;   // this Y press began while every wheel was shut
   int64_t y_since_ = 0;
+  bool b_was_ = false, b_counts_ = false;   // the same for B
+  bool by_b_ = false;       // the gun wheel open now was opened by B: B let go closes it
+  int64_t b_since_ = 0;
 };
 
 // ---- where it hangs and what is pointed at ---------------------------------------------------------------------

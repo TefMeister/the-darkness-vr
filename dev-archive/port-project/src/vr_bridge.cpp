@@ -447,7 +447,7 @@ class BridgePadDriver final : public rex::input::InputDriver {
         dkgun::NotePad(xr_ok ? b : 0u);   // 2026-11-29 (DRK-004): the left grip docks the left hand on the gun
         dkgun::NoteLeftTrigger(xr_ok ? ax[0] : 0.0f);   // 2026-11-30 (DRK-015): closes the docked hand on slide / well
         dkgun::NoteRightTrigger(xr_ok ? ax[1] : 0.0f);  // 2026-12-11 (DRK-039): the right hand's "trigger pulled" finger pose
-        dkhol::NotePad(xr_ok ? b : 0u);   // 2026-11-30 (DRK-015): the right grip at a body spot takes its weapon out
+        dkhol::NotePad(xr_ok ? b : 0u, xr_ok ? ax[1] : 0.0f);   // 2026-11-30 (DRK-015): the right grip at a body spot takes its weapon out
         // 2026-12-01 (DRK-021): the weapon and power wheels (stick clicks held, Y held; point with the right hand)
         const int wheel_open = dkwheel::NotePad(xr_ok ? b : 0u, xr_ok, dkview::InLevelNow());
         if (xr_ok && !dkpose::FeedPad(b, ax)) {   // the hand poser keeps the controllers while it is on
@@ -466,10 +466,10 @@ class BridgePadDriver final : public rex::input::InputDriver {
             qi.wheel_open = wheel_open;
             qi.y_hold_ms = dkwheel::YHoldMs();
             qi.b_ejects = in_level && dkreload::EjectOwnsB();   // 2026-12-03 (DRK-025): B ejects the pistol's magazine
-            dkreload::NoteB(g_quest.LevelB(b, in_level) && qi.b_ejects);   // 2026-12-24 (DC-001): not the B that closed a menu
             qi.now_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
                             std::chrono::steady_clock::now().time_since_epoch()).count();
             dkqc::PadOut p = g_quest.Step(qi);
+            dkreload::NoteB(p.eject);   // 2026-12-25 (DRK-046): a quick B let go, not the B that opened the wheel or closed a menu (DC-001)
             if (in_level && dkreload::HoldFire()) p.rt = 0.0f;   // 2026-11-30 (DRK-015): the last round held, or a rack due
             if (in_level) p.buttons = static_cast<uint16_t>(p.buttons | dkwheel::PadBits());   // the powers wheel's D-pad steps
             static uint16_t last_logged = 0;   // one line per change, so a run shows what the game was sent

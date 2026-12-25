@@ -319,6 +319,71 @@ int main() {
     CHECK(ejects == 1);
   });
 
+  // 2026-12-25 (DRK-046): B held opens the gun wheel, so the eject and the reload wait for a quick B let go.
+  Test("quick_b_ejects_on_letting_go", [&] {
+    QuestControls q;
+    int ejects = 0, at = -1;
+    uint16_t seen = 0;
+    for (int64_t t = 0; t <= 400; t += 10) {
+      QuestIn in = W(t, t < 150 ? kB : 0, -1);
+      in.b_ejects = true;
+      const PadOut p = q.Step(in);
+      seen |= p.buttons;
+      if (p.eject) { ++ejects; at = static_cast<int>(t); }
+    }
+    CHECK(ejects == 1);
+    CHECK(at == 150);
+    CHECK(!(seen & pB));
+  });
+  Test("b_that_opened_the_wheel_neither_ejects_nor_reloads", [&] {
+    for (int gun = 0; gun < 2; ++gun) {
+      QuestControls q;
+      bool ejected = false;
+      uint16_t seen = 0;
+      for (int64_t t = 0; t <= 900; t += 10) {
+        QuestIn in = W(t, t < 600 ? kB : 0, t >= 250 && t < 600 ? 0 : -1);
+        in.b_ejects = gun == 0;
+        const PadOut p = q.Step(in);
+        ejected |= p.eject;
+        seen |= p.buttons;
+      }
+      CHECK(!ejected);
+      CHECK(!(seen & pB));
+    }
+  });
+  Test("b_that_opened_the_wheel_for_one_read_only_does_nothing_else", [&] {
+    QuestControls q;
+    bool ejected = false;
+    for (int64_t t = 0; t <= 600; t += 10) {
+      QuestIn in = W(t, t < 260 ? kB : 0, t == 250 ? 0 : -1);
+      in.b_ejects = true;
+      ejected |= q.Step(in).eject;
+    }
+    CHECK(!ejected);
+  });
+  Test("without_the_wheels_b_ejects_at_the_press", [] {
+    QuestControls q;
+    int ejects = 0, at = -1;
+    for (int64_t t = 0; t <= 400; t += 10) {
+      QuestIn in = In(t, t >= 50 && t < 300 ? kB : 0);
+      in.b_ejects = true;
+      if (q.Step(in).eject) { ++ejects; at = static_cast<int>(t); }
+    }
+    CHECK(ejects == 1);
+    CHECK(at == 50);
+  });
+  Test("b_that_closed_a_menu_does_not_eject_on_letting_go", [&] {
+    QuestControls q;
+    bool ejected = false;
+    for (int64_t t = 0; t <= 400; t += 10) {
+      QuestIn in = W(t, t < 150 ? kB : 0, -1);
+      in.in_level = t >= 60;
+      in.b_ejects = in.in_level;
+      ejected |= q.Step(in).eject;
+    }
+    CHECK(!ejected);
+  });
+
   std::printf(g_fail ? "%d FAILED, %d passed\n" : "ALL %d PASSED\n", g_fail ? g_fail : g_pass, g_pass);
   return g_fail ? 1 : 0;
 }

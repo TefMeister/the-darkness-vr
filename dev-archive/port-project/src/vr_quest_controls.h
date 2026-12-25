@@ -29,6 +29,8 @@ struct QuestIn {
   int64_t y_hold_ms = 300;
   // 2026-12-03 (DRK-025): B ejects the magazine of the pistol in hand (vr_hand_reload.cpp sees the press itself). While
   // true, B in a level sends the game nothing (its own reload never swapped the pistols: port b053, 2026-11-30).
+  // 2026-12-25 (DRK-046): B held opens the gun wheel, so with the wheels on the eject waits for B let go (PadOut::eject);
+  // a B that saw a wheel open does neither.
   bool b_ejects = false;
 };
 
@@ -37,6 +39,7 @@ struct QuestIn {
 struct PadOut {
   uint16_t buttons;
   float lt, rt, lx, ly, rx, ry;
+  bool eject = false;            // this step only: B asks for the magazine out (in.b_ejects)
 };
 
 class QuestControls {
@@ -59,6 +62,7 @@ class QuestControls {
   int64_t y_since_ = 0;
   int y_reads_ = 0;
   int64_t b_since_ = 0;
+  bool b_wheel_ = false;         // a wheel was open during this B press
   int back_reads_ = 0, b_reads_ = 0, dpad_reads_ = 0;
   uint16_t dpad_bit_ = 0;
 };

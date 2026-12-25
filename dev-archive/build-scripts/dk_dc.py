@@ -203,6 +203,10 @@ def hip():
 def test_pistols(b):
     print("DC-004: every pistol carried can be taken out", flush=True)
     frame()
+    b101 = b.request("get holster.place_ms").ok
+    if b101:                          # the untouched hip, and a gun from the wheel that waits for no holster
+        b.set("holster.reset", "1")
+        b.set("holster.place_ms", "0")
     for g in (FIFTY, SO2):
         have = {mag for n, _, mag, _ in bag(b) if n == PISTOL}
         if {FIFTY: 8, SO2: 12}[g] not in have:
@@ -227,6 +231,8 @@ def test_pistols(b):
     check(in_hand(b) is None or in_hand(b)[0] == 0, "the hip puts it away: in hand %s" % (in_hand(b),))
     hip()
     check(in_hand(b) == last, "the hip gives the one last in hand (%s): in hand %s" % (NAMES.get(last[1]), in_hand(b)))
+    if b101:
+        b.set("holster.place_ms", "10000")
     frame()
 
 

@@ -98,6 +98,19 @@ int main() {
             "a spot laid into the room and read back from the head is the same spot (head turned, looking down)");
     }
   }
+  {   // 2026-12-25 (DRK-063): the right back, Silent Hill 2's place
+    Holsters h;
+    Out o = h.Step(At(0, 0, 0.22f, -0.35f, -0.30f, true), s);
+    Check(o.pressed == kRightBack, "grip behind the right hip: the right back");
+    for (int k = 0; k < kSpots; ++k) {
+      Holsters each;
+      const Place& p = s.spot[k];
+      Check(each.Step(At(0, 0, p.right_m, p.up_m, p.forward_m, true), s).pressed == k, SpotName(k));
+    }
+    float nearest = 9.0f;
+    for (int k = 0; k < kSpots; ++k) if (k != kRightBack) nearest = std::fmin(nearest, h.Step(At(0, 0, 0.22f, -0.35f, -0.30f, false), s).dist_m[k]);
+    Check(nearest > s.leave_m, "every other spot is further from it than the leaving distance");
+  }
   std::printf("FAILS=%d\n", fails);
   return fails;
 }

@@ -14,6 +14,7 @@
 namespace dkcar {
 
 constexpr int kMaxKinds = 24;      // more than the game has guns
+constexpr int32_t kPistolNumber = 1;   // the one number several guns share
 constexpr int kNumbers = 64;       // item numbers remembered by LastKinds (the highest known is 21)
 
 struct Item { int32_t number = 0; int16_t mag = 0; int16_t rounds = 0; int32_t uid = -1; bool held = false; };
@@ -34,6 +35,8 @@ class LastKinds {
   void Note(const Item* items, int n);                // every readout: the held one is remembered
   // The uid the hip gets for this number, or -1 when the number holds one kind only (the game's own call is then right).
   int32_t Pick(const Item* items, int n, int32_t number) const;
+  // The magazine size of the kind of this number last in hand; false = none yet (the holster slots, DRK-064).
+  bool Mag(int32_t number, int16_t* mag) const;
 
  private:
   int16_t mag_[kNumbers] = {};

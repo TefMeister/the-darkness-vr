@@ -3,7 +3,7 @@
     python dk_holster.py <spot> [squeeze seconds] [--front]
     python dk_holster.py pass
 
-<spot>: rhip, rshoulder, lshoulder, lhip (the port's built-in places, vr_holster_logic.h, from a head at the simulator's
+<spot>: rhip, rshoulder, lshoulder, lhip, rback (the port's built-in places, vr_holster_logic.h, from a head at the simulator's
 standing height looking straight ahead along -Z). The hand is held there HOLD_BEFORE_S with the grip open (so the port
 sees it come in), squeezed for [squeeze seconds] (default 1), then opened, then moved back in front of the body
 (--front only moves it in front, no spot). The controllers STAY where they were put when the script ends
@@ -20,6 +20,7 @@ HEAD = (0.0, 1.7, 0.0)        # the simulator's standing head (KNOWN.md)
 SPOTS = {                     # right, up, forward from the head, metres (vr_holster_logic.h)
     "rhip": (0.20, -0.35, 0.10), "rshoulder": (0.15, -0.10, -0.10),
     "lshoulder": (-0.15, -0.10, -0.10), "lhip": (-0.20, -0.35, 0.10),
+    "rback": (0.22, -0.35, -0.30),   # 2026-12-25, port b101
 }
 FRONT = (0.15, -0.12, 0.38)   # the hand in view (dk_dock.py's place)
 PITCH_DEG = 60.0

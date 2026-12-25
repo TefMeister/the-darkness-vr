@@ -70,4 +70,10 @@ int32_t LastKinds::Pick(const Item* items, int n, int32_t number) const {
   return more ? UidOf(items, n, number, mag_[number]) : -1;
 }
 
+bool LastKinds::Mag(int32_t number, int16_t* mag) const {
+  if (number <= 0 || number >= kNumbers || !known_[number]) return false;
+  *mag = mag_[number];
+  return true;
+}
+
 }  // namespace dkcar

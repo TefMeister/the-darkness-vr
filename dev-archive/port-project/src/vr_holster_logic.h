@@ -1,4 +1,4 @@
-// The Darkness VR: the four weapon spots on the body and the right grip that takes a weapon out of one (2026-11-30,
+// The Darkness VR: the weapon spots on the body and the right grip that takes a weapon out of one (2026-11-30,
 // DRK-015). Pure logic, no SDK: one controller sample in, "the right grip was squeezed at spot k" out.
 // vr_holsters.cpp feeds it from the pad thread; tests/holsters/ covers it.
 //
@@ -10,8 +10,8 @@
 
 namespace dkhol {
 
-constexpr int kSpots = 4;
-enum Spot { kRightHip = 0, kRightShoulder = 1, kLeftShoulder = 2, kLeftHip = 3, kNoSpot = -1 };
+constexpr int kSpots = 5;   // 2026-12-25 (DRK-063): the right back too; the left back is kept for the second gun (DRK-065)
+enum Spot { kRightHip = 0, kRightShoulder = 1, kLeftShoulder = 2, kLeftHip = 3, kRightBack = 4, kNoSpot = -1 };
 const char* SpotName(int spot);
 
 struct Place { float right_m, up_m, forward_m; };
@@ -20,7 +20,8 @@ struct Settings {
   Place spot[kSpots] = {{0.20f, -0.35f, 0.10f},     // right hip
                         {0.15f, -0.10f, -0.10f},    // right shoulder
                         {-0.15f, -0.10f, -0.10f},   // left shoulder
-                        {-0.20f, -0.35f, 0.10f}};   // left hip
+                        {-0.20f, -0.35f, 0.10f},    // left hip
+                        {0.22f, -0.35f, -0.30f}};   // right back (SH2 HOLSTER_SPOTS, worn there)
   float enter_m = 0.18f;    // the hand counts as in a spot this near (SH2 HOLSTER_ENTER_CM)
   float leave_m = 0.26f;    // and stays in it until this far (SH2 HOLSTER_LEAVE_CM)
 };

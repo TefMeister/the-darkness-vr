@@ -49,6 +49,7 @@ set(DARKNESSRECOMP_SOURCES
     src/vr_evp_link.cpp
     src/vr_holster_logic.cpp
     src/vr_carried_logic.cpp
+    src/vr_slots_logic.cpp
     src/vr_holsters.cpp
     src/vr_give_logic.cpp
     src/vr_give.cpp

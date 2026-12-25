@@ -10,7 +10,7 @@ void Check(bool ok, const char* what) {
   std::printf("  %s %s\n", ok ? "PASS" : "FAIL", what);
   ok ? ++g_pass : ++g_fail;
 }
-constexpr uint32_t Y = 0x8000u, LS = 0x0040u, RS = 0x0080u;
+constexpr uint32_t Y = 0x8000u, LS = 0x0040u, RS = 0x0080u, B = 0x2000u;
 
 // A pose from a yaw (degrees, + = left, OpenXR turns about +Y) and a pitch (degrees, + = up).
 void Turn(float yaw_deg, float pitch_deg, float q[4]) {
@@ -60,6 +60,48 @@ int main() {
     o.Step({Y, 1000, true}, s);
     r = o.Step({0, 1100, true}, s);
     Check(r.opened == kClosed && r.closed == kClosed, "a quick Y tap opens nothing");
+  }
+  {   // 2026-12-25 (DRK-046, Tefa: "aim with the controller and let go of B to pick it")
+    Opener o;
+    OpenOut r = o.Step({B, 0, true}, s);
+    Check(r.open == kClosed, "B pressed: no wheel yet");
+    r = o.Step({B, 249, true}, s);
+    Check(r.open == kClosed, "B held 0.249 s: still none (a quick B keeps its job)");
+    r = o.Step({B, 250, true}, s);
+    Check(r.opened == kRightGuns, "B held 0.25 s: the right gun wheel");
+    r = o.Step({B, 900, true}, s);
+    Check(r.open == kRightGuns && r.closed == kClosed, "it stays while B is held, the right stick not needed");
+    r = o.Step({0, 950, true}, s);
+    Check(r.closed == kRightGuns, "B let go: it closes with a pick");
+    o.Step({B, 1000, true}, s);
+    r = o.Step({0, 1100, true}, s);
+    Check(r.opened == kClosed && r.closed == kClosed, "a quick B opens nothing");
+  }
+  {
+    Opener o;
+    o.Step({B, 0, false}, s);
+    OpenOut r = o.Step({B, 20, true}, s);
+    r = o.Step({B, 900, true}, s);
+    Check(r.open == kClosed, "the B that closed a menu, still held: no wheel");
+    o.Step({0, 910, true}, s);
+    o.Step({B, 1000, true}, s);
+    r = o.Step({B, 1250, true}, s);
+    Check(r.opened == kRightGuns, "a fresh B counts again");
+  }
+  {
+    Opener o;
+    o.Step({Y, 0, true}, s);
+    o.Step({Y, 300, true}, s);
+    o.Step({Y | B, 400, true}, s);
+    OpenOut r = o.Step({B, 900, true}, s);
+    Check(r.closed == kPowers, "B pressed during the powers wheel: it closes when Y is let go");
+    r = o.Step({B, 2000, true}, s);
+    Check(r.open == kClosed, "and the B still held from then opens nothing");
+    Settings off = s;
+    off.b_hold_ms = 0;
+    Opener q;
+    q.Step({B, 0, true}, off);
+    Check(q.Step({B, 5000, true}, off).open == kClosed, "b_hold_ms 0: B never opens the wheel");
   }
   {
     Opener o;

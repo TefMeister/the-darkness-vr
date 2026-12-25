@@ -306,8 +306,8 @@ void WriteState(const std::wstring& file) {
   // the body spots in the room, for the same head (the Holsters tab's spheres, when something draws them)
   std::string spots;
   if (have_hands) {
-    float at[4][3], reach = 0.0f;
-    const char* keys[4];
+    float at[dkhol::kSpots][3], reach = 0.0f;
+    const char* keys[dkhol::kSpots];
     const int n = dkhol::SpotsRoom(hs.head_p, hs.head_q, at, keys, &reach);
     for (int k = 0; k < n; ++k) {
       char one[120];

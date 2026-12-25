@@ -108,9 +108,15 @@ PadOut QuestControls::Step(const QuestIn& in) {
 
   // B: decided when it is let go (a tap reloads; a 1 s hold is the drop, a later job).
   const bool bdown = level_b;   // not the B that closed a menu (LevelB)
-  if (bdown && !b_was_) b_since_ = now;
-  if (in.b_ejects) b_reads_ = 0;   // the magazine eject has B (DRK-025)
-  else if (!bdown && b_was_ && now - b_since_ < kBHoldMs) b_reads_ = kPulseReads;
+  if (bdown && !b_was_) { b_since_ = now; b_wheel_ = false; }
+  if (wheel) b_wheel_ = true;      // held for the gun wheel (DRK-046): this B is spent
+  const bool quick_b = !bdown && b_was_ && now - b_since_ < kBHoldMs && !b_wheel_;
+  if (in.b_ejects) {               // the magazine eject has B (DRK-025): at the press, or with the wheels when let go
+    b_reads_ = 0;
+    o.eject = in.wheels ? quick_b : bdown && !b_was_;
+  } else if (quick_b) {
+    b_reads_ = kPulseReads;
+  }
   b_was_ = bdown;
   if (b_reads_ > 0) { o.buttons |= pB; --b_reads_; }
 

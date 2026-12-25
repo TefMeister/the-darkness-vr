@@ -14,6 +14,7 @@ const char* SpotName(int spot) {
     case kRightShoulder: return "right shoulder";
     case kLeftShoulder: return "left shoulder";
     case kLeftHip: return "left hip";
+    case kRightBack: return "right back";
     default: return "none";
   }
 }

@@ -1,9 +1,12 @@
-// vr_holsters.cpp -- the four weapon spots on the body: the right grip at a spot takes that spot's weapon out
+// vr_holsters.cpp -- the weapon spots on the body: the right grip at a spot takes that spot's weapon out
 // (2026-11-30, static; Tefa 2026-11-30: "holster spots ... and RG to take out a weapon from the 4 holster spots").
 // `[ID DRK-015]`. Not run yet.
 //
 // 1. WHERE THE HAND IS (pad thread): vr_holster_logic.cpp, with the head and right controller from the newest sample
-//    (vr_xr_head.cpp). A right grip squeezed inside a spot asks for that spot's weapon (holster.id0..3).
+//    (vr_xr_head.cpp). A right grip squeezed inside a spot asks for that spot's weapon.
+//    2026-12-25 (DRK-063, DRK-064; vr_slots_logic.h, NOT RUN): five spots, each with a short and a long press, and which
+//    gun lives in which of the ten is the player's own: a gun picked on the wheel goes into the next spot the right grip
+//    is squeezed at. Kept in reframework\data\holster_slots.txt beside the exe (dk_clone.py carries it to a new build).
 // 2. TAKING IT OUT (game thread): the game's own "equip the item of this number" `sub_8217FF98(character, number)`
 //    [inferred-static 2026-11-30]: the character message handler sub_8214D938 calls it with msg + 4 (0x82151680), and
 //    so does sub_8214B7C0; it finds the item by number (number >> 8 = the inventory; sub_8232A168) and equips it through
@@ -14,7 +17,7 @@
 // 3. THE READOUT (game thread, the same hook): every item of inventory 0 and 2 (number + 320, + 628, class + 328,
 //    flags2 + 584, rounds + 396, magazine + 398, spare magazines + 872 and + 876) in holster.inv, and a [HOLSTER] line
 //    when the list changes, an [AMMO] line when a held gun's rounds or spares change: the DRK-015 readout too.
-// 4. PUTTING IT AWAY: the right grip at the held weapon's own spot equips the empty hands (#0, class 0, carried in
+// 4. PUTTING IT AWAY: the right grip at the held weapon's own spot (its slot's) equips the empty hands (#0, class 0, carried in
 //    inventory 0 [measured 2026-11-30, simulator]).
 //
 // Run 2026-11-30 21:43 (port b051, simulator, NY3_Mansion, n=1): empty hands, right grip at the right hip -> the game
@@ -23,9 +26,7 @@
 // Inventory 0 there: #1 x2 (the pistols, class 3, flags2 0x49017 = throwawayonempty + nolastthrowaway: the SWAP kind
 // of reload), #0 (empty hands), #7 x2 (the Darkness guns).
 //
-// The spot -> weapon table is the shared Visceral one (Silent Hill 2: right hip pistol, right shoulder shotgun, left
-// shoulder rifle, left hip the fourth weapon); only the pistols' number is known (1); the others are 0 (= empty spot)
-// until one run reads them (giveall, then holster.inv).
+// Until the player puts a gun anywhere, the right hip gives a pistol and the other nine slots are empty.
 
 #include "generated/default/darknessrecomp_pch.h"
 
@@ -36,6 +37,8 @@
 extern "C" {
 #include "bridge/bridge.h"
 }
+
+#include <windows.h>
 
 #include <atomic>
 #include <cmath>
@@ -48,6 +51,7 @@ extern "C" {
 
 #include "vr_holster_logic.h"
 #include "vr_holsters.h"
+#include "vr_slots_logic.h"
 #include "vr_give.h"
 #include "vr_hand_reload.h"
 #include "vr_one_gun.h"
@@ -71,10 +75,15 @@ constexpr uint32_t kMaxItems = 48u, kMaxInvs = 8u;   // sanity limits for the li
 constexpr int64_t kReadEveryMs = 250;             // the readout's pace
 constexpr int kLogMax = 120;                      // [HOLSTER] / [AMMO] lines per run at most
 constexpr int kReadoutInvs[2] = {0, 2};           // the right hand's inventory and the left-hand clone's
+constexpr float kTriggerPulled = 0.5f;            // a shot: the gun picked on the wheel is in use, it no longer waits for a holster
 
 int32_t g_on = [] { const char* e = std::getenv("DK_VR_HOLSTERS"); return e ? std::atoi(e) : 1; }();
-// spot -> item number (+ 320). 0 = an empty spot. Right hip = the pistols (1), the rest from the first readout.
-int32_t g_id[dkhol::kSpots] = {1, 0, 0, 0};
+int32_t g_long_ms = 400;                          // holster.long_ms: Silent Hill 2's HOLSTER_LONG_PRESS_S
+int32_t g_place_ms = 10000;                       // holster.place_ms: a gun picked on the wheel waits this long for its holster
+int32_t g_reset = 0;                              // holster.reset
+int32_t g_waiting_shown = 0;                      // holster.waiting
+uint32_t g_placed = 0;                            // holster.placed
+char g_slots_text[600] = "";                      // holster.slots
 int32_t g_inside_shown = -1;
 uint32_t g_presses = 0, g_equips = 0, g_refused = 0;
 uint32_t g_held = 0;                              // the selected item of inventory 0: its + 320
@@ -85,6 +94,11 @@ char g_inv[900] = "";                             // holster.inv
 
 dkhol::Settings g_set;
 dkhol::Holsters g_hol;
+dkslot::Table g_slots;                            // these five under g_mu
+dkslot::Presser g_press;
+dkslot::Waiting g_waiting;
+bool g_press_places = false;                      // the press going on puts a gun in a slot
+dkcar::LastKinds g_last_kinds;                    // the kind of each number last in hand, for the untouched hip
 bool g_left_grip_was = false;
 float g_left_yaw = 0.0f;
 float g_left_hip_shown = 0.0f;
@@ -106,7 +120,6 @@ int64_t g_read_ms = 0;
 std::string g_last_key, g_last_ammo;
 dkcar::Item g_items[kMaxItems];                  // 2026-12-25 (DRK-054): inventory 0 as the last readout saw it (g_mu to change it)
 int g_items_n = -1;                               // -1 = no readout yet
-dkcar::LastKinds g_last_kinds;                    // game thread: the kind of each number last in hand, for the hip
 
 int64_t NowMs() {
   return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
@@ -203,8 +216,8 @@ Carried Readout(uint8_t* base, uint32_t chr, int32_t want) {
   dkreload::NoteHeld(h.item, h.number, h.spares, h.spare);   // the spares: the others of its number with rounds
   // 2026-12-03 (DRK-024): its class decides whether it is a long gun, held in both hands
   dkgun::NoteHeldItem(h.item ? REX_LOAD_U32(h.item) : 0u, h.item ? REX_LOAD_U32(h.item + kItemClass) : 0u, h.number);
-  g_last_kinds.Note(seen, static_cast<int>(inv0_n));
   std::lock_guard<std::mutex> lock(g_mu);
+  g_last_kinds.Note(seen, static_cast<int>(inv0_n));
   g_items_n = static_cast<int>(inv0_n);
   for (uint32_t i = 0; i < inv0_n; ++i) g_items[i] = seen[i];
   std::snprintf(g_inv, sizeof(g_inv), "%s", text.c_str());
@@ -221,15 +234,96 @@ Carried Readout(uint8_t* base, uint32_t chr, int32_t want) {
   return c;
 }
 
+// ---- the ten slots (2026-12-25, DRK-063 / DRK-064) ------------------------------------------------------------------
+std::wstring SlotsFile() {
+  wchar_t exe[MAX_PATH];
+  const DWORD n = GetModuleFileNameW(nullptr, exe, MAX_PATH);
+  std::wstring dir(exe, n);
+  dir = dir.substr(0, dir.find_last_of(L"\\/") + 1);
+  for (const wchar_t* part : {L"reframework\\", L"data\\"}) {
+    dir += part;
+    CreateDirectoryW(dir.c_str(), nullptr);   // already there is fine
+  }
+  return dir + L"holster_slots.txt";
+}
+
+void ShowSlots() {   // with g_mu held
+  std::string line;
+  const std::string text = g_slots.Text();
+  for (size_t at = 0; at < text.size();) {
+    const size_t end = text.find('\n', at);
+    if (text[at] != '#') line += (line.empty() ? "" : " | ") + text.substr(at, end - at);
+    at = end + 1;
+  }
+  std::snprintf(g_slots_text, sizeof(g_slots_text), "%s", line.c_str());
+}
+
+void SaveSlots(const std::string& text) {   // without g_mu: a whole file or the old one, never half
+  const std::wstring file = SlotsFile(), tmp = file + L".tmp";
+  FILE* f = _wfopen(tmp.c_str(), L"wb");
+  const bool whole = f != nullptr && std::fwrite(text.data(), 1, text.size(), f) == text.size();
+  if (f != nullptr && std::fclose(f) == 0 && whole && MoveFileExW(tmp.c_str(), file.c_str(), MOVEFILE_REPLACE_EXISTING)) return;
+  REXGPU_INFO("[HOLSTER] the holster slots could NOT be written to the file: they hold for this run only");
+}
+
+void LoadSlots() {
+  std::string text;
+  if (FILE* f = _wfopen(SlotsFile().c_str(), L"rb")) {
+    char part[4096];
+    text.assign(part, std::fread(part, 1, sizeof(part), f));
+    std::fclose(f);
+  }
+  std::lock_guard<std::mutex> lock(g_mu);
+  const bool read = g_slots.Parse(text);
+  ShowSlots();
+  REXGPU_INFO("[HOLSTER] the ten slots {}: {}", read ? "from the file" : text.empty() ? "untouched (no file yet)" : "untouched (the file could not be read)",
+              g_slots_text);
+}
+
+// With g_mu held, the pad thread: asks the game thread for a weapon of inventory 0. Number 0 = the empty hands.
+void Ask(int32_t number, int32_t mag, int spot) {
+  g_want_spot.store(spot);
+  g_want_mag.store(mag);
+  g_want.store(number);
+}
+
+// With g_mu held: the right grip at a spot is decided. True = a gun was put in a slot (the file is to be written).
+bool Decide(const dkslot::Press& p) {
+  const char* length = p.is_long ? "long" : "short";
+  if (g_press_places) {
+    g_press_places = false;
+    const int slot = dkslot::Slot(p.spot, p.is_long);
+    if (!g_slots.Place(slot, g_waiting.number(), g_waiting.mag())) return false;
+    g_waiting.Drop();
+    ++g_placed;
+    ShowSlots();
+    SetText("the gun picked on the wheel now lives in slot %d (spot %d)", slot, p.spot);
+    if (g_log_ev < kLogMax) { ++g_log_ev; REXGPU_INFO("[HOLSTER] put in the {}, {} press. Now: {}", dkhol::SpotName(p.spot), length, g_slots_text); }
+    Ask(0, kAnyMag, p.spot);   // and it leaves the hand
+    return true;
+  }
+  int i = g_slots.Find(dkslot::Slot(p.spot, p.is_long), g_items, g_items_n, g_last_kinds);
+  if (i < 0) i = g_slots.Find(dkslot::Slot(p.spot, !p.is_long), g_items, g_items_n, g_last_kinds);   // the one gun this spot has to give
+  if (i >= 0) {
+    // the pistols share a number: that exact kind; every other gun by its number, the game's own call as before
+    Ask(g_items[i].number, g_items[i].number == dkcar::kPistolNumber ? g_items[i].mag : kAnyMag, p.spot);
+    return false;
+  }
+  ++g_refused;
+  const bool known = g_slots.Has(dkslot::Slot(p.spot, false)) || g_slots.Has(dkslot::Slot(p.spot, true));
+  SetText(known ? "right grip at spot %d: its gun is not carried (%d)" : "right grip at spot %d: an empty spot (%d)", p.spot, 0);
+  if (g_log_ev < kLogMax) { ++g_log_ev; REXGPU_INFO("[HOLSTER] right grip at the {}: {}", dkhol::SpotName(p.spot), known ? "its gun is not carried" : "an empty spot"); }
+  return false;
+}
+
 }  // namespace
 
 namespace dkhol {
 
-int SpotsRoom(const float head_p[3], const float head_q[4], float out[4][3], const char* keys[4], float* reach_m) {
-  static const char* const kKeys[dkhol::kSpots] = {"rhip", "rshoulder", "lshoulder", "lhip"};
+int SpotsRoom(const float head_p[3], const float head_q[4], float out[kSpots][3], const char* keys[kSpots], float* reach_m) {
   for (int k = 0; k < dkhol::kSpots; ++k) {
     dkhol::ToRoom(head_p, head_q, g_set.spot[k], out[k]);
-    keys[k] = kKeys[k];
+    keys[k] = dkslot::SpotKey(k);
   }
   *reach_m = g_set.enter_m;
   return dkhol::kSpots;
@@ -239,32 +333,35 @@ void RegisterVars() {
   static std::atomic<bool> done{false};
   if (done.exchange(true)) return;
   bridge_var("holster.on", BRIDGE_I32, &g_on, 1, "1 = the right grip at a body spot takes that spot's weapon out");
-  // 2026-12-11 (DRK-039, the Enhanced VR Presence port, step 2): the four spots' places and the reach, tunable (the app's
+  // 2026-12-11 (DRK-039, the Enhanced VR Presence port, step 2): the spots' places and the reach, tunable (the app's
   // Game tab keeps what is changed and puts it back at the next start). Metres from the head, turning with its left / right.
-  static const char* const kSpotVar[dkhol::kSpots] = {"rhip", "rshoulder", "lshoulder", "lhip"};
-  static const char* const kSpotSay[dkhol::kSpots] = {"the right hip spot", "the right shoulder spot", "the left shoulder spot", "the left hip spot (also the magazine pouch)"};
+  static const char* const kSpotSay[dkhol::kSpots] = {"the right hip spot", "the right shoulder spot", "the left shoulder spot", "the left hip spot (also the magazine pouch)",
+                                                      "the right back spot"};
   static char names[dkhol::kSpots][3][40], helps[dkhol::kSpots][3][120];
   for (int k = 0; k < dkhol::kSpots; ++k) {
     float* v[3] = {&g_set.spot[k].right_m, &g_set.spot[k].up_m, &g_set.spot[k].forward_m};
     const char* axis[3] = {"right", "up", "fwd"};
     const char* say[3] = {"to the right of the head (minus = left)", "above the head (minus = below: a hip is about -0.35)", "in front of the head (minus = behind)"};
     for (int a = 0; a < 3; ++a) {
-      std::snprintf(names[k][a], sizeof(names[k][a]), "holster.%s_%s", kSpotVar[k], axis[a]);
+      std::snprintf(names[k][a], sizeof(names[k][a]), "holster.%s_%s", dkslot::SpotKey(k), axis[a]);
       std::snprintf(helps[k][a], sizeof(helps[k][a]), "%s: metres %s", kSpotSay[k], say[a]);
       bridge_var(names[k][a], BRIDGE_F32, v[a], 1, helps[k][a]);
     }
   }
   bridge_var("holster.enter", BRIDGE_F32, &g_set.enter_m, 1, "the hand counts as in a spot this near it, metres");
   bridge_var("holster.leave", BRIDGE_F32, &g_set.leave_m, 1, "and stays in it until this far, metres");
-  bridge_var("holster.id0", BRIDGE_I32, &g_id[0], 1, "the right hip's weapon: the item's number (+ 320; pistols = 1; 0 = empty)");
-  bridge_var("holster.id1", BRIDGE_I32, &g_id[1], 1, "the right shoulder's weapon (item number; 0 = empty)");
-  bridge_var("holster.id2", BRIDGE_I32, &g_id[2], 1, "the left shoulder's weapon (item number; 0 = empty)");
-  bridge_var("holster.id3", BRIDGE_I32, &g_id[3], 1, "the left hip's weapon (item number; 0 = empty)");
-  bridge_var("holster.inside", BRIDGE_I32, &g_inside_shown, 0, "the spot the right hand is in: 0 right hip, 1 right shoulder, 2 left shoulder, 3 left hip, -1 none");
+  bridge_var("holster.long_ms", BRIDGE_I32, &g_long_ms, 1, "the right grip kept held this many ms at a spot = the long press");
+  bridge_var("holster.place_ms", BRIDGE_I32, &g_place_ms, 1, "a gun picked on the wheel waits this many ms for a holster (0 = guns cannot be put in one)");
+  bridge_var("holster.reset", BRIDGE_I32, &g_reset, 1, "1 = every slot as at the first start: a pistol at the right hip, the rest empty");
+  bridge_var("holster.waiting", BRIDGE_I32, &g_waiting_shown, 0, "1 = a gun picked on the wheel waits for its holster");
+  bridge_var("holster.placed", BRIDGE_U32, &g_placed, 0, "guns put in a slot this run");
+  bridge_var_str("holster.slots", g_slots_text, sizeof(g_slots_text), 0, "the ten slots: spot.press = number and magazine size (name)");
+  bridge_var("holster.inside", BRIDGE_I32, &g_inside_shown, 0, "the spot the right hand is in: 0 right hip, 1 right shoulder, 2 left shoulder, 3 left hip, 4 right back, -1 none");
   bridge_var("holster.d0", BRIDGE_F32, &g_dist_shown[0], 0, "the right hand's distance from the right hip spot (m)");
   bridge_var("holster.d1", BRIDGE_F32, &g_dist_shown[1], 0, "... from the right shoulder spot (m)");
   bridge_var("holster.d2", BRIDGE_F32, &g_dist_shown[2], 0, "... from the left shoulder spot (m)");
   bridge_var("holster.d3", BRIDGE_F32, &g_dist_shown[3], 0, "... from the left hip spot (m)");
+  bridge_var("holster.d4", BRIDGE_F32, &g_dist_shown[4], 0, "... from the right back spot (m)");
   bridge_var("holster.presses", BRIDGE_U32, &g_presses, 0, "right grip squeezes inside a spot");
   bridge_var("holster.equips", BRIDGE_U32, &g_equips, 0, "times the game was asked to equip a spot's weapon");
   bridge_var("holster.refused", BRIDGE_U32, &g_refused, 0, "asks not sent: the spot empty, the weapon not carried or already in hand");
@@ -277,6 +374,7 @@ void RegisterVars() {
   bridge_var("holster.left_hip", BRIDGE_F32, &g_left_hip_shown, 0, "the LEFT hand's distance from the left hip spot (m): the magazine pouch");
   bridge_var_str("holster.text", g_text, sizeof(g_text), 0, "the last holster event");
   bridge_var_str("holster.inv", g_inv, sizeof(g_inv), 0, "inventories 0 and 2: #number uid class flags2 [rounds/magazine +spare/most], * = in hand");
+  LoadSlots();
 }
 
 int CarriedKinds(dkcar::Kind* out, int max) {
@@ -297,12 +395,25 @@ bool WantKind(const dkcar::Kind& kind) {
   return true;
 }
 
-void NotePad(uint32_t b) {
+bool PickedOnWheel(const dkcar::Kind& kind) {
+  {
+    std::lock_guard<std::mutex> lock(g_mu);
+    if (kind.number > 0) g_waiting.Set(kind.number, kind.mag, NowMs());
+    else g_waiting.Drop();   // the empty hands
+  }
+  return WantKind(kind);
+}
+
+void NotePad(uint32_t b, float right_trigger) {
   RegisterVars();
   dkxr::HandSample h;
   if (g_on != 1 || !dkview::InLevelNow() || !dkxr::LastHands(&h) || (h.flags & 0x20u) == 0u) {
     std::lock_guard<std::mutex> lock(g_mu);
     g_inside_shown = -1;
+    g_press.Reset();
+    g_press_places = false;
+    if (!dkview::InLevelNow()) g_waiting.Drop();
+    g_waiting_shown = 0;
     return;
   }
   In in{};
@@ -320,23 +431,45 @@ void NotePad(uint32_t b) {
   }
   if (!lg && g_left_grip_was) dkreload::LeftGripReleased();
   g_left_grip_was = lg;
-  std::lock_guard<std::mutex> lock(g_mu);
-  const Out o = g_hol.Step(in, g_set);
-  g_inside_shown = o.inside;
-  for (int k = 0; k < kSpots; ++k) g_dist_shown[k] = o.dist_m[k];
-  if (o.pressed != kNoSpot) {
-    ++g_presses;
-    const int32_t id = g_id[o.pressed];
-    if (id == 0) {
-      ++g_refused;
-      SetText("right grip at spot %d: an empty spot (number %d)", o.pressed, id);
-      if (g_log_ev < kLogMax) { ++g_log_ev; REXGPU_INFO("[HOLSTER] right grip at the {}: an empty spot", SpotName(o.pressed)); }
-    } else {
-      g_want_spot.store(o.pressed);
-      g_want_mag.store(kAnyMag);
-      g_want.store(id);
+  std::string to_save;
+  {
+    std::lock_guard<std::mutex> lock(g_mu);
+    const Out o = g_hol.Step(in, g_set);
+    g_inside_shown = o.inside;
+    for (int k = 0; k < kSpots; ++k) g_dist_shown[k] = o.dist_m[k];
+    const int64_t now = NowMs();
+    if (g_reset != 0) {
+      g_reset = 0;
+      g_slots = dkslot::Table();
+      g_waiting.Drop();
+      ShowSlots();
+      to_save = g_slots.Text();
     }
+    if (right_trigger > kTriggerPulled) g_waiting.Drop();
+    const bool waits = g_waiting.On(now, g_place_ms);
+    g_waiting_shown = waits ? 1 : 0;
+    dkslot::PressIn pi;
+    pi.pressed = o.pressed;
+    pi.grip = in.grip;
+    pi.now_ms = now;
+    if (o.pressed != kNoSpot) {
+      ++g_presses;
+      g_press_places = waits;
+      dkcar::Item held;
+      for (int i = 0; i < g_items_n; ++i) if (g_items[i].held) held = g_items[i];
+      if (!waits && g_slots.LivesAt(o.pressed, held)) {   // the held gun's own spot: away at once
+        g_press.Reset();
+        pi.pressed = kNoSpot;
+        Ask(0, kAnyMag, o.pressed);
+      } else {
+        pi.two = waits || (g_slots.Find(dkslot::Slot(o.pressed, false), g_items, g_items_n, g_last_kinds) >= 0 &&
+                           g_slots.Find(dkslot::Slot(o.pressed, true), g_items, g_items_n, g_last_kinds) >= 0);
+      }
+    }
+    const dkslot::Press p = g_press.Step(pi, g_long_ms);
+    if (p.spot != kNoSpot && Decide(p)) to_save = g_slots.Text();
   }
+  if (!to_save.empty()) SaveSlots(to_save);
 }
 
 }  // namespace dkhol
@@ -456,6 +589,7 @@ REX_HOOK_RAW(sub_8211C540) {
   ctx.r3.u64 = saved_r3;
   ctx.lr = saved_lr;
   ++g_equips;
+  g_read_ms = 0;   // the readout at once, as after EquipUid: the next grip must know what is in hand
   {
     std::lock_guard<std::mutex> lock(g_mu);
     SetText(put_away ? "put number %d away (the game answered %d)" : "equipped number %d (the game answered %d)", want,
