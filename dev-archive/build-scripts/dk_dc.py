@@ -26,6 +26,7 @@ ROUNDS = 3                # journal closed with B this many times
 SWING_S = 6.0             # the hand kept on its circle
 CIRCLE_M, CIRCLE_HZ = 0.20, 1.5   # 1.9 m a second: about 2 world units a reading, the limit is 0.5
 WRITE_S = 0.006
+POLL_S = 0.1              # between two looks at a value the game is asked to change
 LEARN_S = 8.0             # held still: the pose must be back within this
 RIFLE, RIFLE_NUMBER = 3, 13   # give.item's number for the assault rifle, and the weapon's own
 fails = 0
@@ -60,7 +61,7 @@ def wait(b, name, want, secs):
     while time.time() < end:
         if num(b, name) == want:
             return True
-        time.sleep(0.1)
+        time.sleep(POLL_S)
     return num(b, name) == want
 
 
@@ -154,7 +155,7 @@ def test_still(b):
     while time.time() < end and back is None:
         if "lined up" in str(b.get("guns.lineup_text")):
             back = LEARN_S - (end - time.time())
-        time.sleep(0.1)
+        time.sleep(POLL_S)
     check(back is not None, "held still: the pose is back after %s s | %s" % ("%.1f" % back if back else "more than %.0f" % LEARN_S, b.get("guns.lineup_text")))
 
 
