@@ -29,7 +29,11 @@ import vb_input as I, vb_settings as S
 
 DEFAULT = ["g3", "g5", "g2", "g4", "g1", "g8", "g15", "g16", "w1"]
 ROW = dict(A.IS_TABLE)            # give number -> the gun's row in vr_gun_table.cpp
-ROW.update({8: 3, 17: 4})         # the revolver, the Mauser
+REVOLVER_GIVE, REVOLVER_ROW = 8, 3
+MAUSER_GIVE, MAUSER_ROW = 17, 4
+ROW.update({REVOLVER_GIVE: REVOLVER_ROW, MAUSER_GIVE: MAUSER_ROW})
+TAP_S = 0.12                      # how long one trigger tap is held
+SLIDE_TRAVEL = 1.6                # a slide's travel when the game does not say (hand units)
 PUMP_ROW = 6                      # the combat shotgun: racked by its pump
 SPARE_MAGS = 2
 BURST_S, GAP_S = 0.35, 0.15
@@ -87,7 +91,7 @@ def shoot_dry():
 def one_shot():
     before = n("reload.rounds")
     frame(AWAY, rtrig=1.0)
-    time.sleep(0.12)
+    time.sleep(TAP_S)
     frame(AWAY)
     time.sleep(WAIT_S)
     return before, n("reload.rounds")
@@ -145,7 +149,7 @@ def rack(row):
         time.sleep(WAIT_S)
         return "the pump (docked on zone %d)" % docked
     part = spot("part")
-    travel = T.num("slide.travel") or 1.6
+    travel = T.num("slide.travel") or SLIDE_TRAVEL
     frame(P.left_at(part))
     time.sleep(WAIT_S)
     frame(P.left_at(part), 1.0)

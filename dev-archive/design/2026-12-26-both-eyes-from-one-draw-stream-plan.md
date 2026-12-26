@@ -38,6 +38,13 @@ time), in both lights. Answers wanted:
 Also in the headset's real size if the simulator's differs. Output: one note with the tables; this plan's later stages
 are then put in order by size of gain.
 
+**Prepared 2026-12-26, no game run** (`modding-notes/2026-12-26e-drk-073-preparations-pass-ledger-eye-matrix-sdk-map.md`):
+the per-pass counter is SDK patch 23 (the pass ledger), built into test folder `build-test-b108-ledger`; the reader is
+`dk_passes.py` (`eyes` answers question 2, `reads` question 3, `compare` question 1); question 4 is answered from the
+old static read (finished matrices in `c0`-`c3`), which is why stage 2's correction is one matrix per eye, proved in
+numbers in `sdk-patches/prep-one-stream/`. The exact run and what each outcome means: that note, section 3.
+What of the job is universal: `2026-12-26-one-stream-stereo-what-is-universal.md`.
+
 ## Stage 1: stop drawing eye-independent passes twice (inside today's design)
 
 The second eye's draw step skips what stage 0 found to be the same for both eyes and uses the first eye's result. No
