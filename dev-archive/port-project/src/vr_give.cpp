@@ -56,6 +56,19 @@ constexpr uint32_t kStackAlignMask = 0xFFFFFFF0u;
 constexpr int64_t kGapMs = 250;                   // one item, then the game runs a while
 constexpr int64_t kStartDelayMs = 4000;           // DK_GIVE: this long after a new character is first met in a level
 constexpr int kLogMax = 60;
+// The Darkness powers (2026-12-26, `[ID DRK-068]`): what the cheat `giveall` and `givedarknesslevel5` write, all in the
+// character's ClientData [inferred-static 2026-12-26, sub_82126828 at 0x82127908 .. 0x821279A4 and 0x82127A90]:
+constexpr uint32_t kCdDirty = 7076u;              // u32: the "send this again" bits of the fields below
+constexpr uint32_t kCdPowersOff = 7164u;          // u8: giveall clears it when set (dirty bit 16); its meaning was not read
+constexpr uint32_t kCdEnergy = 7656u;             // u8: giveall sets it to the byte at + 8553 (dirty bit 256)
+constexpr uint32_t kCdPowersShown = 7659u;        // u8: giveall copies + 7660 into it (dirty bit 256)
+constexpr uint32_t kCdPowersOwned = 7660u;        // u8: giveall ORs 63 into it = six powers (dirty bit 256)
+constexpr uint32_t kCdLevelPoints = 7672u;        // u16 (the level object at + 7668, its + 4): 0 / 15 / 55 / 110 / 180 = level 1 .. 5
+constexpr uint32_t kCdEnergyMax = 8553u;          // u8: (level + 1) * 20 with the level counted from 0 (dirty bit 16384)
+constexpr uint8_t kAllPowers = 63u;
+constexpr uint16_t kLevel5Points = 180u;
+constexpr uint8_t kLevel5Energy = 100u;
+constexpr uint32_t kDirtyOff = 16u, kDirtyPowers = 256u, kDirtyEnergyMax = 16384u;
 
 const std::string g_env = [] { const char* e = std::getenv("DK_GIVE"); return std::string(e ? e : ""); }();
 int32_t g_item = -1;                              // give.item: a table number to give (-1 = none)
@@ -67,6 +80,37 @@ bool g_vars = false;
 int g_log = 0;
 dkgive::Once g_env_once;                          // the Jackies (RPG objects) met this level; DK_GIVE queued once for each
 dkgive::Queue g_queue;
+// give.powers: 1 = every Darkness power and Darkness level 5, kept so for each Jackie that ticks. Testing only (DK_POWERS=1).
+int32_t g_powers = [] { const char* e = std::getenv("DK_POWERS"); return (e != nullptr && e[0] == '1') ? 1 : 0; }();
+int32_t g_powers_writes = 0;
+char g_powers_text[160] = "not asked";
+
+// Writes only what differs, as the game's own cheat does, so a tick with nothing to do costs a few reads.
+void PowersTick(uint8_t* base, uint32_t chr) {
+  const uint32_t cd = REX_LOAD_U32(chr + kCharClientData);
+  if (cd == 0u) return;
+  uint32_t dirty = 0u;
+  const uint8_t owned = static_cast<uint8_t>(REX_LOAD_U8(cd + kCdPowersOwned));
+  const uint8_t all = static_cast<uint8_t>(owned | kAllPowers);
+  if (owned != all) { REX_STORE_U8(cd + kCdPowersOwned, all); dirty |= kDirtyPowers; }
+  if (static_cast<uint8_t>(REX_LOAD_U8(cd + kCdPowersShown)) != all) { REX_STORE_U8(cd + kCdPowersShown, all); dirty |= kDirtyPowers; }
+  if (static_cast<uint16_t>(REX_LOAD_U16(cd + kCdLevelPoints)) < kLevel5Points) REX_STORE_U16(cd + kCdLevelPoints, kLevel5Points);
+  if (static_cast<uint8_t>(REX_LOAD_U8(cd + kCdEnergyMax)) < kLevel5Energy) {
+    REX_STORE_U8(cd + kCdEnergyMax, kLevel5Energy);
+    REX_STORE_U8(cd + kCdEnergy, kLevel5Energy);   // filled once, when the top rises; after that the game spends it as always
+    dirty |= kDirtyEnergyMax | kDirtyPowers;
+  }
+  if (static_cast<uint8_t>(REX_LOAD_U8(cd + kCdPowersOff)) != 0u) { REX_STORE_U8(cd + kCdPowersOff, 0u); dirty |= kDirtyOff; }
+  if (dirty == 0u) return;
+  REX_STORE_U32(cd + kCdDirty, REX_LOAD_U32(cd + kCdDirty) | dirty);
+  ++g_powers_writes;
+  std::snprintf(g_powers_text, sizeof(g_powers_text), "written %d times; last: owned %02X -> %02X, bits %X", g_powers_writes,
+                owned, all, dirty);
+  if (g_log < kLogMax) {
+    ++g_log;
+    REXGPU_INFO("[GIVE] the Darkness powers: owned {:02X} -> {:02X}, level 5, dirty bits {:X} (client data {:08X})", owned, all, dirty, cd);
+  }
+}
 
 int64_t NowMs() {
   return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
@@ -114,6 +158,9 @@ void RegisterVars() {
   bridge_var("give.answer", BRIDGE_I32, &g_answer, 0, "what the game answered to the last one (-1 = none yet)");
   bridge_var("give.waiting", BRIDGE_I32, &g_waiting, 0, "items still waiting their turn");
   bridge_var_str("give.text", g_text, sizeof(g_text), 0, "the last give event");
+  bridge_var("give.powers", BRIDGE_I32, &g_powers, 1, "test: 1 = every Darkness power and Darkness level 5 (DRK-068); 0 = leave the game's own");
+  bridge_var("give.powers_writes", BRIDGE_I32, &g_powers_writes, 0, "times the powers had to be written");
+  bridge_var_str("give.powers_text", g_powers_text, sizeof(g_powers_text), 0, "the last powers write");
 }
 
 void GameTick(PPCContext& ctx, uint8_t* base, uint32_t chr) {
@@ -127,6 +174,7 @@ void GameTick(PPCContext& ctx, uint8_t* base, uint32_t chr) {
   // 2026-12-03 (b075): the b074 run gave the 10 names to whichever Jackie ticked next (half each). Every name now
   // carries its Jackie (the RPG object) and waits for that one's tick; the live give.* go to every Jackie met.
   const uint32_t key = REX_LOAD_U32(chr + kCharRpg);
+  if (g_powers == 1 && dkview::InLevelNow()) PowersTick(base, chr);
   if (!dkview::InLevelNow()) {
     g_env_once.Clear();
   } else if (g_env_once.First(key) && !g_env.empty()) {

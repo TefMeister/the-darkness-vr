@@ -72,7 +72,8 @@ $env:DK_VR_EXPOSURE = "0"   # 2026-11-06: the game's auto exposure off; with it 
 # 2026-12-03 (b071): the two-hand aim keeps the front grip under the barrel (b070 aimed about 8 degrees low)
 # 2026-12-03 (b075, DRK-024): the five long guns (combat + riot shotgun, assault rifle, SMG, tactical) handed to Jackie 4 s into
 # every level by the game's own pickup (testing only: the unlock rule). "" = off; "all" = all 14 guns. Live: give.item / give.set
-$env:DK_GIVE = "long"
+# 2026-12-26 (b106): a start script that set its own list first (dk_vr_headset_mansion.ps1: "all") keeps it.
+if (-not $env:DK_GIVE) { $env:DK_GIVE = "long" }
 $env:DK_VR_HEADS = "1"
 Remove-Item Env:XR_RUNTIME_JSON -ErrorAction SilentlyContinue
 $p = Start-Process -FilePath (Join-Path $PSScriptRoot "darknessrecomp.exe") -WorkingDirectory $PSScriptRoot -PassThru
