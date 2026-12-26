@@ -12,7 +12,7 @@ port: we built our own, with the open ReXGlue toolkit and files from a disc we o
 ## Where it stands
 
 <!-- where it stands: copied by Lanes from the front page's row; change the row, not this line -->
-**Newest (2026-12-26):** Ten holster slots take any gun you carry, the Darkness Guns included, at either hip, either shoulder or the right back, with a short or a long squeeze; the gun wheel opens by holding B, and every pistol stays on it (the game used to tuck one away as a hidden left-hand gun). Black is real black in menus, films and the journal, and the water's reflections sit where they belong. Every campaign gun passes its checks: the long guns aim from both hands, each slide, handle, pump and magazine moves with the hand that pulls it, and Jackie's body follows you the Village way (port b105, checked on the pretend headset, not yet worn).
+**Newest (2026-12-26):** Every gun can now be reloaded by hand in the test build: ammunition taken from the left hip, loaded into the gun, and a rack after running dry. Ten holster slots take any gun you carry, the Darkness Guns included, with a short or a long squeeze, and the gun wheel opens by holding B. The long guns aim from both hands, each slide, handle, pump and magazine moves with the hand that pulls it, and Jackie's body follows you the Village way. Black is real black in menus, films and the journal (port b108, checked on the pretend headset, not yet worn).
 <!-- /where it stands -->
 
 ## What is here
