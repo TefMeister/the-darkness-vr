@@ -181,7 +181,14 @@ def one(what):
         T.bridge("set", "give.select", "0")
         T.bridge("set", "give.item", what[1:])
         time.sleep(2.0)
+        if row is not None and row >= 0:      # the second one may have changed what is in the hand
+            A.take_right_one(row)
+            time.sleep(2.0)
     time.sleep(WAIT_S)
+    if n("gunmodel.gun") != row or n("reload.covered") != 1:
+        T.check(False, "1  the gun stayed in the right hand and is covered (now table row %d, covered %d): the level took it away?" % (n("gunmodel.gun"), n("reload.covered")))
+        return
+    kind, load, size = n("reload.kind"), n("reload.load"), n("reload.size")
     reserve = n("reload.game_mags") if kind == 2 else n("reload.spares")
     T.check(n("reload.covered") == 1 and load in (1, 2) and reserve > 0,
             "1  covered by the hand reload: reserve kind %d, loads the %s way, size %d, reserve %d" % (kind, {1: "magazine", 2: "loose ammunition"}.get(load, "?"), size, reserve))
