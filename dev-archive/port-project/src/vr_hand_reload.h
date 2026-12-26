@@ -20,6 +20,9 @@ void Seated();
 void Racked();
 // A magazine is in the left hand (then only the well can catch the hand).
 bool MagazineInHand();
+// 2026-12-26 (DRK-069): what the left hand holds is loose ammunition for a rounds gun (shells, a clip): it goes in the
+// moment the hand reaches the loading zone (vr_one_gun.cpp calls Seated), with no docking there.
+bool LooseAmmoInHand();
 // The trigger is held back: the last round held, or a rack due.
 bool HoldFire();
 // 2026-12-02, what is SEEN (vr_gun_model.cpp, vr_gun_parts.cpp): the slide is locked back (the same two states);

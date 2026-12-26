@@ -45,7 +45,7 @@ struct ZoneDef {
   bool on;            // the gun has this zone at all (shown, tunable)
   bool live;          // it takes the hand now
   float at[3];        // where, in the model's own space (x along the barrel, y side, z up), world units
-  float r;            // its reach, world units
+  float r;            // its reach, world units (a hand_space gun: r > 0 = `at` is its own spot around the right hand, {right, back, up})
   const char* label;  // what the part is on this gun ("front grip", "pump", "bolt", ...)
 };
 
@@ -58,6 +58,16 @@ struct Parts {
   float mag_len;              // that far and it is clear of the gun: its own length, world units
 };
 
+// 2026-12-26 (DRK-069, Tefa: "each of the guns in the game can be manually reloaded, has a mag in the pouch and the
+// racking works"): HOW A GUN IS LOADED BY HAND.
+//   kLoadMagazine  B ejects its magazine (or drum); a fresh one comes from the left hip with the left grip and is pushed home
+//                  in the well zone.
+//   kLoadRounds    nothing comes out of the gun. Loose ammunition (shells, a clip, a handful of rounds) comes from the left
+//                  hip and goes in the moment the hand reaches the loading zone: no docking there (Tefa 2026-12-25, shotguns:
+//                  "ammo in the loading zone = the animation finishes"). B stays the game's own reload.
+// A gun shot dry wants a rack after it only when it has a part the hand can rack (RackLive).
+enum Load : int { kLoadNone = 0, kLoadMagazine = 1, kLoadRounds = 2 };
+
 struct Gun {
   const char* file;           // the model file in models\weapons\ (the reader's name for it)
   const char* name;           // in plain words
@@ -69,13 +79,18 @@ struct Gun {
   ZoneDef zone[kZones];
   float fore_x[2];            // a long gun's fore-end along x: the left hand may hold it anywhere between (0, 0 = not long)
   Parts parts;
+  Load load;                  // how the hand loads it (kLoadNone = the game's own reload)
+  const char* ammo;           // what comes from the hip, in plain words
 };
 
 int Count();
-// 2026-12-23 (DRK-027, port b094): is this gun loaded by OUR hand reload (vr_hand_reload.cpp: the last round held back, B
-// ejects, a magazine from the hip pushed home, a rack)? A magazine pistol whose magazine the hand can change: the 1911, the
-// .50, the SO2. Every other gun keeps the game's own reload until its hand reload is built.
+// Is this gun loaded by OUR hand reload (vr_hand_reload.cpp: the last round held back, ammunition from the hip, a rack)?
+// 2026-12-23 (b094): the three magazine pistols. 2026-12-26 (b107, DRK-069): every gun of the table.
 bool HandLoaded(int gun);
+Load LoadOf(int gun);                         // kLoadNone outside the table
+// The hand can rack it: its slide / handle / bolt zone takes the hand, or it is a pump gun whose pump does.
+bool RackLive(int gun);
+bool PumpRacks(int gun);                      // the rack is a stroke of the pump (the front grip)
 const Gun& At(int i);
 // Which gun a drawn skeleton is: its bone count and every bone's pivot (pivots[b] for b < nodes). -1 = none of them.
 int Find(int nodes, const float pivots[][3]);

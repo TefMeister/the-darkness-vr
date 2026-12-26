@@ -51,6 +51,7 @@ extern "C" {
 #include "vr_one_gun.h"
 #include "vr_hand_still.h"
 #include "vr_part_move_logic.h"
+#include "vr_pump_logic.h"
 #include "vr_two_hand_logic.h"
 
 namespace {
@@ -150,6 +151,10 @@ float g_key_shown[3] = {}, g_key_turn_shown = 0.0f;   // the keys' place at the 
 uint32_t g_move_solves = 0;
 float g_hand_off_shown[3] = {};                  // where the move put the hand from its zone's middle: right, back, up (world units)
 int g_kind_now = dkgt::kUnknown;                 // the gun in hand's kind (kUnknown = not in the table: the pistols' rules)
+// 2026-12-26 (DRK-069): a pump gun racked by a stroke of its pump (vr_pump_logic.h); loose ammunition seated on reach
+dkpump::Pump g_pump;
+uint32_t g_pump_racks = 0, g_reach_seats = 0;
+bool g_loose_was_in = false;
 
 // ---- who asks (a test readout, 2026-11-29 /lm: both pistols were still drawn in the first run) ----
 struct Caller { uint32_t lr; uint32_t n[3]; };   // n: record A, record B, anything else
@@ -273,6 +278,8 @@ void RegisterVars() {
   bridge_var("guns.well_y", BRIDGE_F32, &g_eff.spot[dkparts::kWell][1], 0, "... along the barrel (+ = back)");
   bridge_var("guns.well_z", BRIDGE_F32, &g_eff.spot[dkparts::kWell][2], 0, "... along the gun's up");
   bridge_var("guns.live", BRIDGE_I32, &g_live_shown, 0, "which zones take the hand on the gun in hand: bit 0 front grip, bit 1 slide / handle, bit 2 magazine");
+  bridge_var("pump.racks", BRIDGE_U32, &g_pump_racks, 0, "racks by a stroke of the pump (LG on the pump, LT closed, pulled back and let go)");
+  bridge_var("well.reach_seats", BRIDGE_U32, &g_reach_seats, 0, "shells / clips / rounds that went in on reaching the loading zone");
   bridge_var("moves.on", BRIDGE_I32, &g_moves_on, 1, "1 = a part's move (Enhanced VR Presence's slider, or a real pull) keys the hand along it (DRK-039)");
   bridge_var("moves.pump_travel", BRIDGE_F32, &g_pump_travel, 1, "how far a pump's stroke takes the hand back (world units)");
   bridge_var("moves.which", BRIDGE_I32, &g_part_which, 0, "the move in use at the last hand solve: 0 rack, 1 the magazine's pull, 2 a hold key, -1 none");
@@ -524,12 +531,20 @@ bool DockStep(bool gun_held, uint32_t serial, const float right_pt[3], const flo
       g_eff_live[z] = g_eff_on[z] && (g == nullptr || g->zone[z].live);
       if (g_eff_live[z]) g_live_shown |= 1 << z;
       if (!g_eff_on[z] || (g != nullptr && !g->zone[z].live)) in.off |= 1u << z;
+      // 2026-12-26 (DRK-069): a gun held like a pistol with a zone of its own around the right hand (the revolver's
+      // cylinder, the Mauser's clip); zones.json's own entry still wins
+      if (g != nullptr && g->hand_space && g->zone[z].on && g->zone[z].r > 0.0f) {
+        if (!g_own_spot[z]) std::memcpy(s.spot[z], g->zone[z].at, sizeof(s.spot[z]));
+        if (!g_own_r[z]) s.reach[z] = g->zone[z].r;
+      }
       if (!g_placed || !g->zone[z].on) continue;
       dkgt::ToHand(rel, g->zone[z].at, g_model_spot[z]);
       g_model_r[z] = g->zone[z].r;
       if (!g_own_spot[z]) std::memcpy(s.spot[z], g_model_spot[z], sizeof(s.spot[z]));
       if (!g_own_r[z]) s.reach[z] = g->zone[z].r;
     }
+    // 2026-12-26 (DRK-069): a rounds gun's loading zone takes no hand; what the hand brings goes in on reach (below)
+    if (g != nullptr && g->load == dkgt::kLoadRounds) in.off |= 1u << dkparts::kWell;
     float bmin = 0.0f, bmax = 0.0f;
     if (g_placed && dkgt::ForeRange(*g, rel, &bmin, &bmax)) {
       // the fore-end the left hand slides along, from the model: its own spot moved by the window shifts it with it
@@ -559,6 +574,29 @@ bool DockStep(bool gun_held, uint32_t serial, const float right_pt[3], const flo
   const dkparts::Out o = g_dock.Step(in, s);
   if (o.racked) dkreload::Racked();
   if (o.seated) dkreload::Seated();
+  // 2026-12-26 (DRK-069): shells, a clip or loose rounds in the left hand: in the gun the moment the hand is within the
+  // loading zone's reach (once per entry)
+  {
+    const bool loose_in = gun_held && g_eff_live[dkparts::kWell] && o.dist[dkparts::kWell] <= s.reach[dkparts::kWell] && dkreload::LooseAmmoInHand();
+    if (loose_in && !g_loose_was_in) {
+      dkreload::Seated();
+      ++g_reach_seats;
+      REXGPU_INFO("[DOCK] ammunition brought to the loading zone: in ({}; {:.1f} units from its middle)", g_reach_seats, o.dist[dkparts::kWell]);
+    }
+    g_loose_was_in = loose_in;
+  }
+  // the pump's stroke: LG docked on the pump, LT closed, the left hand nearer the right one along the barrel
+  bool pump_on = false;
+  {
+    pump_on = gun_held && dkgt::PumpRacks(g_gun_shown) && o.zone == dkparts::kGrip && in.trigger;
+    float back = 0.0f;
+    for (int i = 0; i < 3; ++i) back += (in.left_pt[i] - right_pt[i]) * right_ax[dkparts::kBack][i];
+    if (g_pump.Step(pump_on, back, g_pump_travel)) {
+      dkreload::Racked();
+      ++g_pump_racks;
+      REXGPU_INFO("[DOCK] the pump racked by hand (rack {})", g_pump_racks);
+    }
+  }
   // 2026-12-03 (DRK-025): B pressed: the left hand catches the magazine when LG is held and the hand is docked on the
   // well, or free within kEjectCatchScale x the well's reach (decided now, at the press: Village 2026-11-07). Docked on
   // the front grip or the slide, or LG not held: it falls.
@@ -591,7 +629,8 @@ bool DockStep(bool gun_held, uint32_t serial, const float right_pt[3], const flo
   // the zone and the pull, before the hand's target is handed back. Who pulls: the app (its hand on the move's own
   // zone: step / steps), else the hand (a real pull of the slide: how far it is back). Then the keys at that frame
   // shift and turn the hand on the part. With no keys in the file the shift is zero and the turn none.
-  float slide_back = RackZone() == dkparts::kGrip ? 0.0f : o.slide_back;   // a pump is drawn back by the app's move only (b093)
+  // a pump is drawn back by the app's move (b093) or by the hand's own stroke (b107)
+  float slide_back = RackZone() == dkparts::kGrip ? (pump_on ? g_pump.pulled() : 0.0f) : o.slide_back;
   float hand_pt[3], hand_ax[3][3];
   for (int i = 0; i < 3; ++i) {
     hand_pt[i] = o.left_pt[i];

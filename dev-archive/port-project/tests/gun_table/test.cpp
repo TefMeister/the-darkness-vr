@@ -67,8 +67,8 @@ int main() {
   Check(pistols_as_before, "the magazine pistols keep the worn spots and their live slide and well");
   bool rev = false;
   for (int i = 0; i < dkgt::Count(); ++i)
-    if (dkgt::At(i).kind == dkgt::kRevolver) rev = !dkgt::At(i).zone[1].on && !dkgt::At(i).zone[2].on;
-  Check(rev, "the revolver: a grip handle, no slide, no magazine well (RE8)");
+    if (dkgt::At(i).kind == dkgt::kRevolver) rev = !dkgt::At(i).zone[1].on && dkgt::At(i).zone[2].live && dkgt::At(i).load == dkgt::kLoadRounds;
+  Check(rev, "the revolver: a grip handle, no slide, rounds in at the cylinder (2026-12-26)");
   // 2026-12-22 (Tefa: "switch them on"; the SMG "two hands like the rifles")
   bool handles_live = true, smg_range = false;
   for (int i = 0; i < dkgt::Count(); ++i) {
@@ -203,14 +203,21 @@ int main() {
     Check(well_zone, "every pistol whose magazine zone takes the hand has a magazine that moves");
     Check(way, "every magazine's way out points down, one unit long, and is longer than 2 units");
     Check(pivots, "the pistols' parts are the bones whose pivots tell the gun");
-    int ours = 0;
-    bool right = true;
+    int ours = 0, mags = 0, loose = 0;
+    bool right = true, racks = true;
     for (int i = 0; i < dkgt::Count(); ++i) {
+      const dkgt::Gun& g = dkgt::At(i);
       if (!dkgt::HandLoaded(i)) continue;
       ++ours;
-      if (dkgt::At(i).nodes > 5 || dkgt::At(i).kind != dkgt::kPistol) right = false;
+      if (g.load == dkgt::kLoadMagazine) { ++mags; if (g.parts.magazine < 0 || !g.zone[2].live) right = false; }
+      if (g.load == dkgt::kLoadRounds) { ++loose; if (!g.zone[2].live || g.ammo == nullptr) right = false; }
+      if (g.kind == dkgt::kRevolver && dkgt::RackLive(i)) racks = false;
+      if (g.kind != dkgt::kRevolver && !dkgt::RackLive(i)) racks = false;
+      if (dkgt::PumpRacks(i) != (g.kind == dkgt::kPumpShotgun)) racks = false;
     }
-    Check(ours == 3 && right, "our hand reload covers three guns: the 1911, the .50 and the SO2");
+    Check(ours == dkgt::Count() && right, "our hand reload covers every gun of the table (2026-12-26, DRK-069)");
+    Check(mags == 7 && loose == 4, "seven magazine guns (B ejects), four loaded with loose ammunition");
+    Check(racks, "every gun but the revolver can be racked by hand; only the combat shotgun by its pump");
     Check(!dkgt::HandLoaded(-1) && !dkgt::HandLoaded(dkgt::Count()), "and no gun outside the table");
   }
   std::printf("PASSES=%d FAILS=%d\n", g_pass, g_fail);

@@ -238,7 +238,13 @@ int NotePad(uint32_t b, bool xr_ok, bool in_level) {
   if (r.open != kClosed) {
     int lit = g_look.lit;
     if (g_force_lit != -2) lit = g_force_lit;
-    else if (have && (h.flags & 0x200u) != 0u) lit = SliceAt(g_place, h.aim[1], g_look.count, g_set);
+    else {
+      // 2026-12-26 (DRK-072, Tefa in the headset on b106: "darkness powers wheel things need to be chosen with Y held and
+      // chosen with left controller"): Y is on the left controller, so the powers wheel is pointed at with the LEFT one
+      // (aim[0], flag 0x100); the gun wheels stay with the right (aim[1], flag 0x200).
+      const int hand = r.open == kPowers ? 0 : 1;
+      if (have && (h.flags & (hand == 0 ? 0x100u : 0x200u)) != 0u) lit = SliceAt(g_place, h.aim[hand], g_look.count, g_set);
+    }
     if (!Usable(lit)) lit = -1;
     if (lit != g_look.lit) { g_look.lit = lit; Show(true); }
   }

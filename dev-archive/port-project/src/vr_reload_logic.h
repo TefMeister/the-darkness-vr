@@ -35,12 +35,15 @@ class Reload {
   enum EjectResult { kNoMagazine = 0, kFell = 1, kToHand = 2 };
   EjectResult Eject(int counted, bool catch_it);
   // The left grip squeezed at the left hip. True = a magazine is now in the left hand.
-  bool TakeMagazine(bool spare_carried);
+  // drops_old (2026-12-26, DRK-069): the magazine in the gun drops out as the new one is taken (a magazine gun); false =
+  // the gun keeps what is in it (shells, a clip, loose rounds: nothing comes out of such a gun).
+  bool TakeMagazine(bool spare_carried, bool drops_old = true);
   // The left grip let go while holding one (not seated): it is dropped.
   void DropMagazine();
   // The hand pushed a magazine home in the well. True = it went in. A fresh one (from the hip) asks the game thread for
   // its fill (TakeSwapRequest); the gun's own one, put back, keeps its rounds and asks for nothing.
-  bool Seat();
+  // rack_live (2026-12-26): the hand can rack this gun; one that cannot (a revolver) owes no rack after an empty reload.
+  bool Seat(bool rack_live = true);
   // A full rack by hand.
   void Rack() { rack_due_ = false; }
   // The weapon in the right hand changed to another kind (holster): its own state starts clean.
@@ -49,6 +52,7 @@ class Reload {
   // Held: empty, a rack due, or the magazine out and the chamber already fired.
   bool HoldFire() const { return empty_ || rack_due_ || (!gun_magazine_ && !chamber_); }
   bool Empty() const { return empty_; }
+  bool HeldRound() const { return held_round_; }   // the game's count holds one round that is not really there
   bool RackDue() const { return rack_due_; }
   bool MagazineInHand() const { return magazine_; }
   // 2026-12-02, the magazine SEEN (vr_gun_model.cpp): one sits in the gun until a new one is taken from the hip (the

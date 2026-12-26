@@ -3,11 +3,11 @@
 
 namespace dkrl {
 
-bool Reload::TakeMagazine(bool spare_carried) {
+bool Reload::TakeMagazine(bool spare_carried, bool drops_old) {
   if (!magazine_ && spare_carried) {
     magazine_ = true;
     own_ = false;
-    if (gun_magazine_) {          // the old one drops out of the gun as the new one is taken
+    if (gun_magazine_ && drops_old) {          // the old one drops out of the gun as the new one is taken
       gun_magazine_ = false;
       chamber_ = !empty_ && !rack_due_;
       ++drops_;
@@ -43,7 +43,7 @@ void Reload::DropMagazine() {
   own_ = false;
 }
 
-bool Reload::Seat() {
+bool Reload::Seat(bool rack_live) {
   if (!magazine_) return false;   // an empty hand pushed into the well: nothing
   magazine_ = false;
   gun_magazine_ = true;
@@ -51,7 +51,7 @@ bool Reload::Seat() {
     own_ = false;
     if (empty_ && own_rounds_ > 0) {   // the chamber was fired: rounds below it again, a rack is due
       empty_ = false;
-      rack_due_ = true;
+      rack_due_ = rack_live;
     }
     chamber_ = true;
     return true;
@@ -59,7 +59,7 @@ bool Reload::Seat() {
   swap_ = true;
   held_round_at_seat_ = held_round_;
   held_round_ = false;
-  if (empty_) rack_due_ = true;   // the slide was locked back: the new magazine needs a rack
+  if (empty_) rack_due_ = rack_live;   // the slide was locked back: the new magazine needs a rack
   empty_ = false;
   chamber_ = true;
   return true;
