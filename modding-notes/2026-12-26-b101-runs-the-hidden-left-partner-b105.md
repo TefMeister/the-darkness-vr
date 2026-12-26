@@ -75,7 +75,7 @@ the wheel, a 12-round gun hidden beside the .50).
 One line failed once and is NOT explained: in the `leave` run, started seconds after the level was live, the first
 wheel pick of the assault rifle left the hand empty ("B held, aimed, let go: (13, 20) in hand (0, 0)"); the same line
 passed in the eight other runs of tonight (b101 three, b102 to b105 five). The rifle's number is not one the hook
-touches. Lead `[hypothesis]`: the first weapon asked for right after a level starts (F-364's family).
+touches. What that run's log shows `[measured, n=1]`: the wheel named the rifle ("slice 4 = Assault rifle"), no equip line followed, and for the next seconds the two player-kind characters of the level's start disagreed: one held model 1021 (the rifle), the other model 0. Lead `[hypothesis]`: in the level's first seconds (the boat film) two Jackies are live, the readout was of the one and the gun went to the other (F-364's family). A check should wait about 20 s after the level is live.
 **Installed as `build-home-xr-b105`**, saved `DRK-066/v0.1.0-b081`, 03:42. `build-home-xr-b101` stays beside it.
 
 ## 4. Port b100: the memory uploads moved in front of the draws (DRK-011) `[measured 2026-12-26, simulator, n=1 each]`
