@@ -91,6 +91,7 @@ def test_slots(b, leave):
     print("DRK-063 / DRK-064: any gun in any slot, short and long", flush=True)
     D.frame()
     b.set("holster.reset", "1")
+    b.set("holster.place_ms", "10000")   # 2026-12-26: a dk_dc.py that stopped half way left 0 here: 17 lines failed for nothing
     time.sleep(D.SETTLE_S)
     D.check(FIRST in text(b, "holster.slots"), "the first start: %s" % text(b, "holster.slots"))
     b.set("holster.want", "0")

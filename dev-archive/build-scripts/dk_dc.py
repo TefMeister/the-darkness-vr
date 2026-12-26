@@ -221,9 +221,16 @@ def test_pistols(b):
         return check(False, "NOT TESTED: only %d kind(s) of pistol carried" % len(pistols))
     for kind in pistols + pistols[:1]:
         name = NAMES.get(kind[1], "magazine %d" % kind[1])
+        if kind not in slices(b):   # 2026-12-26: the game took it as the hidden left partner (inventory 2)
+            check(False, "the wheel's %s: it left the carried list | %s" % (name, b.get("holster.inv")))
+            continue
         pick(b, kind)
         check(in_hand(b) == kind, "the wheel's %s: in hand %s | %s" % (name, in_hand(b), b.get("wheel.text")))
         spares = sum(1 for n, _, mag, held in bag(b) if (n, mag) == kind and not held)
+        # 2026-12-26 (DRK-066, port b103): the hidden left gun (inventory 2, its number + 512) of the same kind counts too
+        left = str(b.get("holster.inv")["holster.inv"]).split("|")[1:2]
+        spares += sum(1 for m in re.finditer(r"#(\d+) uid -?\d+ class \d+ f2 0x[0-9A-F]+ \[-?\d+/(-?\d+)", left[0] if left else "")
+                      if (int(m[1]) & ~512, int(m[2])) == kind)
         check((num(b, "reload.spares") or 0) <= spares, "its spares are its own kind only: %s (carried: %d)" % (num(b, "reload.spares"), spares))
     last = pistols[-1]
     pick(b, last)
@@ -243,6 +250,8 @@ def main(argv):
             for what in todo:
                 {"b": test_b, "two": test_two, "still": test_still, "pistols": test_pistols}[what](b)
         finally:
+            if b.request("get holster.place_ms").ok:   # 2026-12-26: never leave the pistols part's 0 behind
+                b.set("holster.place_ms", "10000")
             I.write(I.Input().mode(poses="pass", buttons="pass"))
     print("%d failed" % fails)
     return 1 if fails else 0

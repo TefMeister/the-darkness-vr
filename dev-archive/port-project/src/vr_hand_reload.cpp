@@ -73,6 +73,7 @@ float g_eject_well_dist = -1.0f;
 std::mutex g_mu;
 dkrl::Reload g_r;
 uint32_t g_item = 0, g_number = 0, g_last_number = 0, g_last_item = 0, g_spare_item = 0;
+int g_spare_keeps = 0;   // rounds the spare never gives away: 1 for the hidden left gun (DRK-066)
 int32_t g_spares = 0;
 int32_t g_empty_shown = 0, g_rack_shown = 0, g_mag_shown = 0, g_own_shown = 0, g_chamber_shown = 1;
 uint32_t g_held_back = 0, g_swaps = 0, g_mags = 0, g_refused = 0, g_moved = 0;
@@ -138,11 +139,12 @@ void RegisterVars() {
   bridge_var_str("reload.text", g_text, sizeof(g_text), 0, "the hand reload's last event");
 }
 
-void NoteHeld(uint32_t item, uint32_t number, int spares, uint32_t spare_item) {
+void NoteHeld(uint32_t item, uint32_t number, int spares, uint32_t spare_item, int spare_keeps) {
   RegisterVars();
   std::lock_guard<std::mutex> lock(g_mu);
   g_item = number != 0u ? item : 0u;
   g_spare_item = spare_item;
+  g_spare_keeps = spare_keeps;
   g_number = number;
   g_spares = spares;
   // 2026-12-23 (port b095): another ITEM, not only another number. The 1911, the .50 and the SO2 all carry number 1, so a
@@ -188,12 +190,13 @@ void GameTick(uint8_t* base) {
   if (item == 0u || spare == 0u || spare == item) { Say("a magazine pushed home but no spare to fill it from"); return; }
   const int16_t size = static_cast<int16_t>(REX_LOAD_U16(item + kItemSize));
   const int16_t have = g_r.HeldRoundAtSeat() ? 0 : static_cast<int16_t>(REX_LOAD_U16(item + kItemRounds));
-  const int16_t in_spare = static_cast<int16_t>(REX_LOAD_U16(spare + kItemRounds));
+  const int16_t in_all = static_cast<int16_t>(REX_LOAD_U16(spare + kItemRounds));
+  const int16_t in_spare = static_cast<int16_t>(in_all > g_spare_keeps ? in_all - g_spare_keeps : 0);   // DRK-066: the hidden left gun keeps a round
   const int16_t room = static_cast<int16_t>(size - (have > 0 ? have : 0));
   const int16_t take = room < in_spare ? room : in_spare;
   if (size <= 0 || take <= 0) { Say("a magazine pushed home: nothing to move (full, or an empty spare)"); return; }
   REX_STORE_U16(item + kItemRounds, static_cast<uint16_t>(have + take));
-  if (g_endless != 1) REX_STORE_U16(spare + kItemRounds, static_cast<uint16_t>(in_spare - take));
+  if (g_endless != 1) REX_STORE_U16(spare + kItemRounds, static_cast<uint16_t>(in_all - take));
   ++g_swaps;
   g_moved += static_cast<uint32_t>(take);
   char what[120];

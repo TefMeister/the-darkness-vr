@@ -72,6 +72,8 @@ constexpr uint32_t kInvMode = 60u, kInvSelNow = 56u, kInvSelNext = 68u;   // sub
 constexpr uint32_t kItemNumber = 320u, kItemClass = 328u, kItemFlags2 = 584u, kItemRounds = 396u, kItemMag = 398u;
 constexpr uint32_t kItemSpare = 872u, kItemSpareMax = 876u, kItemUid = 628u;
 constexpr uint32_t kMaxItems = 48u, kMaxInvs = 8u;   // sanity limits for the list walk
+constexpr int kLeftGunKeeps = 1;                   // rounds the hidden left gun never gives to a hand reload (DRK-066)
+constexpr uint32_t kLeftGunBit = 512u;            // the game's mark on the left gun's number (#513 = a pistol in inventory 2)
 constexpr int64_t kReadEveryMs = 250;             // the readout's pace
 constexpr int kLogMax = 120;                      // [HOLSTER] / [AMMO] lines per run at most
 constexpr int kReadoutInvs[2] = {0, 2};           // the right hand's inventory and the left-hand clone's
@@ -87,6 +89,9 @@ char g_slots_text[600] = "";                      // holster.slots
 int32_t g_inside_shown = -1;
 uint32_t g_presses = 0, g_equips = 0, g_refused = 0;
 uint32_t g_held = 0;                              // the selected item of inventory 0: its + 320
+constexpr uint32_t kPlayerRpgs = 4u;              // the player's RPG objects remembered (two Jackies are drawn; the oldest goes first)
+uint32_t g_player_rpgs[kPlayerRpgs] = {};         // written and read on the game thread only
+uint32_t g_player_rpgs_next = 0;
 uint32_t g_char = 0;                              // the player character last met by the button hook
 float g_dist_shown[dkhol::kSpots] = {};
 char g_text[200] = "not started";                 // holster.text
@@ -158,11 +163,14 @@ struct Held { uint32_t item = 0, number = 0; int spares = 0; uint32_t spare = 0;
 Carried Readout(uint8_t* base, uint32_t chr, int32_t want) {
   Carried c;
   Held h;
+  int spare_keeps = 0;
   std::string ids, key, ammo, text;
   uint32_t items[kMaxItems] = {};
   dkcar::Item seen[kMaxItems];
   uint32_t inv0_n = 0;
   int held_i = -1;
+  uint32_t left_item = 0;
+  dkcar::Item left;
   for (int r = 0; r < 2; ++r) {
     const uint32_t inv = Inventory(base, chr, static_cast<uint32_t>(kReadoutInvs[r]));
     if (inv == 0u) continue;
@@ -189,6 +197,11 @@ Carried Readout(uint8_t* base, uint32_t chr, int32_t want) {
                         static_cast<int16_t>(REX_LOAD_U16(it + kItemRounds)), uid, held};
         items[inv0_n++] = it;
       }
+      if (r == 1 && held) {   // 2026-12-26 (DRK-066): the hidden left partner, a gun of the right gun's kind since port b102
+        left_item = it;
+        left = {static_cast<int32_t>(num & ~kLeftGunBit), static_cast<int16_t>(REX_LOAD_U16(it + kItemMag)),
+                static_cast<int16_t>(REX_LOAD_U16(it + kItemRounds)), uid, false};
+      }
       char one[160];
       std::snprintf(one, sizeof(one), " %s#%u uid %d class %u f2 0x%X", held ? "*" : "", num, uid,
                     REX_LOAD_U32(it + kItemClass), REX_LOAD_U32(it + kItemFlags2));
@@ -213,7 +226,14 @@ Carried Readout(uint8_t* base, uint32_t chr, int32_t want) {
     ++h.spares;
     if (rounds > h.spare_rounds) { h.spare_rounds = rounds; h.spare = items[i]; }
   }
-  dkreload::NoteHeld(h.item, h.number, h.spares, h.spare);   // the spares: the others of its number with rounds
+  // 2026-12-26 (DRK-066): with two guns of a kind the second one IS the left partner (inventory 2), so the hip found no
+  // spare (port b102's first run: reload.spares 0 with two 1911s). It counts, after the ones in inventory 0.
+  // It keeps one round: what the game does with an empty partner is not known.
+  if (h.number != 0u && held_i >= 0 && left_item != 0u && dkcar::Same(left, seen[held_i]) && left.rounds > kLeftGunKeeps) {
+    ++h.spares;
+    if (h.spare == 0u) { h.spare_rounds = left.rounds; h.spare = left_item; spare_keeps = kLeftGunKeeps; }
+  }
+  dkreload::NoteHeld(h.item, h.number, h.spares, h.spare, spare_keeps);   // the spares: the others of its number with rounds
   // 2026-12-03 (DRK-024): its class decides whether it is a long gun, held in both hands
   dkgun::NoteHeldItem(h.item ? REX_LOAD_U32(h.item) : 0u, h.item ? REX_LOAD_U32(h.item + kItemClass) : 0u, h.number);
   std::lock_guard<std::mutex> lock(g_mu);
@@ -471,6 +491,12 @@ void NotePad(uint32_t b, float right_trigger) {
   }
   if (!to_save.empty()) SaveSlots(to_save);
 }
+bool PlayerRpg(uint32_t rpg) {
+  if (rpg == 0u) return false;
+  for (uint32_t known : g_player_rpgs)
+    if (known == rpg) return true;
+  return false;
+}
 
 }  // namespace dkhol
 
@@ -538,6 +564,10 @@ REX_HOOK_RAW(sub_8211C540) {
   if (cd == 0u || REX_LOAD_U32(cd) != kPlayerVtable) return;
   dkhol::RegisterVars();
   g_char = chr;
+  if (const uint32_t rpg = REX_LOAD_U32(chr + kCharRpg); rpg != 0u && !dkhol::PlayerRpg(rpg)) {   // DRK-066: both Jackies
+    g_player_rpgs[g_player_rpgs_next] = rpg;
+    g_player_rpgs_next = (g_player_rpgs_next + 1u) % kPlayerRpgs;
+  }
   dkreload::GameTick(base);   // a magazine pushed home: the game's own swap
   dkgive::GameTick(ctx, base, chr);   // 2026-12-03 (DRK-024): the test switch that gives items by name
   EquipUid(ctx, base, chr, g_want_uid.exchange(-1), "the bridge");   // 2026-12-22 (DRK-027): the test switch that equips one exact item

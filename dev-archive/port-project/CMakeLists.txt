@@ -51,6 +51,7 @@ set(DARKNESSRECOMP_SOURCES
     src/vr_carried_logic.cpp
     src/vr_slots_logic.cpp
     src/vr_holsters.cpp
+    src/vr_pair.cpp
     src/vr_give_logic.cpp
     src/vr_give.cpp
     src/vr_reload_logic.cpp

@@ -8,7 +8,8 @@ namespace dkreload {
 void RegisterVars();
 // The game thread (the holster readout): the item in the right hand, its number (+ 320), how many more of that number
 // with rounds in them inventory 0 holds (the spare pistols), and the fullest of them (0 = none).
-void NoteHeld(uint32_t item, uint32_t number, int spares, uint32_t spare_item);
+// spare_keeps (2026-12-26, DRK-066): rounds the spare item never gives away (1 for the hidden left gun)
+void NoteHeld(uint32_t item, uint32_t number, int spares, uint32_t spare_item, int spare_keeps = 0);
 // The game thread, every character tick: a magazine pushed home takes its rounds out of the spare.
 void GameTick(uint8_t* base);
 // The pad thread: the left grip's rising edge with the left hand at the left hip; the left grip let go.

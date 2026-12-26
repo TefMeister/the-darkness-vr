@@ -2341,3 +2341,13 @@ Note: `modding-notes/2026-12-03d-long-guns-in-hand-and-the-eject-run.md`. The re
 - **DRK-025 b073 run:** falls with no LG, caught in the palm at the well with LG, pulled down, pushed back with its own
   rounds, falls with LG on the front grip; one chamber round then held `[verified-live, simulator, n=1-2]`.
 - Bones of the held gun (`gunmodel.nodes`): pistol 5, ShgCombat 5, Automatic 4, SMG 4, ShgRiot 3 `[measured, n=1]`.
+
+## 6w. The left gun is a second item: how the game pairs guns, and the same-kind rule (2026-12-26, `/lm` and its reader; simulator)
+
+- **Every pistol is paired.** When a gun with the flag `cloneattachitem` (flags2 0x10: every number 1 pistol, the SMG, the Darkness guns) comes into the right hand, `sub_8232D4E0(r3 = &right item + 896, r4 = owner number, r5 = the RPG object, r7 = the right item)` puts a LEFT gun into inventory 2: (2) the item whose uid is remembered at right + 896, whatever kind; else (3) the first other item of the same NUMBER (`sub_8232A2A8`, + 320); else (4) a copy of the right gun. The left item's number gets + 512 (#513 = a pistol on the left). The way back is `sub_8232D880` (the item returns to inventory 0 with a NEW uid). `[inferred-static 2026-12-26]`; the arguments, step 2 and step 4 `[verified-live 2026-12-26, port b102 to b105, n=4 runs]`.
+- **All pistols are number 1**, so the left gun of a .50 was the SO2 or the 1911 by carrying order `[measured 2026-12-26, port b101, n=3]`: a mixed pair is the game's own behaviour (the start of DRK-065), and with `gun.one` it took a pistol off our wheel.
+- **Other characters pair through the same routine** (calls with an SMG, number 4 magazine 30, were seen at the level's start) `[measured, n=3 runs]`.
+- **Port b105 (DRK-066):** for the player's pistols and SMG the partner is a carried gun of the same kind (its uid written to r3), or the game's copy (the other kinds of that number out of sight for the call). The hidden left gun of the same kind counts as the reload's spare and keeps one round. One copy per lone kind, then reused: the item count stops growing (most of DRK-015).
+- Dead end kept: the `permanent` branch in the way back is a refill, not a copy (the reader's own correction).
+- Full reading: `engine-research/2026-12-26-reader-two-different-guns.md`, `2026-12-26-reader-hidden-left-partner.md`; the run: `modding-notes/2026-12-26-b101-runs-the-hidden-left-partner-b105.md`.
+- **The uploads between draws (DRK-011, SDK patch 22, port b100):** about 340 buffer requests and 290 state changes a submission in NY3_Mansion; with `DK_HOIST_UPLOADS=1` every page moves in front of the draws and the state changes are 0, and the frame rate does not rise `[measured 2026-12-26, n=1 each]`. The per-draw cost is not there.

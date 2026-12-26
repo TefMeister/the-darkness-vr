@@ -24,5 +24,8 @@ bool WantKind(const dkcar::Kind& kind);
 // 2026-12-25 (DRK-064): the same for a gun picked on the wheel, which then also waits for a holster: the next right grip
 // at a spot puts it there (until a shot is fired, or holster.place_ms).
 bool PickedOnWheel(const dkcar::Kind& kind);
+// 2026-12-26 (DRK-066): is this RPG object (character + 656) one of the player's? Known from the first tick of the
+// player's button handling on; other characters pair their guns too, and those stay the game's.
+bool PlayerRpg(uint32_t rpg);
 
 }  // namespace dkhol
