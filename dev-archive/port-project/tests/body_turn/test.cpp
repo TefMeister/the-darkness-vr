@@ -82,7 +82,7 @@ int main() {
     const float off = dkbt::Wrap(80.0f - b.Turned());
     std::printf("    (head 80: caught up in %d frames, %.2f s; left off %.2f deg; learned rate %.0f; view moved at most %.2f deg in a frame)\n",
                 frames, frames * kDt, off, b.Rate(), worst_view);
-    Check(std::fabs(off) < s.stop_deg + 1.0f, "head 80 degrees off (past the 70 of standing still): the body turns all the way to the head");
+    Check(std::fabs(off) < s.stop_deg + 1.0f, "head 80 degrees off (past the 60 of standing still): the body turns all the way to the head");
     Check(frames * kDt < 1.0f, "  within a second (lag 0.18 s, the push saturates at a full stick)");
     Check(std::fabs(dkbt::Wrap(g.yaw + off - view0)) < 0.01f, "  the view ends where it started (the room took the turn)");
     Check(worst_view < 3.5f, "  and never strays more than one frame's turn on the way");
@@ -177,8 +177,8 @@ int main() {
     Game g;
     dkbt::Body b;
     int pushed = 0;
-    for (int i = 0; i < 120; ++i) { const dkbt::Out o = b.Step(Make(g, b, 60.0f, 0, 0, false), s); g.Play(o, 0); pushed += o.rx != 0.0f; }
-    Check(pushed == 0 && b.Turned() == 0.0f, "standing still, head 60 degrees off: the body stays (a look at the snakes)");
+    for (int i = 0; i < 120; ++i) { const dkbt::Out o = b.Step(Make(g, b, 50.0f, 0, 0, false), s); g.Play(o, 0); pushed += o.rx != 0.0f; }
+    Check(pushed == 0 && b.Turned() == 0.0f, "standing still, head 50 degrees off: the body stays (a look at the snakes)");
     g_walk = true;
     int frames = 0;
     for (; frames < 180; ++frames) {

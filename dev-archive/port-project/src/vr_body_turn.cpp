@@ -97,7 +97,7 @@ void RegisterVars() {
   if (done.exchange(true)) return;
   bridge_var("body.on", BRIDGE_I32, &g_on, 1, "1 = Jackie's body turns after the head past a dead zone (the game's own turn)");
   bridge_var("body.step", BRIDGE_I32, &g_step_on, 1, "1 = Jackie steps after the headset in the room (the left stick pushed)");
-  bridge_var("body.dead", BRIDGE_F32, &g_set.dead_deg, 1, "standing still: degrees the head may be off the body before it turns (70; Village: 25)");
+  bridge_var("body.dead", BRIDGE_F32, &g_set.dead_deg, 1, "standing still: degrees the head may be off the body before it turns (60; Village: 25)");
   bridge_var("body.walk_dead", BRIDGE_F32, &g_set.walk_dead_deg, 1, "walking: degrees the head may be off the body before it turns (8)");
   bridge_var("body.walk_lag", BRIDGE_F32, &g_set.walk_lag_s, 1, "walking: the body's lag after the head, seconds (0.08)");
   bridge_var("body.lag", BRIDGE_F32, &g_set.lag_s, 1, "the body's lag after the head, seconds (Village: 0.18)");

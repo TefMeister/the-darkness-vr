@@ -29,7 +29,8 @@ struct Settings {
   // still, i want to be able to have a better look at them, so standing still doesn't turn the body before it's past 70
   // degrees". The snakes sit on the body, so they turn when the body does. Standing: dead_deg and lag_s. Walking (the
   // player's left stick): walk_dead_deg and walk_lag_s.
-  float dead_deg = 70.0f;        // standing still: the head may be this far off the body before the body turns (25 until b115, Village's)
+  float dead_deg = 60.0f;        // standing still: the head may be this far off the body before the body turns (25 until b115, Village's;
+                                 // 70 in b115, worn: "the angle is just a little too wide i think, let's try 60 next time")
   float lag_s = 0.18f;           // then the body turns at (head off body) / lag_s degrees a second (Village)
   float walk_dead_deg = 8.0f;    // walking: the body follows the head almost at once (first value, not worn)
   float walk_lag_s = 0.08f;      // and faster (first value, not worn)
