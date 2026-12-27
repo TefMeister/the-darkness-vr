@@ -72,10 +72,12 @@ Out Body::Step(const In& in, const Settings& s) {
   float rx = 0.0f;
   if (in.head_ok && !in.user_turn) {
     const float off = in.head_off_deg;
-    if (!following_ && std::fabs(off) > s.dead_deg) following_ = true;
+    const float dead = in.user_walk ? s.walk_dead_deg : s.dead_deg;   // DRK-082: walking follows the view quickly
+    const float lag = in.user_walk ? s.walk_lag_s : s.lag_s;
+    if (!following_ && std::fabs(off) > dead) following_ = true;
     if (following_ && std::fabs(off) < s.stop_deg) following_ = false;
     if (following_) {
-      const float want = off / (s.lag_s > 0.01f ? s.lag_s : 0.01f);    // degrees a second
+      const float want = off / (lag > 0.01f ? lag : 0.01f);    // degrees a second
       const float full = rate_ > 0.0f ? rate_ : s.rate_full;
       const float mag = Clamp(std::fabs(want) / full, s.stick_min, s.stick_max);
       rx = (off > 0.0f ? mag : -mag) * s.rsign;

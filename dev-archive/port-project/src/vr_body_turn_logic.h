@@ -25,8 +25,14 @@
 namespace dkbt {
 
 struct Settings {
-  float dead_deg = 25.0f;        // the head may be this far off the body before the body turns (Village)
+  // 2026-12-27 (DRK-082), Tefa: "the darkness snakes must turn with view more quickly while walking, but when standing
+  // still, i want to be able to have a better look at them, so standing still doesn't turn the body before it's past 70
+  // degrees". The snakes sit on the body, so they turn when the body does. Standing: dead_deg and lag_s. Walking (the
+  // player's left stick): walk_dead_deg and walk_lag_s.
+  float dead_deg = 70.0f;        // standing still: the head may be this far off the body before the body turns (25 until b115, Village's)
   float lag_s = 0.18f;           // then the body turns at (head off body) / lag_s degrees a second (Village)
+  float walk_dead_deg = 8.0f;    // walking: the body follows the head almost at once (first value, not worn)
+  float walk_lag_s = 0.08f;      // and faster (first value, not worn)
   float stop_deg = 2.0f;         // closer than this: the turn has caught up
   float rate_full = 180.0f;      // the game's turn at a full stick, degrees a second (learned while turning)
   float stick_min = 0.35f;       // a turn push is never smaller: 0.26 left the body 8 degrees short, the game's own
