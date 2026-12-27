@@ -121,6 +121,15 @@ int main() {
     const Act none = Step(&s, true, kCd, true, RightGun(0), empty);
     Check(!none.write && !s.lent, "no gun in the right hand: nothing to lend");
   }
+  std::printf("the draw copy is made anew every frame (seen live on b109)\n");
+  {
+    State s;
+    Fields b = Step(&s, true, kCd, true, RightGun(kRifle), empty).fields;
+    Act act = Step(&s, true, kCd, true, RightGun(kRifle), empty);       // the next draw: record B reads empty again
+    Check(act.write && act.lent_now && act.refreshed && !act.taken && s.lent && act.fields == b, "still wanted: lent again for this draw, and not counted as the game's own");
+    act = Step(&s, true, kCd, false, RightGun(kRifle), empty);
+    Check(!act.write && act.refreshed && !act.taken && !s.lent, "the magazine gone: nothing to put back, nothing written");
+  }
   std::printf("where the magazine sits in the left hand\n");
   {
     const float zero[3] = {0, 0, 0};

@@ -72,3 +72,33 @@ written between the question about A and the look at B (the same function, a few
 ## Inspector
 
 `vr_one_gun.cpp` grew by 3 lines (now 849, soft limit 800): its split is already owed on DRK-069's row.
+
+## RUN 2026-12-27 ~02:10 to 02:45 (pretend headset, session alone, NY3_Mansion): it works; installed as b110
+
+- **b109** `[verified-live 2026-12-27, simulator, n=1]`: `gunmodel.left_draws` counted for every magazine gun and the log
+  said "first left-hand magazine draw changed (no animation playing, instance put back)". Two faults of mine: the
+  `leftmag.*` readouts were registered at the first use, too late for the bridge (they read -999); and the log wrote one
+  line per draw, because **the drawn ClientData is made anew from the game's own every frame** (record B read empty again
+  at each draw, counted wrongly as "the game's own"). So a lent record needs no giving back in practice: it is lent again
+  for every draw while wanted. The hypothesis "the draw copy keeps what was written between the question about A and
+  the look at B" holds.
+- **b110** = b109 + the readouts registered at start (`vr_one_gun.cpp` RegisterVars), a `refreshed` case in the rules
+  (not "taken"), one log line per magazine (`leftmag.shows`). `tests/left_mag` 27 checks.
+- `dk_reload_all.py g3 g5 g2 g4 g1 g15 g16` on b110, fresh level: **86 PASS, 0 FAIL**. Lines 3 and 4 pass on the assault
+  rifle, tactical rifle, riot shotgun (lent 1), and on the SMG, .50 and SO2 (lent 0: for these the game itself holds a
+  second gun of the kind in the left hand, so the old way draws the magazine and nothing is lent).
+- Pictures (the simulator's own left eye; `dk_left_mag_shots.py`, new, with `DK_HOLD_S`): the assault rifle's curved
+  magazine, the riot shotgun's drum and the SMG's stick magazine are drawn at the left hand, and the gun in the right hand
+  shows its well empty. The magazine sits where a fist round a pistol grip would hold it: with the open hand the pretend
+  headset shows, that is at the heel of the hand, a little behind the fingers. Left as it is for Tefa's eyes
+  (`gunmodel.left_x / _y / _z`). The .50's picture was too dark to read.
+- A run of the same test straight after the picture script failed from "shot dry" on, for every gun: the picture script
+  takes a magazine and drops it, which leaves each gun with its magazine out (the reload state is kept per gun). A test
+  artefact; the fresh-level run is the one that counts. Tool note: run `dk_left_mag_shots.py` last, or restart the level.
+- The riot shotgun's line 7 failed once on b109 ("another gun in the right hand") and passed on b110: not explained, n=1.
+- **NY3_Mansion goes from daylight to night by itself**: sunset about 60 s after the level is live, dark by about 120 s
+  `[verified-live 2026-12-27, n=3 level starts, pictures]`. Tefa's "when it gets dark" is this; DRK-073's stage 0 needs no
+  trick to get it dark, only two ledgers taken at the right moments.
+- The game window's own picture is still pure black (F-011); the simulator's capture works.
+- Installed: `build-home-xr-b110` (exe sha256 starts 00f5ff7a99e9), saved `DRK-069/v0.1.0-b084`; the Desktop icon picks
+  it up by itself. Tefa's hand pose, zone and poser state files were carried over from b108 unchanged.

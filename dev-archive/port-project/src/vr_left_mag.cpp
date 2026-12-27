@@ -37,7 +37,8 @@ constexpr int kLogMax = 40;
 
 int32_t g_on = [] { const char* e = std::getenv("DK_VR_LEFT_MAG"); return e ? std::atoi(e) : 1; }();
 dklend::State g_state;
-uint32_t g_lends = 0, g_restores = 0, g_taken = 0;
+uint32_t g_lends = 0, g_restores = 0, g_taken = 0, g_shows = 0;
+bool g_showing = false;                       // a magazine is being shown through a lent record (over many draws)
 int32_t g_lent_shown = 0, g_model_shown = 0;
 char g_text[160] = "not started";
 std::atomic<int> g_log{0};
@@ -85,7 +86,8 @@ void RegisterVars() {
   bridge_var("leftmag.on", BRIDGE_I32, &g_on, 1, "1 = the left hand is lent the held gun's model, so its magazine shows there on every magazine gun");
   bridge_var("leftmag.lent", BRIDGE_I32, &g_lent_shown, 0, "1 while the drawn body's left-hand record is lent");
   bridge_var("leftmag.model", BRIDGE_I32, &g_model_shown, 0, "the model number lent last");
-  bridge_var("leftmag.lends", BRIDGE_U32, &g_lends, 0, "times the left-hand record was lent");
+  bridge_var("leftmag.lends", BRIDGE_U32, &g_lends, 0, "draws for which the left-hand record was lent (the draw copy is made anew every frame)");
+  bridge_var("leftmag.shows", BRIDGE_U32, &g_shows, 0, "magazines shown through a lent record (one per trip from the hip)");
   bridge_var("leftmag.restores", BRIDGE_U32, &g_restores, 0, "times it was put back as it stood");
   bridge_var("leftmag.taken", BRIDGE_U32, &g_taken, 0, "times the game wrote the record itself while it was lent (left to the game)");
   bridge_var_str("leftmag.text", g_text, sizeof(g_text), 0, "the last thing that happened to the left-hand record");
@@ -107,10 +109,14 @@ void AtAsk(uint8_t* base, uint32_t cd, bool at_a, bool one_gun) {
     g_model_shown = act.fields.model;
   }
   g_lent_shown = g_state.lent ? 1 : 0;
-  if (act.lent_now || act.restored || act.taken) {
+  const bool showing = g_state.lent || (g_showing && !at_a && want);   // record B's question changes nothing while lent
+  const bool turned = at_a && showing != g_showing;
+  if (at_a) g_showing = showing;
+  if (turned && showing) ++g_shows;
+  if (turned || act.taken) {
     char what[150];
     std::snprintf(what, sizeof(what), "%s (%s; model %u, flags %02X; lends %u, put back %u, the game's own %u)",
-                  act.lent_now ? "the left hand lent the gun's model for its magazine" : act.restored ? "the left-hand record put back" : "the game filled the left hand itself",
+                  act.taken ? "the game filled the left hand itself" : showing ? "the left hand lent the gun's model for its magazine" : "the magazine is gone: the left-hand record is its own again",
                   gun >= 0 ? dkgt::At(gun).name : "no gun of the table", static_cast<unsigned>(act.fields.model),
                   static_cast<unsigned>(act.fields.flags), g_lends, g_restores, g_taken);
     Say(what);

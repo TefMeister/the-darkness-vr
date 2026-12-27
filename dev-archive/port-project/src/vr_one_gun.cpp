@@ -298,6 +298,7 @@ void RegisterVars() {
   bridge_var("moves.hand_back", BRIDGE_F32, &g_hand_off_shown[1], 0, "the same, back along the barrel");
   bridge_var("moves.hand_up", BRIDGE_F32, &g_hand_off_shown[2], 0, "the same, up the handle");
   dkgunmodel::RegisterVars();   // 2026-12-02: the slide and the magazine seen (vr_gun_model.cpp)
+  dklend::RegisterVars();       // 2026-12-27: the left hand lent the gun's model (readouts must exist before the bridge starts)
   dkzones::Start();          // 2026-11-30: the Grip Zones window's link (vr_zones_link.cpp)
   dkevp::Start();            // 2026-12-06: Enhanced VR Presence's link (vr_evp_link.cpp)
 }

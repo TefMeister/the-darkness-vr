@@ -64,6 +64,7 @@ struct Act {
   bool write = false;                   // write `fields` into record B
   Fields fields;
   bool lent_now = false, restored = false, taken = false;   // for the counters
+  bool refreshed = false;               // record B stood as before the loan again (the draw copy was made anew)
 };
 
 // One step, at the drawer's question about record A (at_a) or about record B (!at_a) of the drawn ClientData `cd`.
@@ -73,9 +74,12 @@ struct Act {
 inline Act Step(State* s, bool at_a, uint32_t cd, bool want, const Fields& a, const Fields& b) {
   Act act;
   if (s->lent && s->cd != cd) s->lent = false;          // another body is drawn now: the old one is not ours to touch
-  if (s->lent && !(b == s->wrote)) {                    // the game wrote record B itself: it is the game's again
+  if (s->lent && !(b == s->wrote)) {
     s->lent = false;
-    act.taken = true;
+    // [verified-live 2026-12-27, b109, simulator]: the drawn ClientData is made anew from the game's own every frame, so
+    // a lent record B reads empty again at the next draw. That is `refreshed` (it is simply lent again below while
+    // wanted). Anything else there was written by the game itself: it is the game's (`taken`).
+    if (b == s->saved) act.refreshed = true; else act.taken = true;
   }
   if (s->lent && (!want || a.model != s->wrote.model)) {   // the magazine is gone, or another gun is in the right hand
     s->lent = false;
@@ -101,6 +105,7 @@ inline Act Step(State* s, bool at_a, uint32_t cd, bool want, const Fields& a, co
     act.write = true;
     act.fields = s->wrote;
     act.lent_now = true;
+    act.taken = false;
   }
   return act;
 }
