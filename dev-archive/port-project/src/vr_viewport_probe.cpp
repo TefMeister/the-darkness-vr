@@ -674,6 +674,7 @@ REX_HOOK_RAW(sub_82249580) {
 //   vr_probe_frame.inc     the frame end / swap, the camera eye shift, the clock freeze
 //   vr_probe_queue.inc     step 6: the packet queue between the game thread and the main thread
 //   vr_probe_screenfx.inc  step 7: the VR screen effects off
+#include "vr_mono.h"
 #include "vr_probe_frame.inc"
 #include "vr_probe_queue.inc"
 #include "vr_probe_screenfx.inc"

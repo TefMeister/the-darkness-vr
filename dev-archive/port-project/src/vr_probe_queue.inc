@@ -254,6 +254,8 @@ REX_HOOK_RAW(sub_8259E050) {
     g_play_game_seq.store(m.game_seq, std::memory_order_relaxed);
     g_play_frame_start.store(m.frame_start, std::memory_order_relaxed);
     g_played_since_swap.store(true, std::memory_order_relaxed);
+    // 2026-12-27 (DRK-073 stage 1, vr_mono.cpp): what the frame this play leads to leaves out, said before any of its draws
+    dkmono::NotePlay(g_swap_index, (m.filler || m.game_seq == 0u || !ByPacket()) ? -1 : (SecondEye(m.game_seq) ? 1 : 0), m.game_seq);
     // Anything this thread computes while playing (the step-2 projection offset) takes this
     // packet's eye.
     t_packet.has = true;
