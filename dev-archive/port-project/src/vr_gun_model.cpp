@@ -78,6 +78,9 @@ std::atomic<int64_t> g_drop_ms{-1};
 uint32_t g_moved = 0, g_stiff_made = 0, g_other_model = 0, g_no_instance = 0;
 uint32_t g_nodes_shown = 0;
 int32_t g_left_shown = 0, g_mag_gun_shown = 1;
+float g_left_tune[3] = {0.0f, 0.0f, 0.0f};    // gunmodel.left_x / _y / _z: the left hand's magazine moved, the model's own space
+float g_left_off_shown[3] = {0.0f, 0.0f, 0.0f};   // gunmodel.left_off_x / _y / _z: how far it was moved at the last draw
+uint32_t g_left_draws = 0;                    // gunmodel.left_draws: draws of the left-hand record as a magazine
 char g_text[160] = "not started";
 std::atomic<int> g_log{0};
 
@@ -271,6 +274,13 @@ void RegisterVars() {
   bridge_var("gunmodel.no_inst", BRIDGE_U32, &g_no_instance, 0, "held guns left alone: no skeleton instance to change");
   bridge_var("gunmodel.nodes", BRIDGE_U32, &g_nodes_shown, 0, "the bones of the last held item's skeleton (the pistol: 5)");
   bridge_var("gunmodel.left", BRIDGE_I32, &g_left_shown, 0, "1 while the left-hand record is drawn as a magazine");
+  bridge_var("gunmodel.left_x", BRIDGE_F32, &g_left_tune[0], 1, "the left hand's magazine moved along the barrel (model x, world units)");
+  bridge_var("gunmodel.left_y", BRIDGE_F32, &g_left_tune[1], 1, "the left hand's magazine moved sideways (model y)");
+  bridge_var("gunmodel.left_z", BRIDGE_F32, &g_left_tune[2], 1, "the left hand's magazine moved up (model z)");
+  bridge_var("gunmodel.left_off_x", BRIDGE_F32, &g_left_off_shown[0], 0, "how far the left hand's magazine was moved at the last draw, model x");
+  bridge_var("gunmodel.left_off_y", BRIDGE_F32, &g_left_off_shown[1], 0, "the same, model y");
+  bridge_var("gunmodel.left_off_z", BRIDGE_F32, &g_left_off_shown[2], 0, "the same, model z");
+  bridge_var("gunmodel.left_draws", BRIDGE_U32, &g_left_draws, 0, "draws of the left-hand record as a magazine");
   bridge_var("gunmodel.mag_in_gun", BRIDGE_I32, &g_mag_gun_shown, 0, "1 while a magazine sits in the gun (the look only)");
   bridge_var_str("gunmodel.text", g_text, sizeof(g_text), 0, "the gun model's last event");
   bridge_var("gunmodel.gun", BRIDGE_I32, &g_gun_shown, 0, "the drawn right hand's gun in vr_gun_table.cpp's list (-1 = not in it)");
@@ -348,8 +358,16 @@ REX_HOOK_RAW(sub_821D3DA0) {
     }
     return;
   }
-  const dkgm::Out want = Want(gun);
+  dkgm::Out want = Want(gun);
   if (left && !want.left_draw) return;
+  if (left) {   // 2026-12-27 (DRK-069): a long gun's magazine brought into the palm (LeftOff)
+    const uint32_t block = REX_LOAD_U32(skel + kSkelNodes);
+    float pivot[3];
+    for (int i = 0; i < 3; ++i) pivot[i] = GuestFloat(base, block + kNodeFirst + kNodeSize * static_cast<uint32_t>(parts.magazine) + 4u * i);
+    dkgm::LeftOff(pivot, dkgt::At(gun).hand_space, g_left_tune, want.left_off);
+    for (int i = 0; i < 3; ++i) g_left_off_shown[i] = want.left_off[i];
+    ++g_left_draws;
+  }
   if (!left) {
     const bool rack_moves = parts.rack >= 0 && want.rack.off[0] != 0.0f;
     const bool mag_moves = parts.magazine >= 0 && (want.mag.hide || want.mag.off[0] != 0.0f || want.mag.off[1] != 0.0f || want.mag.off[2] != 0.0f);

@@ -44,6 +44,7 @@ extern "C" {
 #include <mutex>
 
 #include "vr_gun_model.h"
+#include "vr_left_mag.h"
 #include "vr_gun_model_logic.h"
 #include "vr_gun_parts.h"
 #include "vr_gun_table.h"
@@ -806,6 +807,8 @@ REX_HOOK_RAW(sub_821D4BC8) {
       const uint32_t from = static_cast<uint32_t>(ctx.lr);   // only what a character drawer sets up reaches the picture
       if (from == kDrawerAsk[e][0] || from == kDrawerAsk[e][1])
         role = e == (g_entry == 0 ? 0 : 1) ? dkgunmodel::kLeftMagazine : dkgunmodel::kRightGun;
+      // 2026-12-27 (DRK-069): the left hand is lent the gun's model for its magazine, before the record is read below
+      if (role != dkgunmodel::kNoRole && g_entry == 1) dklend::AtAsk(base, cd, e == 0, g_one == 1);
       const uint32_t model = REX_LOAD_U16(record + kRecModel), bone = REX_LOAD_U8(record + kRecBone);
       if (model != g_model[e] || bone != g_bone[e]) {
         g_model[e] = model;

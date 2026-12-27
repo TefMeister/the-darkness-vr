@@ -39,11 +39,17 @@ Bone BoneOf(const Out& o, bool left, int b, int rack_bone, int mag_bone) {
   Bone w{};
   if (left) {
     w.hide = b != mag_bone;
+    if (!w.hide)
+      for (int i = 0; i < 3; ++i) w.off[i] = o.left_off[i];
     return w;
   }
   if (b == rack_bone) return o.rack;
   if (b == mag_bone) return o.mag;
   return w;
+}
+
+void LeftOff(const float mag_pivot[3], bool hand_space, const float tune[3], float out[3]) {
+  for (int i = 0; i < 3; ++i) out[i] = (hand_space ? 0.0f : kLeftRef[i] - mag_pivot[i]) + tune[i];
 }
 
 void Move(float m[16], const float off[3]) {

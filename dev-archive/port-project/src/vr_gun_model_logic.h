@@ -55,12 +55,23 @@ struct Out {
   Bone rack;                   // its slide / handle / bolt / pump
   Bone mag;                    // its magazine
   bool left_draw;              // the left-hand record is drawn (as a magazine: everything but its magazine folded away)
+  float left_off[3];           // and its magazine moved by this in the model's own space (LeftOff; 0 = where the model has it)
 };
 
 Out Step(const In& in, const Settings& s);
 // What becomes of bone b of a skeleton whose pulled part is bone rack_bone and whose magazine is mag_bone (-1 = the gun has
 // none): the right hand's gun (left = false), or the left-hand record standing in as a magazine (left = true).
 Bone BoneOf(const Out& o, bool left, int b, int rack_bone, int mag_bone);
+
+// 2026-12-27 (DRK-069, "Mags need to appear in hand for all guns"): WHERE THE LEFT HAND'S MAGAZINE SITS. The left copy of
+// the gun is held as the game holds a second gun: the model's origin (the top of the pistol grip, on every gun) in the
+// hand. A pistol's magazine is inside that grip, so it lies in the palm as it is (worn so since b063). A long gun's
+// magazine hangs ahead of the grip (the assault rifle's 4 world units ahead): drawn as it is, it would float in front of
+// the hand. So a gun placed on its model has its magazine moved so that its bone's pivot lands where the pistol's
+// magazine has its own (kLeftRef), plus `tune` (gunmodel.left_x / _y / _z, for every gun) [hypothesis: a magazine bone's
+// pivot is at its top end, as on the 1911, the assault rifle and the tactical rifle; the first picture settles it].
+constexpr float kLeftRef[3] = {0.33f, 0.0f, 0.77f};   // the 1911's magazine pivot (the head comment above)
+void LeftOff(const float mag_pivot[3], bool hand_space, const float tune[3], float out[3]);
 
 // The game's bone-to-world matrix: 16 floats, rows = the bone's axes in the world, row 3 = its position; a point of
 // the model is a row vector, p' = p * M. Moving the bone's points by `off` in the model's space = adding off * M's 3x3

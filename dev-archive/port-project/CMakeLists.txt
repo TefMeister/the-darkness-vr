@@ -39,6 +39,7 @@ set(DARKNESSRECOMP_SOURCES
     src/vr_pose_keys_logic.cpp
     src/vr_gun_model.cpp
     src/vr_gun_model_logic.cpp
+    src/vr_left_mag.cpp
     src/vr_gun_table.cpp
     src/vr_gun_lineup.cpp
     src/vr_gun_aim.cpp

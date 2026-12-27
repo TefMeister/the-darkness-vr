@@ -36,6 +36,7 @@ TAP_S = 0.12                      # how long one trigger tap is held
 SLIDE_TRAVEL = 1.6                # a slide's travel when the game does not say (hand units)
 PUMP_ROW = 6                      # the combat shotgun: racked by its pump
 SPARE_MAGS = 2
+MAG_SEEN_S = 0.5                  # how long the left hand's magazine has to keep being drawn (b109)
 BURST_S, GAP_S = 0.35, 0.15
 MAX_BURSTS = 120
 STEP_S = 0.08
@@ -201,7 +202,15 @@ def one(what):
     T.check(b0 == b1, "2  the trigger is dead while empty (count %d -> %d)" % (b0, b1))
     T.check(from_hip(), "3  the left grip at the left hip: in the left hand (%s)" % T.get("reload.text"))
     if load == 1:
+        # 2026-12-27 (b109, DRK-069): the magazine is SEEN in the left hand on every magazine gun (the hand lent the gun's model)
+        d0 = n("gunmodel.left_draws")
+        time.sleep(MAG_SEEN_S)
+        d1 = n("gunmodel.left_draws")
+        T.check(n("gunmodel.left") == 1 and d1 > d0,
+                "3  the magazine is drawn in the left hand (draws %d -> %d, lent %d, moved %s %s %s in the model; %s)"
+                % (d0, d1, n("leftmag.lent"), T.get("gunmodel.left_off_x"), T.get("gunmodel.left_off_y"), T.get("gunmodel.left_off_z"), T.get("leftmag.text")))
         push_home()
+        T.check(n("leftmag.lent") == 0, "4  pushed home: the left hand's record is given back (%s)" % T.get("leftmag.text"))
     else:
         bring_in()
     reserve2 = n("reload.game_mags") if kind == 2 else n("reload.spares")
