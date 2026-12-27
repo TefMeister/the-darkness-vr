@@ -284,3 +284,25 @@ REX_HOOK_RAW(sub_825A46A0) {
 
   __imp__sub_825A46A0(ctx, base);
 }
+
+// 2026-12-27 (DRK-073, b114): the game's side-view builder (r3 = the scene drawer, r4 = the scene; scene + 1488 the
+// side views, 1824 bytes each, + 1496 how many, + 1500 how many are in sight after the call). Per view in sight it
+// copies the main view (416 bytes), draws the scene through the copy and resolves into the view's texture
+// (view + 16 + 1812): the water's 512 x 512 mirror picture [inferred-static 2026-12-27]. vr_mono.cpp decides per
+// packet whether the call is left out (mono.game); a call outside a game packet always runs.
+DECLARE_REX_FUNC(sub_825E5BC8);
+
+constexpr uint32_t kSceneSideViewCount = 1496u, kSceneSideViewsInSight = 1500u;
+
+REX_HOOK_RAW(sub_825E5BC8) {
+  const uint32_t scene = ctx.r4.u32;
+  if (!t_packet.has || !t_is_game_thread || t_packet.game_seq == 0u || !ByPacket()) {
+    __imp__sub_825E5BC8(ctx, base);
+    return;
+  }
+  const uint32_t seq = t_packet.game_seq;
+  if (dkmono::SkipBuild(SecondEye(seq) ? 1 : 0, seq)) return;
+  __imp__sub_825E5BC8(ctx, base);
+  dkmono::NoteBuilt(seq, scene != 0u && REX_LOAD_U32(scene + kSceneSideViewCount) != 0u &&
+                             static_cast<int32_t>(REX_LOAD_U32(scene + kSceneSideViewsInSight)) > 0);
+}

@@ -69,6 +69,46 @@ int main() {
     Pairs q;
     Check(q.Play(1, 401, two) == 0, "a second eye before any full frame: drawn in full (no picture to read)");
   }
+  {   // b114: the game's side (the side views not BUILT)
+    Builds b;
+    Check(!b.Skip(0, 10, true, on), "game side: the first eye builds its side views");
+    b.Built(10, true);
+    Check(b.Skip(1, 11, true, on), "game side: the second eye right after a first eye that built them leaves them out");
+    Check(b.Skip(1, 11, true, on), "game side: a second call for the same packet (another scene) gets the same answer");
+    Check(!b.Skip(0, 12, true, on), "game side: the next first eye builds again");
+    b.Built(12, false);
+    Check(!b.Skip(1, 13, true, on), "game side: the first eye built nothing (no water in sight): the second eye runs the game's own function");
+    b.Skip(0, 14, true, on);
+    b.Built(14, true);
+    Check(!b.Skip(1, 16, true, on), "game side: a packet missing in between: the second eye builds");
+    b.Skip(0, 18, true, on);
+    b.Built(18, true);
+    Check(!b.Skip(1, 19, false, on), "game side: nothing built has been played since a loading screen: the second eye builds");
+    b.Skip(0, 20, true, on);
+    b.Built(20, true);
+    Settings off;
+    Check(!b.Skip(1, 21, true, off), "game side: switched off: everything is built");
+    b.Skip(1, 31, true, on);
+    Check(!b.Skip(1, 32, true, on), "game side: a second eye after a second eye builds");
+    b.Skip(0, 40, true, on);
+    b.Built(41, true);
+    Check(!b.Skip(1, 41, true, on), "game side: a built note for another packet does not count for this one");
+  }
+  {   // b114 with every second pair
+    Builds b;
+    Settings two = on;
+    two.every = 2;
+    int first_built = 0, second_left_out = 0;
+    for (unsigned k = 0; k < 8; ++k) {
+      const bool a = b.Skip(0, 500 + 2 * k, true, two);
+      if (!a) { b.Built(500 + 2 * k, true); ++first_built; }
+      second_left_out += b.Skip(1, 501 + 2 * k, true, two) ? 1 : 0;
+    }
+    Check(first_built == 4, "game side, every second pair: the first eye builds for every second pair");
+    Check(second_left_out == 8, "game side, every second pair: the second eye never builds");
+    Builds c;
+    Check(!c.Skip(0, 601, false, two) && !c.Skip(0, 603, false, two), "game side, every second pair: nothing played yet: every first eye builds");
+  }
   Check(Tag(0) != 0 && Tag(5) != Tag(5 + kSlots), "a slot's tag tells a frame from the one that reuses the slot");
   std::printf("PASS=%d FAILS=%d\n", g_pass, g_fail);
   return g_fail ? 1 : 0;

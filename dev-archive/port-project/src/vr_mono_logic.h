@@ -64,6 +64,51 @@ class Pairs {
   uint32_t cur_seq_ = 0, prev_seq_ = 0;
 };
 
+// THE GAME'S SIDE (2026-12-27, DRK-073, port b114). The drawing layer only skips the side picture's draws; the game's
+// own thread still walks the scene for it and writes its draws into the packet. The game builds every side view in one
+// function (sub_825E5BC8: per visible side view a copy of the main view, the scene drawn through it, a resolve into
+// the view's texture) [inferred-static 2026-12-27]. Leaving that call out is the game's own "no side view in sight"
+// path; the view kept and the texture kept are the first eye's, and the water reads both.
+// The rule is the same as Pairs', asked on the game thread when a packet is FILLED:
+//   - the second eye leaves the side views out when the packet filled just before it (sequence number one lower) was
+//     a first eye that built them, or left them out by this rule;
+//   - with every > 1 the first eye of the pairs in between leaves them out too;
+//   - never unless a packet with side views built has been PLAYED since the last filler or loading screen (live), so
+//     a texture nothing was ever drawn into is not read.
+class Builds {
+ public:
+  // Before the game builds a packet's side views. The function may run more than once for one packet (one call per
+  // scene): the answer is made once per packet. Returns true = leave the side views out.
+  bool Skip(int eye, uint32_t seq, bool live, const Settings& s) {
+    if (!have_ || seq != cur_seq_) {
+      const bool prev_first_ok = have_ && cur_seq_ + 1u == seq && cur_eye_ == 0 && (cur_built_ || cur_skip_);
+      have_ = true;
+      cur_seq_ = seq;
+      cur_eye_ = eye;
+      cur_built_ = false;
+      cur_skip_ = false;
+      if (eye == 0) ++pairs_;
+      if (s.on && live) {
+        if (eye == 0) cur_skip_ = s.every > 1 && pairs_ % static_cast<uint32_t>(s.every) != 0u;
+        else if (eye == 1) cur_skip_ = prev_first_ok;
+      }
+    }
+    return cur_skip_;
+  }
+  // After the game's own function ran for this packet: did it build at least one side view.
+  void Built(uint32_t seq, bool any) {
+    if (have_ && seq == cur_seq_ && any) cur_built_ = true;
+  }
+
+ private:
+  bool have_ = false, cur_built_ = false, cur_skip_ = false;
+  int cur_eye_ = -1;
+  uint32_t cur_seq_ = 0, pairs_ = 0;
+};
+
+// Which packets had side views built, for the main thread's "live": one slot per sequence number.
+constexpr uint32_t kBuiltSlots = 64u;
+
 // The table the drawing thread reads: one slot per frame, by the number of swaps issued before it.
 // tag = ((index + 1) << 8) | 1 once written; a slot is reused kSlots frames later.
 constexpr uint64_t kSlots = 1024u;

@@ -468,6 +468,17 @@ with the key function emulated in Python and its algebra checked against random 
   copy of the main view of the second kind with 0.8 × its `+268`; the water (`sub_824C2348`) looks things up by `+268` alone, so whatever we
   put in `+224` or `+276` must be taken out of the copy again. `[measured 2026-12-24]`,
   modding-notes/2026-12-24c-the-waters-mirror-did-not-know-our-width.md
+- **The side views (the water's mirror picture, and whatever else a scene registers) are all built in `sub_825E5BC8`**
+  (a virtual of the scene drawer; r3 = drawer, r4 = scene) `[inferred-static 2026-12-27]`. The scene's side views:
+  `scene+1488` an array of 1824-byte entries, `+1496` how many, `+1492` the list of those in sight, `+1500` how many are in
+  sight, `+1512` the culler. In an entry (from entry+16): `+68` corner count, `+336` corners, `+1280` distance, `+1296` its
+  own 416-byte viewport block, `+1812` its texture. Per entry in sight: the main view is copied (416 bytes), sized to the
+  texture, built by `sub_8275EEF8`, stored at `+1296`, pushed into the packet (`sub_825A3298`), the scene drawn through it
+  (drawer vtable+140), resolved (`sub_8259D960`), popped (`sub_825A3118`). Nothing in sight = the function leaves at once,
+  so not calling it is the game's own path. The water (`sub_824C2348`) gets its views by handle (scene vtable+176) and
+  reads only `+1812` and the viewport block. Port b114 leaves the call out for the second eye (`mono.game`), **built, not
+  run**. A packet's 40-byte entries at `packet+56` (count `+1336`) are drawing layers, not views.
+  modding-notes/2026-12-27d-drk-073-the-mirror-picture-left-out-on-the-games-side-b114.md
 - **`sub_82248A78` is the only function that writes c0–c7** — a scan of every generated function found no other writer.
   It is called only from the pre-draw commit `sub_82249488`, when the matrix-dirty bits are set. `[inferred-static]`
 - **What it computes, verified against the emulation** `[verified-numerically 2026-09-16, n=50 random M and P]`:
