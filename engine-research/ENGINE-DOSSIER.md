@@ -479,6 +479,18 @@ with the key function emulated in Python and its algebra checked against random 
   reads only `+1812` and the viewport block. Port b114 leaves the call out for the second eye (`mono.game`), **built, not
   run**. A packet's 40-byte entries at `packet+56` (count `+1336`) are drawing layers, not views.
   modding-notes/2026-12-27d-drk-073-the-mirror-picture-left-out-on-the-games-side-b114.md
+  **Run 2026-12-27 (b115):** it works (one skip per pair, water in both eyes) and gives +4 % over the drawing-layer rule: the
+  drawing layer's thread is what a pair waits for (99 % of a core; the main thread spins 54 % in `sub_8285DEB8` / `sub_8285D568`
+  waiting for it), not the game thread. `[verified-live 2026-12-27, simulator, n=1]`, note 2026-12-27e.
+- **Muzzle flash, reload sounds, fire rate (the reader, static, 2026-12-27; full text in modding-notes/2026-12-27e):** a gun's flash is
+  `EFFECT0 = ...FXEffect,muzzlefx_<x>` in its template, layers with plain sizes in `Content\Registry\FXEffect.xcr`, loaded by
+  `sub_824DA228` -> `sub_824D8BA8` -> `sub_824DD3D8`, built by five makers (`sub_824CFFB0`, `sub_824D2828`, `sub_824D51F0`, `sub_824D6A10`,
+  `sub_824D6748`); `sub_8232BD90(item, owner)` is "flash now", item +584 bit 0x20 = no flash `[inferred-static]`. Sounds: `sub_82343BA0(*(world+432),
+  name)` gives a sound's number, world vtable +728 plays it; the reload sounds hang on the reload animation's sound events, which the hand
+  reload never runs; ready names in `NonStreamed.xwc` (`wp_riflereload_out/_in/_cock`, `fol_wea_sgload_*`, `fol_wea_rev_*`, `fol_wea_holst_*`,
+  `fol_wea_drop_*`, `wp_dryfire_*`) `[measured]`. Fire rate: template key `RELOADTIME` (seconds between shots: AK 0.08, M4 0.10, SMG 0.05,
+  pistols 0.15), whole ticks at item +308, next shot allowed when item +556 < the tick at client data +32 (`sub_8211C540`); a tick clock, so
+  not twice per drawn frame `[inferred-static]`; whether our build's ticks run 30 a real second is not measured.
 - **`sub_82248A78` is the only function that writes c0–c7** — a scan of every generated function found no other writer.
   It is called only from the pre-draw commit `sub_82249488`, when the matrix-dirty bits are set. `[inferred-static]`
 - **What it computes, verified against the emulation** `[verified-numerically 2026-09-16, n=50 random M and P]`:

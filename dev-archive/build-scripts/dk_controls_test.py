@@ -84,6 +84,7 @@ def main():
     os.makedirs(pics, exist_ok=True)
     dk_clash.take_or_exit()
     exe = os.path.join(folder, "darknessrecomp.exe")
+    T.arm()
     subprocess.run([sys.executable, T.VRBENCH, "start", exe], capture_output=True, text=True)
     subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
                     os.path.join(folder, "dk_vr_sim_hands.ps1")], capture_output=True, text=True)

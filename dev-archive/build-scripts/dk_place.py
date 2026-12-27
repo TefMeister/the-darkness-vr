@@ -115,6 +115,7 @@ def main():
     door = doorway(a.folder)
     import dk_clash; dk_clash.take_or_exit()   # 2026-11-14: one game at a time on this PC
     exe = os.path.join(a.folder, "darknessrecomp.exe")
+    T.arm()
     subprocess.run([sys.executable, T.VRBENCH, "start", exe], capture_output=True, text=True)
     began = dt.datetime.now()
     subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",

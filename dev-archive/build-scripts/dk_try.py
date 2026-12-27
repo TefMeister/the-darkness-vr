@@ -34,7 +34,11 @@ def _bench_off():
     subprocess.run([sys.executable, VRBENCH, "stop"], capture_output=True, text=True)
 
 
-atexit.register(_bench_off)
+def arm():
+    """Called by the script that switches VR Bench ON. 2026-12-27: this used to be registered when the module was
+    imported, so any helper that only borrowed take_shot() switched the pretend controllers off as it ended, under a
+    game kept running (dk_place.py --keep): the kept game then took no sticks and no presses."""
+    atexit.register(_bench_off)
 
 
 def _put_back():
@@ -237,6 +241,7 @@ def main():
     import dk_clash; dk_clash.take_or_exit()   # 2026-11-14: one game at a time on this PC
     env[dk_clash.TAKEN_ENV] = "1"
     exe = os.path.join(a.folder, "darknessrecomp.exe")
+    arm()
     subprocess.run([sys.executable, VRBENCH, "start", exe], capture_output=True, text=True)
     drive = subprocess.Popen([sys.executable, os.path.join(HERE, "dk_sim_drive.py"), a.folder, str(a.idle)],
                              stdout=subprocess.PIPE, text=True, env=env)
