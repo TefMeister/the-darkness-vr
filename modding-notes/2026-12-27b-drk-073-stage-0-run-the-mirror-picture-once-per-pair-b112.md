@@ -101,3 +101,29 @@ set) + `DK_MONO=1` in `dk_vr_headset_hands.ps1` (kept if set before the script).
 
 The real headset; any level but NY3_Mansion (a 512 x 512 viewport may be something else elsewhere: a screen in the
 world, a camera view); a long session on the new drawing-layer library; `dk_threads.py`; what the right eye alone shows.
+
+## 6. Added the same night: the mirror picture for every N-th pair only (port b113), and what is installed
+
+`mono.every` (live) / `DK_MONO_EVERY` (at start): 1 = every pair's first eye draws the mirror picture (b112); 2 = every
+second pair, both eyes of the pairs in between read the picture kept. After a filler or a loading screen the next first
+eye always draws it. `tests/mono` 19 checks. `[verified-live 2026-12-27, simulator, b113, n=1 start]`:
+
+| where | every 1 | every 2 | |
+| --- | --- | --- | --- |
+| dark on the beach, 3 rounds of 8 s | 71.5 / 71.4 / 71.7 | 75.2 / 74.8 / 75.6 | +5 % |
+| daylight, first 40 s, 3 rounds of 5 s | 48.9 / 58.3 / 66.0 | 52.8 / 69.3 / 71.5 | +12 % (the scene lightens as it goes) |
+| dark, switch off against on (every 1), 2 rounds | 65.2 | 71.6 | +10 % |
+
+So in the dark: 65 pairs a second with nothing, 72 with the picture once per pair, 75 with it every second pair.
+Caveat: the "once per pair" figure sits at 71.4 to 71.9 in every round, which is the pretend headset's own 72: it may be
+held there by the headset's pace and the true gain may be larger; every 2 went past it, so it is not a hard stop.
+Not judged: how the water looks with every 2 (mirrored things at half the rate, trailing a head turn by one pair).
+
+**Installed: `build-home-xr-b113`** (saved `DRK-073/v0.1.0-b086`; b112 is `b085`), start script with `DK_MONO=1`,
+`DK_MONO_EVERY` not set (= 1). To try every second pair worn: set `DK_MONO_EVERY=2` before the start script, or
+`mono.every 2` through the bridge while playing.
+
+Tool notes: `dk_mono_ab.py --var mono.every --off 1 --on 2` compares any switch; `mono.asked` counts the frames the
+drawing thread began, so it is a live frame counter. The simulator's capture gives the left eye or the red/cyan pair,
+never the right eye alone. My own slip: a stray `dk_two_all.py` in one run's chain started the two-hand test for a few
+seconds before I stopped it; no harm, the level was restarted.
