@@ -12,7 +12,7 @@ port: we built our own, with the open ReXGlue toolkit and files from a disc we o
 ## Where it stands
 
 <!-- where it stands: copied by Lanes from the front page's row; change the row, not this line -->
-**Newest (2026-12-27):** The first frame taken apart showed the game drew the scene twice for each eye; the water's mirror picture is now drawn once per pair of eyes, about 10 to 17 percent more frames on the pretend headset. A magazine now shows in the left hand on every magazine gun. Every gun reloads by hand (ammunition from the left hip, a rack after running dry), ten holster slots take any gun you carry, the gun wheel opens by holding B, the long guns aim from both hands and Jackie's body follows you (port b113, checked on the pretend headset, not yet worn).
+**Newest (2026-12-27):** The first frame taken apart showed the game drew the scene twice for each eye; the water's mirror picture is now drawn once per pair of eyes, about 10 to 17 percent more frames on the pretend headset, and a further saving on the game's own side is built, not yet run (port b114). A magazine shows in the left hand on every magazine gun, every gun reloads by hand (ammunition from the left hip, a rack after running dry), ten holster slots take any gun you carry, the gun wheel opens by holding B, the long guns aim from both hands and Jackie's body follows you (port b113, checked on the pretend headset, not yet worn).
 <!-- /where it stands -->
 
 ## What is here
