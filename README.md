@@ -12,7 +12,7 @@ port: we built our own, with the open ReXGlue toolkit and files from a disc we o
 ## Where it stands
 
 <!-- where it stands: copied by Lanes from the front page's row; change the row, not this line -->
-**Newest (2026-12-26):** Every gun can now be reloaded by hand in the test build: ammunition taken from the left hip, loaded into the gun, and a rack after running dry. Ten holster slots take any gun you carry, the Darkness Guns included, with a short or a long squeeze, and the gun wheel opens by holding B. The long guns aim from both hands, each slide, handle, pump and magazine moves with the hand that pulls it, and Jackie's body follows you the Village way. Black is real black in menus, films and the journal (port b108, checked on the pretend headset, not yet worn).
+**Newest (2026-12-27):** The first frame taken apart showed the game drew the scene twice for each eye; the water's mirror picture is now drawn once per pair of eyes, about 10 to 17 percent more frames on the pretend headset. A magazine now shows in the left hand on every magazine gun. Every gun reloads by hand (ammunition from the left hip, a rack after running dry), ten holster slots take any gun you carry, the gun wheel opens by holding B, the long guns aim from both hands and Jackie's body follows you (port b113, checked on the pretend headset, not yet worn).
 <!-- /where it stands -->
 
 ## What is here
