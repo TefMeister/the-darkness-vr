@@ -47,6 +47,7 @@ extern "C" {
 #include "vr_holsters.h"
 #include "vr_spheres.h"
 #include "vr_body.h"
+#include "vr_shot_clock.h"
 
 namespace {
 
@@ -282,9 +283,9 @@ void WriteState(const std::wstring& file) {
     zones += one;
   }
   const bool held = gun != 0u && dkgun::AppHoldZone() != dkparts::kNone;   // the app's hand is on a zone of the gun in hand
-  char head[400];   // 2026-12-11 (DRK-039): "tabs" = the app's tabs this port answers (the app shows the others as not yet)
+  char head[460];   // 2026-12-11 (DRK-039): "tabs" = the app's tabs this port answers (the app shows the others as not yet)
   std::snprintf(head, sizeof(head),
-                "{\"game\":\"the-darkness\",\"tabs\":[\"zones\",\"poses\",\"weapon\",\"holsters\",\"collision\",\"spheres\",\"body\",\"freeze\",\"game\"],\"gun\":%u,\"puppet\":%s,\"fly\":%s,\"hands\":true,\"lg\":%s,"
+                "{\"game\":\"the-darkness\",\"tabs\":[\"zones\",\"poses\",\"weapon\",\"holsters\",\"timings\",\"collision\",\"spheres\",\"body\",\"freeze\",\"game\"],\"gun\":%u,\"puppet\":%s,\"fly\":%s,\"hands\":true,\"lg\":%s,"
                 "\"mag\":0,\"dock\":%d,\"zone\":\"%s\",",
                 gun, held ? "true" : "false", dkxr::FlyNow() ? "true" : "false", held && g_hold_lg ? "true" : "false", docked ? 1 : 0,
                 held ? dkparts::ZoneKey(dkgun::AppHoldZone()) : "");
@@ -317,7 +318,7 @@ void WriteState(const std::wstring& file) {
       spots += one;
     }
   }
-  WriteWhole(file, std::string(head) + MovesJson() + places + dkgposes::StateJson() + dkspheres::StateJson() + "\"spots\":[" + spots + "],\"zones\":[" + zones + "]}\n");
+  WriteWhole(file, std::string(head) + MovesJson() + places + dkgposes::StateJson() + dkspheres::StateJson() + dkkick::StateJson() + "\"spots\":[" + spots + "],\"zones\":[" + zones + "]}\n");
 }
 
 void FileThread() {
@@ -336,11 +337,23 @@ void FileThread() {
       // yet" (Village's rule), not "the app let go": the hold and the move stay as they were for this poll.
       const bool whole = age > kStaleMs || text.find('}') != std::string::npos;
       if (whole) TakeHold(text, age <= kStaleMs);
+      if (whole) {   // 2026-12-28 (DRK-039): the Timings tab's FIRE; the app gone = let go
+        bool fire = false;
+        float seq = 0.0f, frame = 0.0f, slow = 0.0f;
+        if (age <= kStaleMs) {
+          FindBool(text, "fire", &fire);
+          FindNumber(text, "fire_seq", &seq);
+          FindNumber(text, "fire_frame", &frame);
+          FindNumber(text, "fire_slow", &slow);
+        }
+        dkkick::SayFire(fire, seq, frame, slow);
+      }
       {
         dkgun::ZoneNow zn;
         dkgun::ZoneGet(0, &zn);
         TakeTracks(tracks, zn.gun);
       }
+      dkkick::Poll(dir);      // 2026-12-28 (DRK-039): the Timings tab's kick.json
       dklimbs::Poll(dir);     // 2026-12-28 (DRK-039): the Body tab's body.json
       dkspheres::Poll(dir);   // 2026-12-28 (DRK-039): the Spheres tab's handzones.json
       if (tick % kStateEvery == 0) WriteState(state);
@@ -376,6 +389,7 @@ void Start() {
   bridge_var("evp.mag_keys", BRIDGE_I32, &g_tracks_keys[1], 0, "keys of its magazine pull");
   bridge_var("evp.hold_keys", BRIDGE_I32, &g_tracks_keys[2], 0, "keys of the app's own move for the zone its hand is on (a hold key)");
   dkxr::RegisterFlyVars();
+  dkkick::RegisterVars();      // 2026-12-28 (DRK-039): the Timings tab
   dklimbs::RegisterVars();     // 2026-12-28 (DRK-039): the Body tab
   dkspheres::RegisterVars();   // 2026-12-28 (DRK-039): the Spheres tab's hand spheres
   dkgposes::Start();   // 2026-12-11 (DRK-039): the Hand poses tab's per-gun finger files

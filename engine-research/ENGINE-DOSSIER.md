@@ -1661,6 +1661,7 @@ themselves. No parent table is needed in the port for the carrying; the table ab
   give the bone's length direction only (roughly +Y on the right hand, -Y on the left, tipping down in Z).
 - The runtime pivot's `.w` (does the local translation count?), and whether the runtime pivot equals the file's
   pivot or is scaled (`SKELETONSCALE`).
+  **Answered 2026-12-28 (section 6x):** `.w` is 1.0 for every bone, so a local's row 3 counts, and it is subtracted.
 - That nothing re-composes or overwrites `*(SI+36)` for the fingers between the IK step and the palette copy (e.g.
   a later full-skeleton pass from bone 0 would undo a pose only if it ran AFTER our write; if it reruns from the
   locals, our local writes survive it anyway).
@@ -2374,3 +2375,23 @@ Note: `modding-notes/2026-12-03d-long-guns-in-hand-and-the-eject-run.md`. The re
 - Dead end kept: the `permanent` branch in the way back is a refill, not a copy (the reader's own correction).
 - Full reading: `engine-research/2026-12-26-reader-two-different-guns.md`, `2026-12-26-reader-hidden-left-partner.md`; the run: `modding-notes/2026-12-26-b101-runs-the-hidden-left-partner-b105.md`.
 - **The uploads between draws (DRK-011, SDK patch 22, port b100):** about 340 buffer requests and 290 state changes a submission in NY3_Mansion; with `DK_HOIST_UPLOADS=1` every page moves in front of the draws and the state changes are 0, and the frame rate does not rise `[measured 2026-12-26, n=1 each]`. The per-draw cost is not there.
+
+## 6x. The arm solve's lengths, scaled bones, and a shot on the held gun (2026-12-28, `/lm` and its reader; simulator)
+
+- **The composer takes a scaled bone** `[verified-live 2026-12-28, simulator, n=2 puts]`: a hand's local scaled 1.25 is drawn at 1.250 (read back
+  from the composed matrices). Both composers (`sub_82420678`, `sub_824208D8`) are plain matrix products, nothing is normalised
+  `[inferred-static 2026-12-28]`.
+- **The arm's lengths are stored nowhere** `[inferred-static 2026-12-28]`: `sub_821EE4E0` measures them at every solve; a joint's place = its
+  bind pivot (shared skeleton record) x its PARENT's composed matrix (`*(SI+36)`). It never reads a local's row 3 for a joint's place and
+  writes the hand's row 3 as 0. It also reads character+10396, which must be 0.
+- **A local's row 3 counts, with a MINUS sign** (write -d to move by +d); the pivot's `.w` is 1.0 for every bone `[inferred-static 2026-12-28]`.
+  Arm bones have no movement track, so row 3 there is free.
+- **Skeleton records are shared by every object of one model file: never write them.** Locals and composed matrices belong to the instance.
+- **The recipe for longer arms** (move two composed matrices for the solve only, then stretch): the reader's note, checked by running the
+  game's own generated instructions offline (grip within 0.0002 units) `[verified-numerically 2026-12-28]`, not built or run live.
+- **The game's own fire animation moves the gun's slide / bolt / handle** on the drawn gun: 1911 1.53, SMG 2.24, assault rifle 2.11 units,
+  combat shotgun 0 `[measured 2026-12-28, n=1 each]` (rack bone against frame bone, `kick.game_slide_max`).
+- **The muzzle matrix (`sub_822C3778`) follows the drawn gun in the same frame**: a kick laid on the hand is in it exactly, so it can be taken
+  out exactly (18 burst rounds, 0.00 degrees left) `[measured 2026-12-28]`.
+- **The bridge's table** (`src/bridge/bridge.c`, not in the repo): 1024 values since b119; `info` says `vars_refused`.
+- Full reading: `engine-research/2026-12-28-reader-body-lengths-where-from.md`; the runs: `modding-notes/2026-12-28b-*`.

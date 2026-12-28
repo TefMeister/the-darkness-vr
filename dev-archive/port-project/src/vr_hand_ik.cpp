@@ -47,6 +47,7 @@ extern "C" {
 #include "vr_ctl.h"
 #include "vr_one_gun.h"
 #include "vr_gun_aim.h"
+#include "vr_shot_clock.h"
 
 namespace {
 
@@ -390,6 +391,10 @@ void Feed(uint8_t* base, uint32_t ik) {
         float two_ax[3][3];
         if (dkgun::TwoHandAim(pts[1], ax[1], pts[0], two_ax)) std::memcpy(ax[1], two_ax, sizeof(two_ax));
       }
+      // 2026-12-28 (DRK-039, the Timings tab, vr_shot_clock.cpp): the recoil kick, on the gun as aimed, before the touch and
+      // the dock, so the gun, its hand and a docked left hand ride it; the shot and the two-hand aim never see it
+      if (ik == g_player) dkkick::Sample(h.serial, both ? right_gun : 0u);
+      if (both && right_gun != 0u) dkkick::LayOn(g_scale, pts[1], ax[1]);
       // 2026-12-02 (idea 1, Tefa: "make Jackies body collide with itself and the guns"): the right hand out of the
       // head and chest first, so the gun and the dock ride on where it is drawn; then the free left hand out of the
       // body, the right hand and the gun (vr_body_touch.cpp)
@@ -532,6 +537,7 @@ REX_HOOK_RAW(sub_821EE4E0) {
           ControllerPoint(h, hand, rows, at);
           dkshot::NoteHand(hand, c[2], at);
         }
+        if (hand == 1 && REX_LOAD_U16(ik - kClientDataBack + kRightGunModel) != 0u) dkkick::TurnOn(c);   // 2026-12-28: the kick, after the shot has its line
         if (ik == g_player) { dkpose::NoteHeld(REX_LOAD_U32(ik - kClientDataBack + kHeldGun)); dkposer::NoteGun(REX_LOAD_U32(ik - kClientDataBack + kHeldGun)); }   // 2026-11-10: the slot follows the gun (the player's own data only)
         if (ik == g_player) dkpose::NoteDarkness(REX_LOAD_U32(ik - kClientDataBack + kDarknessWord));   // 2026-11-14: the left trigger's gate
         if (g_calib == 1) { dkpose::RequestLineUp(3u); g_calib = 0; }

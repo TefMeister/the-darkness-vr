@@ -39,6 +39,7 @@ extern "C" {
 #include <cstring>
 
 #include "vr_shot_aim.h"
+#include "vr_shot_clock.h"
 #include "vr_wide_view.h"
 #include "vr_xr_head.h"
 
@@ -211,6 +212,7 @@ REX_HOOK_RAW(sub_82325770) {
   }
   if (!players || !dkview::InLevelNow()) { __imp__sub_82325770(ctx, base); return; }
   g_obj = obj;
+  dkkick::Shot();   // 2026-12-28 (DRK-039): the shot's clock starts (the kick, the slide, FIRE held on a frame)
 
   const int hand = g_left == 1 ? 0 : 1;   // shot.left 2 is settled at the muzzle (sub_822C3778's hook)
   t_live = Live{};
@@ -259,6 +261,13 @@ REX_HOOK_RAW(sub_822C3778) {
   const int row = g_barrel_row < 0 ? 0 : (g_barrel_row > kLastRow ? kLastRow : g_barrel_row);
   float barrel[3];
   for (int i = 0; i < 3; ++i) barrel[i] = g_barrel_sign * b[4 * row + i];
+  // 2026-12-28 (DRK-039): the last round's kick, still on the drawn gun, taken out of this shot's start and direction
+  if (g_on != 0) {
+    float muzzle[3] = {b[12], b[13], b[14]};
+    dkkick::ShotLine(muzzle, barrel);
+    for (int i = 0; i < 3; ++i)
+      if (muzzle[i] != b[12 + i]) StoreF(base, out + kMatPos + 4u * uint32_t(i), b[12 + i] = muzzle[i]);
+  }
   if (t_live.have_gun) g_barrel_off_deg = AngleDeg(barrel, t_live.gun);
   if (g_log > 0)
     REXGPU_INFO("[SHOT] barrel hand={} r0=({:.3f} {:.3f} {:.3f}) r1=({:.3f} {:.3f} {:.3f}) r2=({:.3f} {:.3f} {:.3f}) muzzle=({:.1f} {:.1f} {:.1f}) "

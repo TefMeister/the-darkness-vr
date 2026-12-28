@@ -1,0 +1,36 @@
+--- a/src/bridge/bridge.c
++++ b/src/bridge/bridge.c
+@@ -7,7 +7,7 @@
+ #include "bridge.h"
+ 
+ /* ---- settings ------------------------------------------------------------------------------------------------ */
+-#define MAX_VARS        512   /* 2026-12-03 (Darkness b069): 256 was full, later vars silently refused (FAULTS) */
++#define MAX_VARS        1024  /* 2026-12-03 (Darkness b069): 256 was full; 2026-12-28 (b119): 512 was full: fingers.*, shot.*, gunaim.* missing */
+ #define MAX_CMDS        128
+ #define MAX_ARGS        32
+ #define LINE_MAX        2048
+@@ -38,6 +38,8 @@
+ static var_t g_vars[MAX_VARS];
+ static cmd_t g_cmds[MAX_CMDS];
+ static volatile LONG g_nvars, g_ncmds;
++static volatile LONG g_refused;          /* 2026-12-28: vars refused because the table was full (info and list say so) */
++static char g_refused_first[64] = "";
+ static CRITICAL_SECTION g_lock;                 /* the log ring and the registries' growth */
+ static volatile LONG g_started, g_stop;
+ static HANDLE g_thread;
+@@ -155,6 +157,7 @@
+     EnterCriticalSection(&g_lock);
+     int ok = 0;
+     if (g_nvars < MAX_VARS && v.name && !find_var(v.name)) { g_vars[g_nvars] = v; InterlockedIncrement(&g_nvars); ok = 1; }
++    else if (g_nvars >= MAX_VARS && v.name) { if (g_refused == 0) _snprintf(g_refused_first, sizeof g_refused_first - 1, "%s", v.name); InterlockedIncrement(&g_refused); }
+     LeaveCriticalSection(&g_lock);
+     return ok;
+ }
+@@ -268,6 +271,7 @@
+     bridge_reply_line(r, "hwnd=0x%p title=\"%s\"", (void *)g_hwnd, title);
+     bridge_reply_line(r, "frames=%ld fps=%.2f vars=%ld cmds=%ld input=%d mem=%d requests=%ld shots=%ld",
+                       g_frames, bridge_fps(), g_nvars, g_ncmds, g_input != NULL, g_mem_ok != 0, g_requests, g_shots);
++    bridge_reply_line(r, "vars_max=%d vars_refused=%ld%s%s", MAX_VARS, g_refused, g_refused ? " THE TABLE IS FULL, first refused: " : "", g_refused_first);
+ }
+ static void cmd_list(int argc, const char **argv, bridge_reply *r, void *ctx) {
+     (void)argc; (void)argv; (void)ctx;
