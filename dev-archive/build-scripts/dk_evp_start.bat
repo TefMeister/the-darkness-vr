@@ -11,8 +11,8 @@ rem Refuses when the game is already running. To end: close the app, then close 
 rem `vrbench.py stop`.
 setlocal
 set HERE=%~dp0
-rem 2026-12-28: b120 = the installed b116 + the hand spheres, the body's widths and the Timings tab (was b098)
-set TEST=C:\NonSteam\the-darkness\build-test-b120
+rem 2026-12-28: b150 = everything of that day + the game's memory kept on the card (was b120)
+set TEST=C:\NonSteam\the-darkness\build-test-b150
 set SIM=%USERPROFILE%\github-backups\visceral-re8-vr\dev-archive\rebuild2\tools\sim
 set VB=%USERPROFILE%\github-backups\_lanes-next-wt\plugins\lanes\tools\vrbench\vrbench.py
 tasklist /FI "IMAGENAME eq darknessrecomp.exe" | "%SystemRoot%\System32\find.exe" /I "darknessrecomp.exe" >nul && (echo The Darkness is already running: close it first. & pause & exit /b 1)
