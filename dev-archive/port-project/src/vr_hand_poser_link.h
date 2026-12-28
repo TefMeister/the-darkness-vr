@@ -22,6 +22,13 @@ void Start();
 // them) with the game's own composer sub_82420678. ctx's volatile registers (r3, the return value, included) are put
 // back before it returns. No-op when nothing is held and nothing is asked for.
 void AfterIk(PPCContext& ctx, uint8_t* base, uint32_t skel, uint32_t si);
+// 2026-12-28 (DRK-039): the Body tab's limbs (vr_body.cpp), then the fingers measured as drawn. Always after AfterIk
+// and after the LAST arm solve of the hand step: straight after AfterIk when sub_821BF988 placed a hand, else after the
+// game's own hand IK sub_821B8300, which the game runs next and which must not start from scaled bones (vr_hand_ik.cpp).
+void BodyStep(PPCContext& ctx, uint8_t* base, uint32_t skel, uint32_t si);
+// The game's composer sub_82420678 called on one bone and everything below it, under parent_world (the guest address of
+// a composed matrix). ctx's volatile registers are put back; it may stand before a hooked original as well as after.
+void Recompose(PPCContext& ctx, uint8_t* base, uint32_t skel, int start, uint32_t parent_world, uint32_t si);
 
 // The held-gun number (vr_hand_pose.cpp's pose.held): reported to the window as "gun <n>" ("" for 0 = empty hands),
 // so Hand Poser keeps one pose per gun by itself.

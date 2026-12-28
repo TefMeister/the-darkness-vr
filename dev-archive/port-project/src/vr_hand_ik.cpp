@@ -38,6 +38,7 @@ extern "C" {
 #include <mutex>
 
 #include "vr_heads.h"
+#include "vr_body.h"
 #include "vr_body_touch.h"
 #include "vr_hand_pose.h"
 #include "vr_shot_aim.h"
@@ -94,6 +95,7 @@ constexpr uint32_t kPickFresh = 64u;                 // an object not met in thi
 // characters were 445+ units away.
 constexpr float kSameCharacter = 8.0f;
 constexpr uint32_t kReportEvery = 3000;              // hook calls between [IK] summary lines while on
+constexpr uint32_t kNoGameIk = 1856u, kNoGameIkBit = 0x20000000u;   // IK + this: set = the game leaves its own hand IK (sub_821B8300) out
 
 std::mutex g_mu;
 int32_t g_on = 0;                 // ik.on
@@ -427,6 +429,13 @@ void Feed(uint8_t* base, uint32_t ik) {
 
 }  // namespace
 
+// 2026-12-28 (DRK-039, the Body tab): the skeleton instance whose hand step on THIS thread ends in the Hand Poser link's
+// BodyStep, 0 = none. Decided once, at the hand step's entry, and used by all three hooks below: the arm solve is told
+// a body's lengths only when the bones are stretched after it, and the other way round. The pick may change meanwhile.
+// The step itself [inferred-static 2026-12-28, sub_821CED18]: sub_821BF988; then, only when that placed no hand (its
+// return byte is 0) and kNoGameIkBit is clear, the game's own hand IK sub_821B8300, through the same arm solve.
+static thread_local uint32_t t_body_si = 0u;
+
 DECLARE_REX_FUNC(sub_821BF988);
 
 REX_HOOK_RAW(sub_821BF988) {
@@ -434,6 +443,7 @@ REX_HOOK_RAW(sub_821BF988) {
   dkposer::Start();   // 2026-11-15: the Hand Poser window's link (vr_hand_poser_link.cpp); idle unless poser.on / DK_POSER=1
   const uint32_t ik = ctx.r3.u32;
   const uint32_t skel = ctx.r4.u32, si_in = ctx.r5.u32;   // kept for the poser link, after the original
+  t_body_si = 0u;
   if (ik != 0u) {
     std::lock_guard<std::mutex> lock(g_mu);
     ++g_calls;
@@ -442,14 +452,27 @@ REX_HOOK_RAW(sub_821BF988) {
     if (g_on == 1 && Fed(base, ik)) Feed(base, ik);
     if (g_on == 1 && g_calls % kReportEvery == 0)
       REXGPU_INFO("[IK] calls={} set={} no_hands={} src={} last: {}", g_calls, g_set, g_no_hands, g_src, g_last_text);
+    if (si_in != 0u && si_in == g_player_si) t_body_si = si_in;
   }
   __imp__sub_821BF988(ctx, base);
-  uint32_t player_si;
-  {
-    std::lock_guard<std::mutex> lock(g_mu);
-    player_si = g_player_si;
-  }
-  if (si_in != 0u && si_in == player_si) dkposer::AfterIk(ctx, base, skel, si_in);   // held finger / hand joints, after the game's IK
+  if (t_body_si == 0u) return;
+  const bool placed = (ctx.r3.u32 & 0xFFu) != 0u;
+  dkposer::AfterIk(ctx, base, skel, si_in);   // held finger / hand joints, after the game's IK
+  if (placed || (REX_LOAD_U32(ik + kNoGameIk) & kNoGameIkBit) != 0u) {
+    dkposer::BodyStep(ctx, base, skel, si_in);
+    t_body_si = 0u;
+  }   // else the game's own hand IK comes next and the Body step waits for it (below)
+}
+
+// 2026-12-28 (DRK-039): the game's own hand IK, run when no hand was fed. Until now the Body step ran before it, and its
+// solve started from scaled bones: with widths of 1.25 the hand was up to 7.8 units off in the sums.
+DECLARE_REX_FUNC(sub_821B8300);
+
+REX_HOOK_RAW(sub_821B8300) {
+  const uint32_t skel = ctx.r4.u32, si = ctx.r5.u32;
+  __imp__sub_821B8300(ctx, base);
+  if (t_body_si != 0u && t_body_si == si) dkposer::BodyStep(ctx, base, skel, si);
+  t_body_si = 0u;
 }
 
 // ---- the controller's ROTATION into the hand (2026-10-28, from the reader's static pass) -------------------------
@@ -560,5 +583,11 @@ REX_HOOK_RAW(sub_821EE4E0) {
       }
     }
   }
+  // 2026-12-28 (DRK-039): the Body tab's lengths and hand size (vr_body.cpp), with the target's turn final and its place
+  // still the game's; round the original, only where a Body step follows
+  const bool body = block != 0u && t_body_si != 0u && t_body_si == ctx.r5.u32;
+  dklimbs::Lent lent;
+  if (body) dklimbs::BeforeSolve(ctx, base, ctx.r4.u32, ctx.r5.u32, target, REX_LOAD_U8(block + kSolverChain), ctx.r8.u32, &lent);
   __imp__sub_821EE4E0(ctx, base);
+  if (body) dklimbs::AfterSolve(base, lent);
 }

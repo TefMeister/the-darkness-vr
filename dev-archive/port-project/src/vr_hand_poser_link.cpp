@@ -699,7 +699,7 @@ void AfterIk(PPCContext& ctx, uint8_t* base, uint32_t skel, uint32_t si) {
   LinkStep(ctx, base, skel, si, &fingers_done);
   // 2026-12-17 (DRK-043): the fingers give way whether the link holds anything or not. This is the last thing that
   // touches a finger joint in the frame: the bend asked last frame goes in (above, or here when the link was idle),
-  // then the joints as drawn are measured for the next frame.
+  // then the joints as drawn are measured for the next frame (BodyStep, since 2026-12-28).
   const uint32_t nodes = REX_LOAD_U32(skel + kSkelNodes);
   if (nodes == 0u || REX_LOAD_U32(nodes) < kSharedBones || REX_LOAD_U32(nodes) > kMaxBones) return;
   const uint32_t locals = REX_LOAD_U32(si + kSiLocal), worlds = REX_LOAD_U32(si + kSiWorld);
@@ -711,14 +711,24 @@ void AfterIk(PPCContext& ctx, uint8_t* base, uint32_t skel, uint32_t si) {
       for (int f = 0; f < 5; ++f)
         if (bent[h][f]) Compose(ctx, base, skel, kFingerRoot[h][f], worlds + kBoneBytes * kHand[h], si);
   }
-  {   // 2026-12-28 (DRK-039): the Body tab's widths and hand sizes, after every other writer of an arm joint
-    dklimbs::Redo redo;
-    dklimbs::Apply(base, nodes, locals, &redo);
-    for (int i = 0; i < redo.n; ++i)
-      Compose(ctx, base, skel, redo.root[i], worlds + kBoneBytes * static_cast<uint32_t>(redo.parent[i]), si);
-    dklimbs::ReadBack(base, worlds);
-  }
+}
+
+void BodyStep(PPCContext& ctx, uint8_t* base, uint32_t skel, uint32_t si) {
+  if (skel == 0u || si == 0u) return;
+  const uint32_t nodes = REX_LOAD_U32(skel + kSkelNodes);
+  if (nodes == 0u || REX_LOAD_U32(nodes) < kSharedBones || REX_LOAD_U32(nodes) > kMaxBones) return;
+  const uint32_t locals = REX_LOAD_U32(si + kSiLocal), worlds = REX_LOAD_U32(si + kSiWorld);
+  if (locals == 0u || worlds == 0u) return;
+  dklimbs::Redo redo;   // the arms' lengths, widths and hand sizes, the legs' widths: after every other writer of a limb
+  dklimbs::Apply(base, si, nodes, locals, &redo);
+  for (int i = 0; i < redo.n; ++i)
+    Compose(ctx, base, skel, redo.root[i], worlds + kBoneBytes * static_cast<uint32_t>(redo.parent[i]), si);
+  dklimbs::ReadBack(base, si, nodes, worlds);
   dkfingers::Measure(base, skel, worlds);
+}
+
+void Recompose(PPCContext& ctx, uint8_t* base, uint32_t skel, int start, uint32_t parent_world, uint32_t si) {
+  Compose(ctx, base, skel, start, parent_world, si);
 }
 
 }  // namespace dkposer
