@@ -13,3 +13,4 @@
 - 2026-11-29 dropped `all-games--vr-comfort-options` - VR comfort options
 - 2026-12-02 chosen `the-darkness--jackie-s-hands-and-the-guns-bump-into-each-other` - Jackie's hands and the guns bump into each other
 - 2026-12-02 chosen `the-darkness--the-darkness-snakes-react-when-hit-colour-hissing-anger` - The Darkness snakes react when hit: colour, hissing, anger
+- 2026-12-28 chosen `all-games--vr-comfort-options-id-re8-325` - VR comfort options `[ID RE8-325]`

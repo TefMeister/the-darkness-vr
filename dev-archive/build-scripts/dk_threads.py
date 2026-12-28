@@ -113,7 +113,7 @@ def rip_of(h, ctx):
     return ctx.Rip if ok else None
 
 
-def sample(h, count, mods, exe, addrs, names):
+def sample(h, count, mods, exe, addrs, names, base=PREFERRED_BASE):
     """(samples per module, samples per game function) for one thread"""
     ctx = CONTEXT()
     seen = collections.Counter()
@@ -125,7 +125,7 @@ def sample(h, count, mods, exe, addrs, names):
             continue
         seen[next((n for lo, hi, n in mods if lo <= rip < hi), "(no module)")] += 1
         if addrs and exe[0] <= rip < exe[1]:
-            i = bisect.bisect_right(addrs, rip - exe[0] + PREFERRED_BASE) - 1
+            i = bisect.bisect_right(addrs, rip - exe[0] + base) - 1
             funcs[names[i] if i >= 0 else "?"] += 1
     return seen, funcs
 
@@ -135,6 +135,7 @@ def main():
     ap.add_argument("--top", type=int, default=3)
     ap.add_argument("--samples", type=int, default=DEFAULT_SAMPLES)
     ap.add_argument("--map", default=None)
+    ap.add_argument("--module", default="darknessrecomp.exe", help="which module --map belongs to (rexgpu-xenos.dll with its own .map, 2026-12-28)")
     ap.add_argument("--names", type=int, default=12)
     a = ap.parse_args()
     pid, tids = pid_and_threads()
@@ -145,10 +146,15 @@ def main():
     percent_of_a_core = BUSY_WINDOW_S * MS_PER_S / PERCENT
     busy = sorted(((cpu_ms(h) - before[t]) / percent_of_a_core, t) for t, h in hs.items())[::-1][:a.top]
     mods = modules(pid)
-    exe = next(((lo, hi) for lo, hi, n in mods if n.lower() == "darknessrecomp.exe"), (0, 0))
+    exe = next(((lo, hi) for lo, hi, n in mods if n.lower() == a.module.lower()), (0, 0))
     addrs, names = load_map(a.map) if a.map else ([], [])
+    base = PREFERRED_BASE
+    if a.map:                      # a library is linked at another address: its map says which
+        with open(a.map, encoding="utf-8", errors="replace") as f:
+            m = re.search(r"Preferred load address is ([0-9a-fA-F]+)", f.read(4000))
+        base = int(m.group(1), 16) if m else PREFERRED_BASE
     for share, t in busy:
-        seen, funcs = sample(hs[t], a.samples, mods, exe, addrs, names)
+        seen, funcs = sample(hs[t], a.samples, mods, exe, addrs, names, base)
         total = sum(seen.values()) or 1
         parts = ", ".join(f"{n} {c * PERCENT // total} %" for n, c in seen.most_common(MODULES_SHOWN))
         print(f"thread {t}: {share:.0f} % of a core | {parts}")
