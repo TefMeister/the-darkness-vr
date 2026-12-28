@@ -98,8 +98,7 @@ void AtAsk(uint8_t* base, uint32_t cd, bool at_a, bool one_gun) {
   if (cd == 0u) return;
   if (g_on != 1 && !g_state.lent) return;
   const int gun = dkgunmodel::HeldGun(nullptr);
-  const bool want = g_on == 1 && one_gun && gun >= 0 &&
-                    (dkgt::At(gun).parts.magazine >= 0 || dkgt::At(gun).parts.rounds > 0) && dkgunmodel::LeftDrawn();   // or its own rounds (2026-12-28)
+  const bool want = g_on == 1 && one_gun && gun >= 0 && dkgt::At(gun).parts.magazine >= 0 && dkgunmodel::LeftDrawn();
   const Fields a = Read(base, cd, 0), b = Read(base, cd, 1);
   const Act act = Step(&g_state, at_a, cd, want, a, b);
   if (act.write) WriteB(base, cd, act.fields);

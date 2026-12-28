@@ -2473,3 +2473,10 @@ Note: `modding-notes/2026-12-03d-long-guns-in-hand-and-the-eject-run.md`. The re
 - **The journal** is three pages (`Mission_Item`, `Map`, `Darklings`), opened by `deferredscriptgrabscreen("cg_cubeseq('fromgame'); cg_rootmenu('X')")`
   through `sub_8277B388`; X is picked in `sub_8211C540` from player data +7052 / +7054 / +7056 / +7660. Left stick press = crouch, right = aim (a toggle)
   in the game's own layout; Tefa's layout passes neither. `[inferred-static]`, `engine-research/2026-12-28-reader-journal-and-stick-presses.md`.
+
+- **A third held item (2026-12-28, port b143)** `[verified-live 2026-12-28, simulator, n=2]`: record C at ClientData + 10128 (model + 42, attach + 50, bone + 59) is empty in ordinary play and drawn
+  whenever its model number is not 0; asked from 0x821683FC (`sub_82165D20`) and 0x8212B040 (`sub_82129D90`). A `multitrimesh:` model needs its places: block = `sub_8228E4C0(engine->vtable[+164](), n, 0, 0)`,
+  matrices at `*(block + 36)`, state + 64 / + 32 / + 36 = block / 0 / n; without them nothing is drawn. Model number by name: `sub_82342F50(*(world + 432), name, 1)`, per level.
+- **Pieces of a model can be left out** `[inferred-static 2026-12-28]`: each piece's low byte at + 4 is a number, state + 48 a mask of the numbers skipped (`sub_825BE2E0`, `sub_825BEBD0`), filled from the
+  held record's + 38. The revolver's rounds are number 1, are not drawn, and the mask is 0 `[measured]`: something else skips them.
+- **What is hung in the headset's room** (the wheel, any later picture) must use `dkxr::LastHandsInRoom()`: the port's head and hand samples are turned back by the body's own turn (DRK-071, DRK-074).

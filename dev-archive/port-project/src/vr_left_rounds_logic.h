@@ -2,10 +2,12 @@
 // for all guns"). Pure logic, no SDK; vr_left_rounds.cpp does the drawing, tests/left_rounds/ covers this.
 //
 // The reading: engine-research/2026-12-28-reader-shells-and-clips-in-the-hand.md. The guns loaded with loose ammunition
-// have no magazine to show (vr_left_mag.cpp). The revolver carries its six rounds as bones of its own: they are shown the
-// magazine's way (vr_gun_model.cpp, Parts::rounds). The other three have nothing of the kind in their models, but the game
-// keeps the models of the cases its guns throw out on every level's list: they stand in here until our own small models are
-// made (Tefa 2026-12-27: "small model of our own").
+// have no magazine to show (vr_left_mag.cpp), but the game keeps the models of the cases its guns throw out on every level's
+// list: they stand in here until our own small models are made (Tefa 2026-12-27: "small model of our own").
+// The revolver has six whole rounds in its own model (bones 6 to 11), but the game does not draw that piece: moved into the
+// hand as b109 moves a magazine they were nowhere to be seen, in six directions, while the cylinder and the rod beside them
+// were [verified-live 2026-12-28, simulator, b140 to b142]. Why is not read out (the held records' "leave out" masks are 0),
+// so it gets a case of a rifle, sized down to its own round's 1.13.
 //
 // WHERE: the palm in the left hand's own frame, which is that of a pistol held there (+x its barrel, +z up its handle,
 // world units): kPalm, the middle of the 1911's magazine. All the game's cases lie along +x, their heads at -x, as the
@@ -32,6 +34,7 @@ struct Loose {
 
 inline const Loose* LooseOf(const char* gun_file) {
   static const Loose kLoose[] = {
+      {"gun_revolver_01.xmd", "multitrimesh:models\\weapons\\Ass_Tactical_Shell", 6, false, 2, 0.36f, 0.36f, 0.7f},
       {"shg_combat.xmd", "multitrimesh:models\\weapons\\Shg_Combat_Shell", 4, false, 2, 0.82f, 0.82f, 1.0f},
       {"ww1_rifle_01.xmd", "multitrimesh:models\\weapons\\Ass_Tactical_Shell", 5, true, 1, 0.0f, 0.38f, 1.0f},
       {"gun_mauser_01.xmd", "multitrimesh:models\\weapons\\Ass_Automatic_Shell", 10, true, 1, 0.0f, 0.30f, 0.8f},
@@ -63,8 +66,5 @@ inline void MatrixOf(const float item[16], const float at[3], float size, float 
   for (int c = 0; c < 3; ++c) m[12 + c] = item[12 + c] + at[0] * item[c] + at[1] * item[4 + c] + at[2] * item[8 + c];
   m[15] = 1.0f;
 }
-
-// The revolver's own rounds (bones of its model): the ring moved as one from the cylinder into the palm.
-constexpr float kRingToPalm[3] = {-2.46f, 0.0f, -2.48f};
 
 }  // namespace dkrounds

@@ -212,8 +212,8 @@ def one(what):
         push_home()
         T.check(n("leftmag.lent") == 0, "4  pushed home: the left hand's record is given back (%s)" % T.get("leftmag.text"))
     else:
-        # 2026-12-28 (b140, DRK-069): the loose rounds are SEEN too: the revolver's own (the lent model), the others' from the level's list
-        shown = "gunmodel.left_draws" if row == REVOLVER_ROW else "rounds.draws"
+        # 2026-12-28 (b140, DRK-069): the loose rounds are SEEN too (the game's own case models)
+        shown = "rounds.draws"
         d0 = n(shown)
         time.sleep(MAG_SEEN_S)
         d1 = n(shown)

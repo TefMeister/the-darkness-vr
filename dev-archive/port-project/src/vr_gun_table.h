@@ -56,8 +56,6 @@ struct Parts {
   int magazine;               // the magazine or drum that comes out (-1 = none, or fixed to the gun)
   float mag_down[3];          // the magazine's way out, the model's own space
   float mag_len;              // that far and it is clear of the gun: its own length, world units
-  int round_first = -1;       // 2026-12-28 (DRK-069): its loose rounds are bones of its own model (the revolver), from this one ...
-  int rounds = 0;             // ... this many
 };
 
 // 2026-12-26 (DRK-069, Tefa: "each of the guns in the game can be manually reloaded, has a mag in the pouch and the

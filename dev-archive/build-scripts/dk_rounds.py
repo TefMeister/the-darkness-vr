@@ -39,7 +39,7 @@ def one(folder, what):
     for _ in range(SHOTS):
         R.one_shot()
         time.sleep(SHOT_GAP_S - R.WAIT_S)
-    shown = "gunmodel.left_draws" if row == R.REVOLVER_ROW else "rounds.draws"
+    shown = "rounds.draws"
     got, d0 = R.from_hip(), R.n(shown)
     R.glide(R.HIP, SHOW, 1.0)
     time.sleep(SETTLE_S)

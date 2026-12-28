@@ -18,7 +18,8 @@ int main() {
   const Loose* shot = LooseOf("shg_combat.xmd");
   const Loose* rifle = LooseOf("ww1_rifle_01.xmd");
   Check(shot && rifle && LooseOf("gun_mauser_01.xmd"), "the shotgun, the WW1 rifle and the Mauser have a piece to show");
-  Check(!LooseOf("gun_revolver_01.xmd") && !LooseOf("gun_1911.xmd") && !LooseOf(nullptr), "the revolver (its own rounds) and the magazine guns have none here");
+  Check(LooseOf("gun_revolver_01.xmd") && LooseOf("gun_revolver_01.xmd")->most == 6, "the revolver shows six at the most");
+  Check(!LooseOf("gun_1911.xmd") && !LooseOf(nullptr), "the magazine guns have none here");
   Check(Shown(4, false, 7) == 4 && Shown(4, false, 2) == 2, "shells: as many as go in, four at most");
   Check(Shown(4, false, 0) == 1, "something held is never drawn as nothing");
   Check(Shown(5, true, 1) == 5, "a clip is always whole");
