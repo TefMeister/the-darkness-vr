@@ -769,6 +769,14 @@ bool TwoHandAxes(float out[3][3]) {
   return true;
 }
 
+bool IsRightRecord(uint8_t* base, uint32_t record) {
+  const int right = g_entry == 0 ? 1 : 0;
+  std::lock_guard<std::mutex> lock(g_mu);
+  uint32_t cd = 0;
+  const int e = PlayerEntry(record, &cd);
+  return e >= 0 ? e == right : REX_LOAD_U32(record - kEntry[right]) == kPlayerVtable;
+}
+
 bool DockAxes(float out[3][3]) {
   std::lock_guard<std::mutex> lock(g_mu);
   if (!g_docked) return false;

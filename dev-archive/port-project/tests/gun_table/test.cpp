@@ -1,6 +1,7 @@
 // Tests for vr_gun_table.cpp (2026-12-07, DRK-027). See README.txt.
 #include <cmath>
 #include <cstdio>
+#include <string>
 #include <cstring>
 
 #include "../../src/vr_gun_table.h"
@@ -219,6 +220,25 @@ int main() {
     Check(mags == 7 && loose == 4, "seven magazine guns (B ejects), four loaded with loose ammunition");
     Check(racks, "every gun but the revolver can be racked by hand; only the combat shotgun by its pump");
     Check(!dkgt::HandLoaded(-1) && !dkgt::HandLoaded(dkgt::Count()), "and no gun outside the table");
+  }
+  {  // 2026-12-28: the slide on a shot, the game's own fire curves
+    int colt = -1, pump = -1, mauser = -1, smg = -1, moving = 0;
+    bool home = true;
+    for (int i = 0; i < dkgt::Count(); ++i) {
+      const std::string f = dkgt::At(i).file;
+      if (f == "gun_1911.xmd") colt = i;
+      if (f == "shg_combat.xmd") pump = i;
+      if (f == "gun_mauser_01.xmd") mauser = i;
+      if (f == "smg.xmd") smg = i;
+      const float n = dkgt::FireFrames(i);
+      moving += n > 0.0f ? 1 : 0;
+      home = home && dkgt::FireBack(i, 0.0f) == 0.0f && std::fabs(dkgt::FireBack(i, n)) < 1e-4f && dkgt::FireBack(i, n + 5.0f) == 0.0f;
+    }
+    Check(moving == 9 && home, "nine guns' slides move on a shot, each from home to home");
+    Check(std::fabs(dkgt::FireBack(colt, 6.7f) - 1.53f) < 1e-4f && std::fabs(dkgt::FireBack(colt, 6.0f) - 1.065f) < 1e-3f && dkgt::FireBack(colt, 2.0f) == 0.0f, "the 1911 stands still for its first frames, is furthest at 6.7, straight lines between");
+    Check(std::fabs(dkgt::FireBack(smg, 2.0f) - 2.25f) < 1e-4f && dkgt::FireFrames(smg) == 4.0f, "the SMG's bolt is out and home in four frames");
+    Check(dkgt::FireFrames(pump) == 0.0f && dkgt::FireBack(pump, 5.0f) == 0.0f, "the combat shotgun's pump does not move on a shot");
+    Check(dkgt::FireIsOurs(mauser) && !dkgt::FireIsOurs(colt) && dkgt::FireFrames(-1) == 0.0f, "only the Mauser's is a curve of ours");
   }
   std::printf("PASSES=%d FAILS=%d\n", g_pass, g_fail);
   return g_fail == 0 ? 0 : 1;

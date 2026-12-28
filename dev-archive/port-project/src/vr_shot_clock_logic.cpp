@@ -13,9 +13,6 @@ constexpr float kDegToRad = 0.01745329252f;
 constexpr int kBack = 1, kUp = 2;            // vr_gun_parts.h's rows: right, back, up
 // Village's built-in: out in two frames, back by frame ten
 const Keys kBuiltIn = {{0, 0, 0, 0}, {2, 2.5f, 0.6f, 7.0f}, {10, 0, 0, 0}};
-// a self-loading gun's slide: back in two frames, a frame there, home by the sixth
-struct SlideKey { float frame, share; };
-constexpr SlideKey kSlide[] = {{0, 0}, {2, 1}, {3, 1}, {6, 0}};
 
 float Clamp(float v, float lim) { return std::clamp(v, -lim, lim); }
 
@@ -62,15 +59,8 @@ Kick At(const Keys& keys, float frame) {
   return {};                                 // past the last key: the gun is back
 }
 
-float Length(const Keys& keys) { return std::max(kFramesMin, (keys.empty() ? 0.0f : keys.back().frame) + kFramesAfter); }
-
-float SlideShare(float frame) {
-  constexpr int n = sizeof(kSlide) / sizeof(kSlide[0]);
-  if (frame <= kSlide[0].frame || frame >= kSlide[n - 1].frame) return 0.0f;
-  for (int i = 1; i < n; ++i)
-    if (frame <= kSlide[i].frame)
-      return kSlide[i - 1].share + (kSlide[i].share - kSlide[i - 1].share) * (frame - kSlide[i - 1].frame) / (kSlide[i].frame - kSlide[i - 1].frame);
-  return 0.0f;
+float Length(const Keys& keys, float slide_frames) {
+  return std::max(kFramesMin, std::max(keys.empty() ? 0.0f : keys.back().frame, slide_frames) + kFramesAfter);
 }
 
 const char* StateName(int s) { return s == kArmed ? "armed" : s == kHeld ? "held" : s == kSlow ? "slow" : "idle"; }
@@ -108,7 +98,7 @@ void Clock::Shot(double now_s, unsigned gun) {
     armed_ = false;
     if (said_.slow > 0.0f && said_.slow < 100.0f) {
       slow_ = true;
-      rate_ = said_.slow * 0.01f;
+      rate_ = said_.whole ? 1.0f : said_.slow * 0.01f;
     } else {
       held_ = true;
       carry_ = {};
@@ -116,9 +106,9 @@ void Clock::Shot(double now_s, unsigned gun) {
   }
 }
 
-Now Clock::Step(double now_s, unsigned gun, const Keys& keys) {
+Now Clock::Step(double now_s, unsigned gun, const Keys& keys, float slide_frames) {
   Now n;
-  n.frames = Length(keys);
+  n.frames = Length(keys, slide_frames);
   if (in_shot_ && gun != gun_) in_shot_ = held_ = slow_ = false;   // put away or swapped: the shot is over, a hold too
   if (in_shot_) {
     float frame = held_ ? std::clamp(said_.frame, 0.0f, n.frames) : static_cast<float>((now_s - t0_) * kFps * rate_);
@@ -133,7 +123,6 @@ Now Clock::Step(double now_s, unsigned gun, const Keys& keys) {
       n.kick.back += carry_.back * rest;
       n.kick.up += carry_.up * rest;
       n.kick.pitch += carry_.pitch * rest;
-      n.slide = SlideShare(frame);
     }
   }
   if (!in_shot_) carry_ = {};

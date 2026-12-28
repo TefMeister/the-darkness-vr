@@ -45,6 +45,7 @@ extern "C" {
 #include "vr_gun_poses.h"
 #include "vr_gun_aim.h"
 #include "vr_holsters.h"
+#include "vr_solids.h"
 #include "vr_spheres.h"
 #include "vr_body.h"
 #include "vr_shot_clock.h"
@@ -318,7 +319,7 @@ void WriteState(const std::wstring& file) {
       spots += one;
     }
   }
-  WriteWhole(file, std::string(head) + MovesJson() + places + dkgposes::StateJson() + dkspheres::StateJson() + dkkick::StateJson() + "\"spots\":[" + spots + "],\"zones\":[" + zones + "]}\n");
+  WriteWhole(file, std::string(head) + MovesJson() + places + dkgposes::StateJson() + dkspheres::StateJson() + dksolids::StateJson() + dkkick::StateJson() + "\"spots\":[" + spots + "],\"zones\":[" + zones + "]}\n");
 }
 
 void FileThread() {
@@ -355,6 +356,7 @@ void FileThread() {
       }
       dkkick::Poll(dir);      // 2026-12-28 (DRK-039): the Timings tab's kick.json
       dklimbs::Poll(dir);     // 2026-12-28 (DRK-039): the Body tab's body.json
+      dksolids::Poll(dir);    // 2026-12-28 (DRK-039): the same tab's solids.json, the body and the world
       dkspheres::Poll(dir);   // 2026-12-28 (DRK-039): the Spheres tab's handzones.json
       if (tick % kStateEvery == 0) WriteState(state);
       std::snprintf(g_text, sizeof(g_text), "evp.json %s, fly %s",
@@ -391,6 +393,7 @@ void Start() {
   dkxr::RegisterFlyVars();
   dkkick::RegisterVars();      // 2026-12-28 (DRK-039): the Timings tab
   dklimbs::RegisterVars();     // 2026-12-28 (DRK-039): the Body tab
+  dksolids::RegisterVars();
   dkspheres::RegisterVars();   // 2026-12-28 (DRK-039): the Spheres tab's hand spheres
   dkgposes::Start();   // 2026-12-11 (DRK-039): the Hand poses tab's per-gun finger files
   std::thread(FileThread).detach();

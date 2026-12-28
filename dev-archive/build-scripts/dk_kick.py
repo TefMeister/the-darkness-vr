@@ -20,6 +20,8 @@ bridge. PASS / FAIL per line, FAILS=n at the end:
   6  LET GO runs out; PLAY SLOW is slow; the app gone lets go
 kick.json as it was is put back. The controllers are freed at the end.
 """
+import contextlib
+import io
 import json
 import math
 import os
@@ -46,6 +48,7 @@ OWN_AT = 5
 TOL_CM, TOL_DEG, TOL_U = 0.05, 0.1, 0.16     # ik.last is printed to a tenth of a unit
 LINE_TOL_DEG = 0.6        # the barrel's own sway between two rounds
 SLOW_PCT = 20.0
+HELD_FRAMES = (1, 2, 4, 6, 8, 10, 12, 14, 18)     # one of them is near the furthest place of every gun's slide but the rifles'
 BURST_S = 1.2
 g_bridge = None
 
@@ -73,6 +76,47 @@ def put(name, value):
         sys.exit("%s could not be set to %s (reads %s)" % (name, value, got))
 
 
+def hang_up():
+    """let the bridge go: it serves one caller at a time, so a helper with a line of its own (dk_two_all's bring / get) waits
+    for ever while this one is held (dk_slide_trace.py hung on it, 2026-12-28)"""
+    global g_bridge
+    if g_bridge is not None:
+        g_bridge.close()
+        g_bridge = None
+
+
+def refill(what, least=5):
+    """at least that many rounds in the gun: a dry gun fires nothing and its slide stands open (that failed two runs
+    2026-12-28). A fresh gun is given in its place; the game's own reload button swaps to the other pistol while rounds are
+    left, so it is no refill."""
+    v = vals("reload.rounds", "gunmodel.gun")
+    if int(v["reload.rounds"]) >= least:
+        return True
+    hang_up()
+    with contextlib.redirect_stdout(io.StringIO()):
+        A.T.bring(what)
+        A.take_right_one(A.IS_TABLE.get(int(what[1:])))
+    time.sleep(1.5)
+    now = vals("reload.rounds", "gunmodel.gun")
+    print("     a fresh gun: %s -> %s rounds" % (v["reload.rounds"], now["reload.rounds"]))
+    return now["gunmodel.gun"] == v["gunmodel.gun"] and int(now["reload.rounds"]) >= least
+
+
+def in_level(wait_s=60.0):
+    """True once the game places the hands (touch.steps runs only in a level); a script that judges before that judges a
+    loading screen (it happened twice on 2026-12-28)"""
+    end = time.time() + wait_s
+    while time.time() < end:
+        a = num("touch.steps")
+        time.sleep(0.5)
+        if a > 0 and num("touch.steps") > a:
+            hang_up()
+            return True
+        time.sleep(1.0)
+    hang_up()
+    return False
+
+
 def num(name):
     try:
         return float(vals(name).get(name, "nan"))
@@ -95,6 +139,13 @@ def tap(secs=TAP_S):
     G.hold(0.0, 0.0, 0.0, 1.0)
     time.sleep(secs)
     G.hold(0.0, 0.0, 0.0)
+
+
+def tick_rate(secs):
+    a, t0 = num("kick.tick"), time.time()
+    time.sleep(secs)
+    b, t1 = num("kick.tick"), time.time()
+    return (b - a) / (t1 - t0)
 
 
 def near(a, b, tol):
@@ -126,6 +177,7 @@ def main(argv):
     time.sleep(2.0)
     gun = str(int(num("gun.model_a")))
     print("=== %s: %s" % (what, vals("gunmodel.gun_text").get("gunmodel.gun_text", "?").split(":")[0]), flush=True)
+    M.check(refill(what), "the gun has rounds to fire (%s of %s)" % tuple(vals("reload.rounds", "reload.size").values()))
     app = M.App(folder)
     seq = 0
 
@@ -183,9 +235,19 @@ def main(argv):
         moved = dist(r1, r2) / UNITS_PER_CM
         M.check(near(dist(r1, r2), math.hypot(BUILT_IN[0], BUILT_IN[1]) * UNITS_PER_CM, TOL_U), "the right hand moved with it: %.1f cm (wanted 2.6)" % moved)
         M.check(dist(l1, l2) < TOL_U, "a left hand that is not on the gun stays where it is")
-        print("     the slide: drawn %.2f back (the shot asks %.2f)" % (v["gunmodel.rack_off"], v["kick.slide_back"]))
-        if v["kick.slide_back"] > 0:
-            M.check(near(v["gunmodel.rack_off"], v["kick.slide_back"], TOL_U), "and it is drawn there")
+        print("     the slide on held frames (the game's own + what the port adds, against the gun's curve):")
+        worst, furthest = 0.0, 0.0
+        for frame in HELD_FRAMES:
+            app.say(fire_frame=float(frame))
+            time.sleep(SETTLE_S)
+            v = {k: float(x) for k, x in vals("kick.game_slide", "gunmodel.rack_off", "kick.slide_back").items()}
+            drawn = v["kick.game_slide"] + v["gunmodel.rack_off"]
+            worst, furthest = max(worst, abs(drawn - v["kick.slide_back"])), max(furthest, drawn)
+            print("       frame %2d: %.2f %+.2f = %.2f, the curve says %.2f" % (frame, v["kick.game_slide"], v["gunmodel.rack_off"], drawn, v["kick.slide_back"]))
+        M.check(worst < TOL_U, "the slide stands on the held frame's place (worst %.2f off, furthest %.2f)" % (worst, furthest))
+        flash = num("kick.flash_held")
+        time.sleep(0.3)
+        print("     the flash drawn on the held frame: %d times in 0.3 s" % (num("kick.flash_held") - flash))
 
         print("3  the shot's line")
         app.say(fire_frame=0.0)
@@ -235,16 +297,24 @@ def main(argv):
         time.sleep(SHOT_FRAMES_S)
         f = M.state(folder)["fire"]
         M.check(f["state"] == "idle" and num("kick.in_shot") == 0, "LET GO: it ran out (%s)" % f)
+        app.say(fire=False)
+        refill(what)
         fire(0, SLOW_PCT)
         t0 = time.time()
         tap()
         time.sleep(0.3)
         f = M.state(folder)["fire"]
         M.check(f["state"] == "slow", "PLAY SLOW: slow (%s)" % f)
+        scale, rate = num("kick.scale"), tick_rate(0.6)
+        M.check(near(scale, SLOW_PCT / 100.0, 0.001) and near(rate, 30.0 * SLOW_PCT / 100.0, 2.5), "THE WHOLE GAME: its time scale %.2f, %.1f ticks a second (30 in play)" % (scale, rate))
         while num("kick.in_shot") == 1 and time.time() - t0 < 5.0:
             time.sleep(0.02)
         took = time.time() - t0
-        M.check(1.4 < took < 2.1, "a shot of 20 frames took %.1f s at 20 %% (1.7 wanted)" % took)
+        want_s = num("kick.frames") / 60.0 / (SLOW_PCT / 100.0)
+        M.check(abs(took - want_s) < 0.45, "a shot of %d frames took %.1f s at 20 %% (%.1f wanted)" % (num("kick.frames"), took, want_s))
+        time.sleep(0.5)
+        scale, rate = num("kick.scale"), tick_rate(0.6)
+        M.check(near(scale, 1.0, 0.001) and rate > 26.0, "and the game is at its own speed again: %.2f, %.1f ticks a second" % (scale, rate))
         fire(2)
         tap()
         time.sleep(SETTLE_S)

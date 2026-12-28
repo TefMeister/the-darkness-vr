@@ -54,6 +54,8 @@ extern "C" {
 #include "vr_slots_logic.h"
 #include "vr_give.h"
 #include "vr_hand_reload.h"
+#include "vr_shot_clock.h"
+#include "vr_solids.h"
 #include "vr_one_gun.h"
 #include "vr_wide_view.h"
 #include "vr_xr_head.h"
@@ -568,6 +570,8 @@ REX_HOOK_RAW(sub_8211C540) {
     g_player_rpgs[g_player_rpgs_next] = rpg;
     g_player_rpgs_next = (g_player_rpgs_next + 1u) % kPlayerRpgs;
   }
+  dkkick::GameTick(ctx, base, chr);     // 2026-12-28 (DRK-093): PLAY SLOW's slowed time
+  dksolids::NoteLevel(base, chr);       // 2026-12-28 (DRK-039): which level this is, for the spheres on its walls
   dkreload::GameTick(base);   // a magazine pushed home: the game's own swap
   dkgive::GameTick(ctx, base, chr);   // 2026-12-03 (DRK-024): the test switch that gives items by name
   EquipUid(ctx, base, chr, g_want_uid.exchange(-1), "the bridge");   // 2026-12-22 (DRK-027): the test switch that equips one exact item

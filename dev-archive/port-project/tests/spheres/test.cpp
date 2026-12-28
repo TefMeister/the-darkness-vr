@@ -46,6 +46,7 @@ void RoomToWorld(const float rows[16], const float head_p[3], const float head_q
   for (int j = 0; j < 3; ++j) dh[j] = m[0][j] * d[0] + m[1][j] * d[1] + m[2][j] * d[2];
   for (int i = 0; i < 3; ++i) out[i] = rows[12 + i] + scale * (dh[0] * rows[i] - dh[1] * rows[4 + i] - dh[2] * rows[8 + i]);
 }
+Frame at_origin() { Frame f; f.o = {0, 0, 0}; f.x = {1, 0, 0}; f.y = {0, 1, 0}; f.z = {0, 0, 1}; return f; }
 }  // namespace
 
 int main() {
@@ -306,6 +307,68 @@ int main() {
     for (int f = 0; f < fm::FINGERS; ++f) { gaps[0].gap[f] = 0.001f * f; gaps[0].with[f] = f; gaps[1].gap[f] = 1e9f; gaps[1].with[f] = -1; }
     const std::string j = GunShapesJson("smg", "Bolt,Magazine", 2, 0, sel, gaps);
     Check(j.find("\"l_mm\":[0.0,1.0,2.0,3.0,4.0],\"l_with\":[0,1,2,3,4],\"r_mm\":[999.0,") != std::string::npos && j.find("\"r_with\":[-1,-1,-1,-1,-1]},") != std::string::npos, "every finger's gap in mm and which shape; nothing near = 999 and -1");
+  }
+
+  std::printf("the body and the world: solids.json\n");
+  {
+    SolidFile f;
+    const char* t = "{\"show\":true,\"sel\":1,\"node\":-1,\"spheres\":[{\"name\":\"chest 1\",\"on\":\"Spine_2\",\"x\":0.01,\"y\":0.02,\"z\":0.03,\"len\":9,\"r\":5,\"yaw\":90,\"pitch\":0,\"nodes\":[{\"x\":0.1,\"r\":0.02}]},"
+                    "{\"name\":\"wall\",\"on\":\"world\",\"wx\":1.5,\"wy\":-0.25,\"wz\":2,\"r\":0.0001},{\"on\":\"R_Foot\"},{\"on\":\"Tail\"}]}";
+    Check(ParseSolids(t, &f) && f.shapes.size() == 4 && f.sel == 1, "four shapes read, the picked one is 1");
+    Check(!f.shapes[0].world && f.shapes[0].joint == kChest && f.shapes[1].world && f.shapes[1].joint == -1 && f.shapes[2].joint == kRFoot && f.shapes[3].joint == -1 && !f.shapes[3].world, "chest, world, right foot; a part he does not have rides nothing");
+    Check(Near(f.shapes[0].z.len, 3.0f) && Near(f.shapes[0].z.r, 1.0f) && Near(f.shapes[1].z.r, 0.002f) && Near(f.shapes[2].z.r, 0.03f), "Village's limits: 3 m long, 2 mm to 1 m thick, 3 cm when not said");
+    Check(f.shapes[1].Key() == "1.5000 -0.2500 2.0000", "a world shape's key is the place it was made at");
+    Check(!ParseSolids("{\"spheres\":[{\"on\":", &f) && f.shapes.size() == 4, "a half-written file is refused and what was read stays");
+    static const char* const kAll[] = {"Head", "Neck_0", "Spine_2", "Spine_0", "Hip", "L_Shoulder", "R_Shoulder", "L_UpperArm", "R_UpperArm", "L_Thigh", "R_Thigh", "L_Shin", "R_Shin", "L_Foot", "R_Foot"};
+    bool all = true;
+    for (int i = 0; i < kBodyJoints; ++i) all = all && JointOf(kAll[i]) == i;
+    Check(all && JointOf("L_Hand") == -1, "the app's fifteen names, each its own");
+
+    Frame at;                        // a part at (1, 2, 1), right = -y, up = z, front = +x
+    at.o = {1, 2, 1}; at.x = {0, -1, 0}; at.y = {0, 0, 1}; at.z = {1, 0, 0};
+    fm::Tube tube[8];
+    Zone z;
+    z.off = {0.1f, 0.2f, 0.3f}; z.len = 0.4f; z.r = 0.05f; z.nodes = 1; z.node[0] = {fm::V{0, 0, 0.1f}, 0.01f};
+    Check(PlaceSolid(z, at, tube, 8) == 2 && Near((tube[0].a + tube[0].b) * 0.5f, {1.3f, 1.9f, 1.2f}), "right 10, up 20, front 30 cm goes there");
+    Check(Near(tube[0].b - tube[0].a, {0.4f, 0, 0}) && Near(tube[1].a, {1.4f, 1.9f, 1.2f}) && Near(tube[1].r, 0.01f), "turn 0 / tilt 0: its line is front to back; the node 10 cm in front of its middle");
+    z.pitch = 1.5707963f;
+    PlaceSolid(z, at, tube, 8);
+    Check(Near(tube[0].b - tube[0].a, {0, 0, 0.4f}), "tilt 90: upright");
+  }
+  std::printf("a hand is pushed out of the deepest shape\n");
+  {
+    const fm::Tube two[2] = {{fm::V{0, 0, 0}, fm::V{0, 0, 0}, 0.10f}, {fm::V{0.2f, 0, -1}, fm::V{0.2f, 0, 1}, 0.05f}};
+    float deep = 9;
+    Check(Near(PushOut(two, 2, {0, 0.5f, 0}, 0.035f, &deep), {0, 0, 0}) && deep == 0.0f, "clear of both: not moved");
+    const fm::V p = PushOut(two, 2, {0.02f, 0, 0}, 0.035f, &deep);
+    Check(Near(p, {0.115f, 0, 0}) && Near(deep, 0.115f), "2 cm off the ball's middle: 11.5 cm out, to where the two only touch");
+    const fm::V q = PushOut(two, 2, {0.13f, 0, 0}, 0.035f, &deep);
+    Check(Near(q, {-0.015f, 0, 0}) && Near(deep, 0.015f), "between the two: the deeper one alone decides (the ball touches by 5 mm, the rod by 15)");
+    Check(Near(PushOut(two, 1, {0, 0, 0}, 0.035f, &deep), {0, 0, 0}), "dead in the middle there is no way out to choose: left alone (Village's rule)");
+    fm::V c{0.02f, 0.01f, 0};
+    for (int i = 0; i < 30; ++i) c = c + PushOut(two, 2, c, 0.035f, &deep);
+    Check(deep < 0.0005f || std::fabs(c.x) < 0.2f, "pushed again and again it settles or stays between them, never flies off");
+  }
+  std::printf("a world shape's place\n");
+  {
+    const float rows[16] = {1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0, 100, 200, 60, 0};   // looking along +y, z up
+    const float head_p[3] = {0.1f, 1.6f, -0.2f}, head_q[4] = {0, 0.3826834f, 0, 0.9238795f};   // turned left 45 degrees in the room
+    const float room[3] = {0.35f, 1.2f, -0.6f};
+    float w[3], back[3];
+    RoomToWorld(rows, head_p, head_q, 39.37f, room, w);   // the hands' own sum, in units
+    const fm::V m = RoomToWorld(rows, head_p, head_q, 39.37f, room);
+    Check(Near(m, fm::V{w[0] / 39.37f, w[1] / 39.37f, w[2] / 39.37f}, 1e-3f), "it is where a hand at that place is drawn");
+    WorldToRoom(rows, head_p, head_q, 39.37f, m, back);
+    Check(Near(back[0], room[0], 1e-3f) && Near(back[1], room[1], 1e-3f) && Near(back[2], room[2], 1e-3f), "and back again");
+    const Frame f = RoomFrame(rows, head_q, m);
+    const float right10[3] = {room[0] + 0.1f, room[1], room[2]}, front10[3] = {room[0], room[1], room[2] - 0.1f};
+    Check(Near(RoomToWorld(rows, head_p, head_q, 39.37f, right10), m + f.x * 0.1f, 1e-3f) && Near(RoomToWorld(rows, head_p, head_q, 39.37f, front10), m + f.z * 0.1f, 1e-3f) && Near(f.y, {0, 0, 1}, 1e-3f), "its right, up and front are the room's");
+    std::vector<Kept> k{{"-", "1.5000 -0.2500 2.0000", f}, {"NY3_Mansion", "0.0000 1.0000 2.0000", at_origin()}};
+    const std::vector<Kept> r = ReadKept(WriteKept(k) + "rubbish\n-\tx\t1 2 3\n");
+    Check(r.size() == 2 && r[0].key == k[0].key && r[1].level == "NY3_Mansion" && Near(r[0].f.o, f.o) && Near(r[0].f.z, f.z), "kept places written and read again; lines that are not whole are left out");
+    Sel sel;
+    const float push[2] = {0, 12.5f};
+    Check(SolidsJson(3, 2, 1, -1, sel, push) == "\"solids\":{\"n\":3,\"shapes\":2,\"world_near\":1,\"sel\":-1,\"sel_ok\":false,\"sel_at\":[0.0000,0.0000,0.0000],\"push_mm\":[0.0,12.5]},", "the state file's piece, as Village writes it");
   }
 
   std::printf("PASS=%d FAILS=%d\n", g_pass, g_fail);

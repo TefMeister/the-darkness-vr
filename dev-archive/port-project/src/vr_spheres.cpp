@@ -180,6 +180,7 @@ void PollGun(const std::wstring& dir) {
   ++g_gun_reads;
   if (g_log.fetch_add(1) < kLogMax) REXGPU_INFO("[SPHERES] {}", g_gun_text);
 }
+}  // namespace
 
 // a picked sphere's world place and frame in the ROOM, for the state file; not ok when there is no view or no hands
 Sel InRoom(const Sel& world) {
@@ -196,8 +197,6 @@ Sel InRoom(const Sel& world) {
   room.frame.z = DirToRoom(rows, hs.head_q, world.frame.z);
   return room;
 }
-}  // namespace
-
 void Poll(const std::wstring& dir) {
   RegisterVars();
   PollGun(dir);

@@ -32,14 +32,14 @@ int main() {
   Guns one;
   Check(Parse("{\"default\":{\"keys\":[[2,3,0,0]]}}", &one) && Near(At(KeysFor(one, 1), 2).back, 3.0f), "a single key counts on its own frame");
 
-  Check(Near(SlideShare(0), 0) && Near(SlideShare(2), 1) && Near(SlideShare(2.5f), 1) && Near(SlideShare(4.5f), 0.5f) && Near(SlideShare(9), 0), "the slide goes back, waits, comes home");
+  Check(Near(Length(built, 24.0f), 26.0f) && Near(Length(built, 4.0f), kFramesMin), "and long enough for the gun's own slide to be home");
 
   {  // an ordinary shot
     Clock c;
     Check(c.Step(1.0, kGun, built).state == kIdle && !c.Step(1.0, kGun, built).in_shot, "nothing fired: idle, no kick");
     c.Shot(1.0, kGun);
     Now n = c.Step(1.0 + 2 * kF, kGun, built);
-    Check(n.in_shot && n.state == kIdle && Near(n.frame, 2, 0.01f) && Near(n.kick.pitch, 7.0f, 0.05f) && Near(n.slide, 1.0f, 0.01f), "two frames after a shot: the whole kick, the slide back");
+    Check(n.in_shot && n.state == kIdle && Near(n.frame, 2, 0.01f) && Near(n.kick.pitch, 7.0f, 0.05f), "two frames after a shot: the whole kick");
     Check(!c.Step(1.0 + 21 * kF, kGun, built).in_shot, "the shot ends by itself");
     c.Shot(2.0, 0);
     Check(!c.Step(2.0, 0, built).in_shot, "no gun in the hand: no shot");
@@ -62,7 +62,7 @@ int main() {
     Check(n.state == kHeld && n.in_shot && Near(n.frame, 0), "the next shot is held on its first frame");
     c.Say(Fire(1, 2), 1.6);
     n = c.Step(9.0, kGun, built);
-    Check(n.state == kHeld && Near(n.kick.pitch, 7.0f) && Near(n.slide, 1.0f), "the slider's frame shows its kick and slide, for as long as it is held");
+    Check(n.state == kHeld && Near(n.kick.pitch, 7.0f), "the slider's frame shows its kick, for as long as it is held");
     c.Shot(9.1, kGun);
     Check(c.Step(9.2, kGun, built).state == kHeld, "another round fired does not end the hold");
     c.Say(Fire(1, 500), 9.3);
@@ -100,6 +100,16 @@ int main() {
     c.Shot(1.0 + 10 * kF, kGun);
     Check(Near(c.Step(1.0 + 15 * kF, kGun, built).frame, 3, 0.01f), "a burst's next round does not restart it");
     Check(c.Step(1.0 + 101 * kF, kGun, built).state == kIdle, "it ends by itself");
+  }
+  {  // PLAY SLOW with the whole game slowed: now_s crawls, the clock keeps its pace
+    Clock c;
+    Said s = Fire(1, 0, 20);
+    s.whole = true;
+    c.Say(s, 1.0);
+    c.Shot(1.0, kGun);
+    const Now n = c.Step(1.0 + 2 * kF, kGun, built);
+    Check(n.state == kSlow && Near(n.frame, 2, 0.01f), "the game's time slowed: two frames of its time are two of the shot");
+    Check(Near(c.Step(1.0 + 22 * kF, kGun, built, 24.0f).frame, 22, 0.02f), "a gun whose slide needs 24 frames is still in its shot at 22");
   }
   {  // the kick laid on the gun, and taken off for the shot's line
     Pose aimed{{10, 20, 30}, {{0, 1, 0}, {-1, 0, 0}, {0, 0, 1}}};   // right = +y, back = -x (the muzzle to +x), up = +z

@@ -102,6 +102,40 @@ int PlaceGunShape(const GunShape& s, const Frame& f, float size, fm::Tube* out, 
 // "gunshapes":{...}, : with every finger's gap to them (gaps = left then right, nullptr = not measured)
 std::string GunShapesJson(const std::string& gun, const std::string& joints, int n, int sel, const Sel& sel_room, const fm::Gaps* gaps);
 
+// ---- 2026-12-28, build 3 (DRK-039): THE BODY AND THE WORLD (solids.json), which BOTH hands stop at ----
+// Village's solids.cpp: each hand is one ball, and the DEEPEST shape it is in decides the push, so two shapes side by side
+// never add up to a jump. What a number means here is what the app's sliders SAY, on every part and in the world: x = left /
+// right (+ = right), y = up / down (+ = up), z = back / front (+ = front). Every bone of Jackie's carries the model's own
+// forward, left and up, so that holds for each part as he stands and turns with the bone. A world sphere's axes are the
+// room's at the moment it was first seen, kept with its place.
+constexpr int kSolidTubes = 96, kSolidShapes = 96;           // Village's room: tubes at once, nodes counted
+constexpr float kSolidLenMax = 3.0f, kSolidRMin = 0.002f, kSolidRMax = 1.0f;
+constexpr float kSolidHandR = 0.035f, kSolidNear = 8.0f;     // a hand's ball; a world shape counts this near (metres)
+enum BodyJoint : int { kHead, kNeck, kChest, kStomach, kHips, kLShoulder, kRShoulder, kLUpper, kRUpper, kLThigh, kRThigh, kLShin, kRShin, kLFoot, kRFoot, kBodyJoints };
+int JointOf(const std::string& village_name);                // -1 = not one of the fifteen
+struct Solid {
+  bool world = false;
+  int joint = -1;
+  fm::V made{0, 0, 0};               // a world shape: the ROOM place it was made at ("wx" "wy" "wz")
+  Zone z;
+  std::string Key() const;           // names that place, for the file that remembers it
+};
+struct SolidFile { int sel = -1; std::vector<Solid> shapes; };
+bool ParseSolids(const std::string& text, SolidFile* out);
+// the shape (first) and its nodes, metres; the line 0 / 0 is along the frame's z, turn 90 along x, tilt 90 along y
+int PlaceSolid(const Zone& z, const Frame& f, fm::Tube* out, int room);
+// how far a ball there has to move to be outside every tube (the deepest one decides); *deep = how deep it was
+fm::V PushOut(const fm::Tube* tube, int n, fm::V centre, float r, float* deep);
+// a room point (metres) in the world (metres): WorldToRoom backwards, the hands' own sum
+fm::V RoomToWorld(const float rows[16], const float head_p[3], const float head_q[4], float units_per_metre, const float room[3]);
+// the room's right, up and front as world directions
+Frame RoomFrame(const float rows[16], const float head_q[4], fm::V at_world);
+// the world places kept between runs: one line a place, "level<tab>key<tab>12 numbers" (place, x, y, z; metres)
+struct Kept { std::string level, key; Frame f; };
+std::string WriteKept(const std::vector<Kept>& all);
+std::vector<Kept> ReadKept(const std::string& text);
+std::string SolidsJson(int n, int shapes, int world_near, int sel, const Sel& sel_room, const float push_mm[2]);
+
 // The state file's piece: "handzones":{...}, (with the comma after it). sel_at / sel_q are the ROOM's, as every
 // place this port gives the app is.
 std::string HandZonesJson(int n, int sel, const Sel& sel_room);

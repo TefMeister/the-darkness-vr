@@ -33,10 +33,10 @@ fm::V InFrame(const Frame& f, fm::V off, const Signs& s) {
 }
 
 // what a sphere of any of the app's three files has in common
-void Shape(const Val& z, float len_max, float r_def, float r_max, Zone* h) {
+void Shape(const Val& z, float len_max, float r_def, float r_max, Zone* h, float r_min = kRMin) {
   h->off = {Num(z, "x", 0.0f), Num(z, "y", 0.0f), Num(z, "z", 0.0f)};
   h->len = Clamp(Num(z, "len", 0.0f), 0.0f, len_max);
-  h->r = Clamp(Num(z, "r", r_def), kRMin, r_max);
+  h->r = Clamp(Num(z, "r", r_def), r_min, r_max);
   h->yaw = Num(z, "yaw", 0.0f) * kDegToRad;
   h->pitch = Num(z, "pitch", 0.0f) * kDegToRad;
   if (const Val* nl = z.get("nodes"); nl != nullptr && nl->kind == Val::ARR)
@@ -254,6 +254,129 @@ std::string GunShapesJson(const std::string& gun, const std::string& joints, int
       o += t;
     }
   return o + "},";
+}
+
+// ---- the body and the world ----
+
+int JointOf(const std::string& name) {
+  static const char* const kNames[kBodyJoints] = {"Head",       "Neck_0",     "Spine_2", "Spine_0", "Hip",    "L_Shoulder", "R_Shoulder", "L_UpperArm",
+                                                  "R_UpperArm", "L_Thigh",    "R_Thigh", "L_Shin",  "R_Shin", "L_Foot",     "R_Foot"};
+  for (int i = 0; i < kBodyJoints; ++i)
+    if (name == kNames[i]) return i;
+  return -1;
+}
+
+std::string Solid::Key() const {
+  char t[60];
+  std::snprintf(t, sizeof(t), "%.4f %.4f %.4f", made.x, made.y, made.z);
+  return t;
+}
+
+bool ParseSolids(const std::string& text, SolidFile* out) {
+  Val v;
+  if (!dkjson::Parse(text, &v) || v.kind != Val::OBJ) return false;
+  SolidFile f;
+  f.sel = static_cast<int>(Num(v, "sel", -1.0f));
+  if (const Val* list = v.get("spheres"); list != nullptr && list->kind == Val::ARR)
+    for (const Val& z : list->arr) {
+      if (z.kind != Val::OBJ || static_cast<int>(f.shapes.size()) >= kSolidShapes) continue;
+      Solid s;
+      if (const Val* on = z.get("on"); on != nullptr && on->kind == Val::STR) {
+        s.world = on->s == "world";
+        s.joint = s.world ? -1 : JointOf(on->s);
+      }
+      s.made = {Num(z, "wx", 0.0f), Num(z, "wy", 0.0f), Num(z, "wz", 0.0f)};
+      Shape(z, kSolidLenMax, 0.03f, kSolidRMax, &s.z, kSolidRMin);
+      f.shapes.push_back(std::move(s));
+    }
+  *out = std::move(f);
+  return true;
+}
+
+int PlaceSolid(const Zone& z, const Frame& f, fm::Tube* out, int room) {
+  GunShape s;
+  s.z = z;
+  return PlaceGunShape(s, f, 1.0f, out, room);
+}
+
+fm::V PushOut(const fm::Tube* tube, int n, fm::V centre, float r, float* deep) {
+  fm::V best{0, 0, 0};
+  *deep = 0.0f;
+  for (int i = 0; i < n; ++i) {
+    const fm::Tube& t = tube[i];
+    const fm::V d = t.b - t.a;
+    const float l2 = fm::dot(d, d);
+    const float k = l2 > 1e-10f ? Clamp(fm::dot(centre - t.a, d) / l2, 0.0f, 1.0f) : 0.0f;
+    const fm::V out = centre - (t.a + d * k);
+    const float dist = fm::len(out), depth = r + t.r - dist;
+    if (depth > *deep && dist > kTiny) {
+      *deep = depth;
+      best = out * (depth / dist);
+    }
+  }
+  return best;
+}
+
+fm::V RoomToWorld(const float rows[16], const float head_p[3], const float head_q[4], float units_per_metre, const float room[3]) {
+  float m[3][3], dh[3];
+  QuatToRot(head_q, m);
+  const float d[3] = {room[0] - head_p[0], room[1] - head_p[1], room[2] - head_p[2]};
+  for (int j = 0; j < 3; ++j) dh[j] = m[0][j] * d[0] + m[1][j] * d[1] + m[2][j] * d[2];
+  return Row(rows, 3) * (1.0f / units_per_metre) + Row(rows, 0) * dh[0] - Row(rows, 1) * dh[1] - Row(rows, 2) * dh[2];
+}
+
+Frame RoomFrame(const float rows[16], const float head_q[4], fm::V at_world) {
+  const float none[3] = {0, 0, 0}, right[3] = {1, 0, 0}, up[3] = {0, 1, 0}, front[3] = {0, 0, -1};   // OpenXR: -z is ahead
+  float bare[16] = {};                                                                                // the rows without their place
+  for (int i = 0; i < 12; ++i) bare[i] = rows[i];
+  Frame f;
+  f.o = at_world;
+  f.x = Unit(RoomToWorld(bare, none, head_q, 1.0f, right), fm::V{1, 0, 0});
+  f.y = Unit(RoomToWorld(bare, none, head_q, 1.0f, up), fm::V{0, 0, 1});
+  f.z = Unit(RoomToWorld(bare, none, head_q, 1.0f, front), fm::V{0, 1, 0});
+  return f;
+}
+
+std::string WriteKept(const std::vector<Kept>& all) {
+  std::string o;
+  for (const Kept& k : all) {
+    o += k.level + "\t" + k.key + "\t";
+    const fm::V v[4] = {k.f.o, k.f.x, k.f.y, k.f.z};
+    char t[80];
+    for (int i = 0; i < 4; ++i) {
+      std::snprintf(t, sizeof(t), i < 3 ? "%.5f %.5f %.5f " : "%.5f %.5f %.5f\n", v[i].x, v[i].y, v[i].z);
+      o += t;
+    }
+  }
+  return o;
+}
+
+std::vector<Kept> ReadKept(const std::string& text) {
+  std::vector<Kept> all;
+  for (size_t at = 0; at < text.size();) {
+    size_t end = text.find('\n', at);
+    if (end == std::string::npos) end = text.size();
+    const std::string line = text.substr(at, end - at);
+    at = end + 1;
+    const size_t a = line.find('\t'), b = a == std::string::npos ? a : line.find('\t', a + 1);
+    if (b == std::string::npos) continue;
+    Kept k;
+    k.level = line.substr(0, a);
+    k.key = line.substr(a + 1, b - a - 1);
+    fm::V* v[4] = {&k.f.o, &k.f.x, &k.f.y, &k.f.z};
+    float n[12];
+    if (std::sscanf(line.c_str() + b + 1, "%f %f %f %f %f %f %f %f %f %f %f %f", n, n + 1, n + 2, n + 3, n + 4, n + 5, n + 6, n + 7, n + 8, n + 9, n + 10, n + 11) != 12) continue;
+    for (int i = 0; i < 4; ++i) *v[i] = {n[3 * i], n[3 * i + 1], n[3 * i + 2]};
+    all.push_back(std::move(k));
+  }
+  return all;
+}
+
+std::string SolidsJson(int n, int shapes, int world_near, int sel, const Sel& s, const float push_mm[2]) {
+  char t[300];
+  std::snprintf(t, sizeof(t), "\"solids\":{\"n\":%d,\"shapes\":%d,\"world_near\":%d,\"sel\":%d,\"sel_ok\":%s,\"sel_at\":[%.4f,%.4f,%.4f],\"push_mm\":[%.1f,%.1f]},",
+                n, shapes, world_near, sel, s.ok ? "true" : "false", s.at.x, s.at.y, s.at.z, push_mm[0], push_mm[1]);
+  return t;
 }
 
 }  // namespace dkspheres

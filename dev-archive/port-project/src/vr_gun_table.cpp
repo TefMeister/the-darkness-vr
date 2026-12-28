@@ -3,6 +3,7 @@
 #include "vr_gun_table.h"
 
 #include <cmath>
+#include <cstring>
 
 namespace dkgt {
 
@@ -100,6 +101,27 @@ const Gun kGuns[] = {
 };
 constexpr int kCount = static_cast<int>(sizeof(kGuns) / sizeof(kGuns[0]));
 
+struct FireKey { float frame, back; };
+constexpr int kFireKeys = 9;
+struct FireCurve { const char* file; int n; FireKey key[kFireKeys]; bool ours; };
+const FireCurve kFire[] = {
+    {"gun_1911.xmd", 9, {{0, 0}, {2.7f, 0}, {4, 0.06f}, {5.3f, 0.60f}, {6.7f, 1.53f}, {8, 1.39f}, {13.3f, 0.18f}, {14.7f, 0.04f}, {16, 0}}, false},
+    {"gun_50cal.xmd", 8, {{0, 0}, {4, 0}, {8, 0.36f}, {12, 1.93f}, {14, 2.29f}, {20, 1.13f}, {22, 0.53f}, {24, 0}}, false},
+    {"gun_so2.xmd", 5, {{0, 0}, {2, 0.82f}, {4, 1.00f}, {6, 0.31f}, {8, 0}}, false},
+    {"smg.xmd", 3, {{0, 0}, {2, 2.25f}, {4, 0}}, false},
+    {"ass_automatic.xmd", 3, {{0, 0}, {8.1f, 2.13f}, {14.4f, 0}}, false},
+    {"ass_tactical.xmd", 3, {{0, 0}, {32.5f, 2.13f}, {57.5f, 0}}, false},
+    {"shg_riot.xmd", 7, {{0, 0}, {2, 0.81f}, {4, 1.63f}, {6, 2.00f}, {8, 1.63f}, {10, 0.81f}, {12, 0}}, false},
+    {"ww1_rifle_01.xmd", 8, {{0, 0}, {62, 0}, {64, 0.56f}, {68, 1.68f}, {70, 2.24f}, {72, 1.68f}, {76, 0.56f}, {78, 0}}, false},
+    {"gun_mauser_01.xmd", 4, {{0, 0}, {2, 1.6f}, {3, 1.6f}, {6, 0}}, true},
+};
+const FireCurve* CurveOf(int gun) {
+  if (gun < 0 || gun >= Count()) return nullptr;
+  for (const FireCurve& c : kFire)
+    if (std::strcmp(c.file, At(gun).file) == 0) return &c;
+  return nullptr;
+}
+
 float Dot(const float a[3], const float b[3]) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
 
 }  // namespace
@@ -132,6 +154,24 @@ bool PumpRacks(int gun) { return gun >= 0 && gun < Count() && At(gun).kind == kP
 bool RackLive(int gun) {
   if (gun < 0 || gun >= Count()) return false;
   return (At(gun).zone[1].live && At(gun).parts.rack >= 0) || PumpRacks(gun);
+}
+
+float FireFrames(int gun) {
+  const FireCurve* c = CurveOf(gun);
+  return c != nullptr ? c->key[c->n - 1].frame : 0.0f;
+}
+bool FireIsOurs(int gun) {
+  const FireCurve* c = CurveOf(gun);
+  return c != nullptr && c->ours;
+}
+float FireBack(int gun, float frame) {
+  const FireCurve* c = CurveOf(gun);
+  if (c == nullptr || !(frame > 0.0f)) return 0.0f;
+  for (int i = 1; i < c->n; ++i) {
+    const FireKey &a = c->key[i - 1], &b = c->key[i];
+    if (frame <= b.frame) return a.back + (b.back - a.back) * (frame - a.frame) / (b.frame - a.frame);
+  }
+  return 0.0f;
 }
 
 int Count() { return kCount; }

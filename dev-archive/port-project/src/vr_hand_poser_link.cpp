@@ -62,6 +62,7 @@ extern "C" {
 #include <windows.h>
 
 #include "vr_body.h"
+#include "vr_solids.h"
 #include "vr_fingers.h"
 #include "vr_hand_poser_link.h"
 #include "vr_one_gun.h"
@@ -724,6 +725,7 @@ void BodyStep(PPCContext& ctx, uint8_t* base, uint32_t skel, uint32_t si) {
   for (int i = 0; i < redo.n; ++i)
     Compose(ctx, base, skel, redo.root[i], worlds + kBoneBytes * static_cast<uint32_t>(redo.parent[i]), si);
   dklimbs::ReadBack(base, si, nodes, worlds);
+  dksolids::NoteBody(base, nodes, worlds);   // where the body's parts are drawn, for the shapes the hands stop at
   dkfingers::Measure(base, skel, worlds);
 }
 

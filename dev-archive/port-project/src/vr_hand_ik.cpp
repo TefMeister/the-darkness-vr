@@ -39,6 +39,7 @@ extern "C" {
 
 #include "vr_heads.h"
 #include "vr_body.h"
+#include "vr_solids.h"
 #include "vr_body_touch.h"
 #include "vr_hand_pose.h"
 #include "vr_shot_aim.h"
@@ -401,8 +402,10 @@ void Feed(uint8_t* base, uint32_t ik) {
       // head and chest first, so the gun and the dock ride on where it is drawn; then the free left hand out of the
       // body, the right hand and the gun (vr_body_touch.cpp)
       dktouch::Touch(rows, have, pts, false, right_gun != 0u, both ? ax[1] : nullptr, false);
+      dksolids::Push(1, have[1], rows, h, pts[1]);   // 2026-12-28 (DRK-039): and out of the app's shapes on the body and in the world
       const bool docked = dkgun::DockStep(both && right_gun != 0u, h.serial, pts[1], ax[1], ax[0], pts[0]);
       dktouch::Touch(rows, have, pts, true, right_gun != 0u, both ? ax[1] : nullptr, docked);
+      dksolids::Push(0, have[0] && !docked, rows, h, pts[0]);
     }
     for (int hand = 0; hand < 2; ++hand) {
       if (!have[hand]) continue;

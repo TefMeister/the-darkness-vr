@@ -9,7 +9,7 @@ Out Step(const In& in, const Settings& s) {
   Out o{};
 
   // the right-hand gun
-  if (in.slide_back > 0.0f) {
+  if (in.slide_back != 0.0f) {   // under 0: a held shot's frame, further home than the game's own animation has it
     for (int i = 0; i < 3; ++i) o.rack.off[i] = in.slide_back * s.back[i];
     o.right_changes = true;
   }

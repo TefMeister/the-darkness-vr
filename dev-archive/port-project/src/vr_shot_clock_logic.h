@@ -5,8 +5,8 @@
 // recoil kick, to make sure that hands ride the gun all the way through the recoil animation". 2026-12-28: "please work on
 // bringing full functionality of EVP to the darkness"; on the kick: "only the gun as in village" (the shot's line stays).
 //
-// IN VILLAGE a shot's frames are the gun's own firing clip. HERE they are a clock of ours: the gun's place in the hand and
-// its slide are drawn by this port, so a frame is 1/60 s after the shot left (kFps), up to Length() frames.
+// IN VILLAGE a shot's frames are the gun's own firing clip. HERE they are a clock of ours, in the GAME's time (it slows down
+// itself on some kills): a frame is 1/60 s after the shot left (kFps), up to Length() frames.
 // THE FILE is Village's kick.json: {"default": {"keys": [[frame, back_cm, up_cm, muzzle_up_deg], ...]}, "3046": {...}};
 // a gun with keys of its own uses them whole, else "default", else the built-in; straight lines from key to key; past the
 // last key the gun is back.
@@ -34,26 +34,26 @@ using Guns = std::map<std::string, Keys>;              // "default", "<gun numbe
 bool Parse(const std::string& text, Guns* out);        // false = not a whole object (half-written): keep the last good one
 const Keys& KeysFor(const Guns& guns, unsigned gun);
 Kick At(const Keys& keys, float frame);
-float Length(const Keys& keys);                        // frames
-float SlideShare(float frame);                         // a self-loading gun's slide on that frame: 0 = home .. 1 = all the way back
+float Length(const Keys& keys, float slide_frames = 0.0f);   // frames; slide_frames = the gun's own slide is home (dkgt::FireFrames)
 
 enum State : int { kIdle = 0, kArmed, kHeld, kSlow };
 const char* StateName(int s);
 
-struct Said { bool fire = false; double seq = 0.0; float frame = 0.0f, slow = 0.0f; };
+// whole = the whole game is slowed for PLAY SLOW, and now_s with it: the clock itself keeps its pace then
+struct Said { bool fire = false; double seq = 0.0; float frame = 0.0f, slow = 0.0f; bool whole = false; };
 struct Now {
   int state = kIdle;
   bool in_shot = false;        // a shot's frames run or are held
   float frame = 0.0f, frames = 0.0f;
   Kick kick;
-  float slide = 0.0f;          // SlideShare of that frame
 };
 
 class Clock {
  public:
   void Say(const Said& s, double now_s);               // the app's words, every poll (the app gone = Said{})
   void Shot(double now_s, unsigned gun);               // a shot of the player's left the gun
-  Now Step(double now_s, unsigned gun, const Keys& keys);   // once a hand sample; gun = the one in the right hand (0 = none)
+  // once a hand sample; gun = the one in the right hand (0 = none)
+  Now Step(double now_s, unsigned gun, const Keys& keys, float slide_frames = 0.0f);
 
  private:
   Said said_;

@@ -68,6 +68,8 @@ def main(argv):
     kept = open(path, "rb").read() if os.path.exists(path) else None
     if kept is not None:
         os.remove(path)
+    if not K.in_level():
+        sys.exit("no level on the headset yet (the hands are not placed): nothing run")
     want = A.IS_TABLE.get(int(what[1:]))
     if want is None or not A.take_right_one(want):
         A.T.bring(what)

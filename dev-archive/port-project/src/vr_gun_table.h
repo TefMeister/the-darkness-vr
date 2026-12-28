@@ -95,6 +95,15 @@ const Gun& At(int i);
 // Which gun a drawn skeleton is: its bone count and every bone's pivot (pivots[b] for b < nodes). -1 = none of them.
 int Find(int nodes, const float pivots[][3]);
 
+// 2026-12-28 (DRK-039, DRK-093): THE SLIDE / BOLT / HANDLE ON A SHOT, as the GAME's own fire animation moves it: how far back
+// (world units, along -x) on each frame, 1/60 s a frame after the shot. Read by the reader out of each gun's animation graph
+// and sequence file [measured from the files; the peaks 1.53 / 2.25 / 2.13 against 1.53 / 2.24 / 2.11 seen live]:
+// engine-research, the timings' game half. The game draws this by itself on every shot; the port needs it to HOLD a frame.
+// 0 = this gun's rack part does not move on a shot (the combat shotgun's pump, the revolver) or is not in the files read.
+float FireBack(int gun, float frame);
+float FireFrames(int gun);                    // the frame it is home again; 0 = no curve
+bool FireIsOurs(int gun);                     // the Mauser: its files were not read, so the port moves the bolt by its own old curve
+
 // WHERE THE MODEL SITS IN THE RIGHT HAND. The game's item matrix (16 floats: rows 0..2 = the model's x, y, z axes in
 // the world, row 3 = its origin; a model point p lands at p * M) and the right controller the hands were placed from
 // (its point and its axes as rows {right, back, up}, vr_gun_parts.h) give the model's place in the controller's own

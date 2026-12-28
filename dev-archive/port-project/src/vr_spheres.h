@@ -27,5 +27,8 @@ void AddGunShapes(dkfingers::In* in, const dkfingers::fm::Sizes& sizes);
 
 // The state file's pieces, each with its last comma: "handzones":{...},"gunshapes":{...},
 std::string StateJson();
+// a picked sphere's world place and frame in the ROOM; not ok when there is no view or no hands (vr_solids.cpp too)
+struct Sel;
+Sel InRoom(const Sel& world);
 
 }  // namespace dkspheres

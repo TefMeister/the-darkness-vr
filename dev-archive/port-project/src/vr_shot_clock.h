@@ -5,6 +5,8 @@
 #include <cstdint>
 #include <string>
 
+struct PPCContext;
+
 namespace dkkick {
 
 void RegisterVars();                 // kick.*
@@ -21,9 +23,12 @@ void Sample(uint32_t serial, uint32_t gun);
 // The right controller's place and axes (rows right, back, up) as aimed -> kicked. Everything after it rides the gun.
 void LayOn(float units_per_m, float pt[3], float ax[3][3]);
 void TurnOn(float ax[3][3]);         // the rotation hook: the axes alone
-// The gun model's hook: how far back the shot has the slide now (world units), for a gun that loads itself; game_back = how
-// far the game's own animation has it already.
-float SlideBack(bool loads_itself, float game_back);
+// The gun model's hook: what to ADD to the slide / bolt / handle of table gun `gun`, world units; game_back = how far the
+// game's own animation has it. On an ordinary shot the game moves it alone: 0. While a frame is held: whatever puts it on
+// that frame of the gun's own curve, which can be less than nothing.
+float SlideBack(int gun, float game_back);
+// The holsters' hook on the player's character, once a game tick, on the game's own thread: PLAY SLOW's slowed time.
+void GameTick(PPCContext& ctx, uint8_t* base, uint32_t character);
 // The shot's hook: the muzzle's place and barrel on the drawn (kicked) gun, taken back to the gun as aimed: the shot's
 // line is never moved by the kick (Tefa 2026-12-28: "only the gun as in village").
 void ShotLine(float muzzle[3], float barrel[3]);

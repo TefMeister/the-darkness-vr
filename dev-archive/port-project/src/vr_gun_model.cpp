@@ -172,13 +172,6 @@ void WayOf(int gun, float down[3], float* length) {
   if (length != nullptr) *length = p.mag_len;
 }
 
-// 2026-12-28 (DRK-039, vr_shot_clock.h): a gun whose slide / bolt / handle goes back by itself on every shot. The rifles'
-// cocking handles are left out until a run shows whether the game's own animation moves them (kick.game_slide_max).
-bool LoadsItself(int gun) {
-  if (gun < 0) return false;
-  const int k = dkgt::At(gun).kind;
-  return k == dkgt::kPistol || k == dkgt::kBoltPistol || k == dkgt::kSmg || k == dkgt::kDrumShotgun;
-}
 // How far back the game's own animation has bone `rack` against the frame, along the model's -x (0 = no animation playing).
 float GameSlideBack(uint8_t* base, uint32_t state, int rack) {
   const uint32_t inst = rack >= 0 ? REX_LOAD_U32(state + kStateInstance) : 0u;
@@ -192,7 +185,7 @@ float GameSlideBack(uint8_t* base, uint32_t state, int rack) {
   return back;
 }
 
-// What the logic wants now of that gun. shot_back: the slide sent back by a shot, over what the game itself has done.
+// What the logic wants now of that gun. shot_back: what a held shot adds to the slide over the game's own (can be under 0).
 dkgm::Out Want(int gun, float shot_back = 0.0f) {
   dkgm::In in{};
   bool in_gun = true, in_hand = false;
@@ -200,7 +193,8 @@ dkgm::Out Want(int gun, float shot_back = 0.0f) {
   dkreload::Look(&in_gun, &drops, &in_hand);
   if (drops != g_drops_seen.exchange(drops)) g_drop_ms.store(NowMs());
   const int64_t t0 = g_drop_ms.load();
-  in.slide_back = std::fmax(g_slide_back.load(std::memory_order_relaxed), shot_back);
+  const float hand_back = g_slide_back.load(std::memory_order_relaxed);
+  in.slide_back = hand_back > 0.0f ? std::fmax(hand_back, shot_back) : shot_back;
   in.well_in = g_well_in.load(std::memory_order_relaxed);
   in.mag_in_gun = in_gun;
   in.mag_in_hand = in_hand;
@@ -414,7 +408,7 @@ REX_HOOK_RAW(sub_821D3DA0) {
     }
     return;
   }
-  dkgm::Out want = Want(gun, left ? 0.0f : dkkick::SlideBack(LoadsItself(gun), GameSlideBack(base, state, parts.rack)));
+  dkgm::Out want = Want(gun, left ? 0.0f : dkkick::SlideBack(gun, GameSlideBack(base, state, parts.rack)));
   if (left && !want.left_draw) return;
   if (left) {   // 2026-12-27 (DRK-069): a long gun's magazine brought into the palm (LeftOff)
     const uint32_t block = REX_LOAD_U32(skel + kSkelNodes);
