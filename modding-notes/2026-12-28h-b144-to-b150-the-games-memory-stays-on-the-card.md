@@ -52,3 +52,11 @@ Number tests 35 of 35. A wearable copy is made and saved as `DRK-073/v0.1.0-b090
 
 Next for the rate: what the CARD spends its time on in the street (inner picture 2x3; `dk_passes.py` names the passes, the card's own time per pass is not measured yet), then
 the game's distances and lights by the hook on `sub_82498C48` (Tefa judges the look).
+
+## Found while reading the run logs: this game runs the processor at its heat limit
+
+Temperature log of all runs, hottest core: The Darkness 95 degrees or more in 72 % of the December samples looked at and 100 (the chip's own limit) in 30 %; on
+2026-12-28 83 % and 40 % of 8,640 samples `[measured 2026-12-28]`. No other game on this PC is over 3 % at 95, with similar or higher power (106 to 109 W here).
+The P-cores ran at 5.07 to 5.09 GHz on average instead of 5.29. Already so in November (40 % at 95 or more), so not from b150. Other windows were working beside
+some of these runs. The likely reason is threads that wait by spinning on one core (`dk_threads.py` on b115: the main thread spins 54 % of its time) `[hypothesis]`.
+A cooler wait may give frames back as well as heat. How: name the spinning waits, then a short pause or a real wait in them, one at a time, rate and heat both ways.
