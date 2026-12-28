@@ -53,6 +53,7 @@ extern "C" {
 #include "vr_holsters.h"
 #include "vr_gun_sounds.h"
 #include "vr_journal.h"
+#include "vr_left_rounds.h"
 #include "vr_slots_logic.h"
 #include "vr_give.h"
 #include "vr_hand_reload.h"
@@ -577,6 +578,7 @@ REX_HOOK_RAW(sub_8211C540) {
   dkidle::GameTick(base, chr);          // 2026-12-28 (F-752): no playing with the pistols while he stands still
   dksolids::NoteLevel(base, chr);       // 2026-12-28 (DRK-039): which level this is, for the spheres on its walls
   dksound::GameTick(ctx, base, chr);    // 2026-12-28 (DRK-079): the sounds of working the gun by hand
+  dkrounds::GameTick(ctx, base, chr);   // 2026-12-28 (DRK-069): the shells' and clips' model in this level
   dkjournal::NotePlayer(base, chr);     // 2026-12-28 (DRK-087): whether the journal's DARKNESS tab may be opened
   dkreload::GameTick(base);   // a magazine pushed home: the game's own swap
   dkgive::GameTick(ctx, base, chr);   // 2026-12-03 (DRK-024): the test switch that gives items by name

@@ -46,6 +46,7 @@ extern "C" {
 #include "vr_gun_model_logic.h"
 #include "vr_gun_table.h"
 #include "vr_hand_reload.h"
+#include "vr_left_rounds_logic.h"
 #include "vr_one_gun.h"
 #include "vr_gun_aim.h"
 #include "vr_shot_clock.h"
@@ -399,7 +400,11 @@ REX_HOOK_RAW(sub_821D3DA0) {
     ~SizeLast() { if (right) { NotePartPoses(base, skel, state, world, gun); SizeRightGun(base, state, world); } }
   } size_last{base, skel, state, world, gun, role == dkgunmodel::kRightGun};
   const bool left = role == dkgunmodel::kLeftMagazine;
-  if ((parts.rack < 0 && parts.magazine < 0) || (left && parts.magazine < 0)) {   // nothing on it moves, or no magazine to show
+  // 2026-12-28 (DRK-069): the revolver's own rounds in the palm. Only while the right hand's gun is one of the kind: a
+  // revolver that happens to be the hidden left gun has nothing to show for a pistol's magazine.
+  const int held = left ? dkgunmodel::HeldGun(nullptr) : -1;
+  const bool own_rounds = left && parts.rounds > 0 && held >= 0 && dkgt::At(held).parts.rounds > 0;
+  if (!own_rounds && ((parts.rack < 0 && parts.magazine < 0) || (left && parts.magazine < 0))) {   // nothing on it moves, or no magazine to show
     if (g_other_model++ == 0u) {
       char what[150];
       std::snprintf(what, sizeof(what), "a held item left alone: %s (%u bones), no moving part to draw",
@@ -410,7 +415,10 @@ REX_HOOK_RAW(sub_821D3DA0) {
   }
   dkgm::Out want = Want(gun, left ? 0.0f : dkkick::SlideBack(gun, GameSlideBack(base, state, parts.rack)));
   if (left && !want.left_draw) return;
-  if (left) {   // 2026-12-27 (DRK-069): a long gun's magazine brought into the palm (LeftOff)
+  if (own_rounds) {
+    for (int i = 0; i < 3; ++i) g_left_off_shown[i] = want.left_off[i] = dkrounds::kRingToPalm[i] + g_left_tune[i];
+    ++g_left_draws;
+  } else if (left) {   // 2026-12-27 (DRK-069): a long gun's magazine brought into the palm (LeftOff)
     const uint32_t block = REX_LOAD_U32(skel + kSkelNodes);
     float pivot[3];
     for (int i = 0; i < 3; ++i) pivot[i] = GuestFloat(base, block + kNodeFirst + kNodeSize * static_cast<uint32_t>(parts.magazine) + 4u * i);
@@ -446,6 +454,18 @@ REX_HOOK_RAW(sub_821D3DA0) {
   }
   float frame[16];
   LoadMatrix(base, table + kMatrix * kFrameBone, frame);
+  if (own_rounds) {   // the cylinder turns with the game's animation, so each round is written fresh from the item, not moved
+    const int shown = dkrounds::Shown(parts.rounds, false, dkreload::GoesIn());
+    for (int b = 0; b < bones; ++b) {
+      const bool round = b >= parts.round_first && b < parts.round_first + shown;
+      float m[16];
+      std::memcpy(m, item, sizeof(m));
+      if (round) dkgm::Move(m, want.left_off); else dkgm::Fold(m, &frame[12]);
+      StoreMatrix(base, table + kMatrix * b, m);
+    }
+    tl_done = true;
+    return;
+  }
   for (int b = 0; b < bones; ++b) {
     const dkgm::Bone w = dkgm::BoneOf(want, left, b, parts.rack, parts.magazine);
     if (!w.hide && w.off[0] == 0.0f && w.off[1] == 0.0f && w.off[2] == 0.0f) continue;

@@ -212,7 +212,16 @@ def one(what):
         push_home()
         T.check(n("leftmag.lent") == 0, "4  pushed home: the left hand's record is given back (%s)" % T.get("leftmag.text"))
     else:
+        # 2026-12-28 (b140, DRK-069): the loose rounds are SEEN too: the revolver's own (the lent model), the others' from the level's list
+        shown = "gunmodel.left_draws" if row == REVOLVER_ROW else "rounds.draws"
+        d0 = n(shown)
+        time.sleep(MAG_SEEN_S)
+        d1 = n(shown)
+        T.check(d1 > d0, "3  the rounds are drawn in the left hand (%s %d -> %d, %d of them go in; %s)" % (shown, d0, d1, n("reload.goes_in"), T.get("rounds.text")))
         bring_in()
+        d0 = n(shown)
+        time.sleep(MAG_SEEN_S)
+        T.check(n(shown) == d0, "4  and gone once they are in the gun")
     reserve2 = n("reload.game_mags") if kind == 2 else n("reload.spares")
     T.check(n("reload.rounds") == size and n("reload.mag") == 0 and n("reload.empty") == 0,
             "4  %s: the gun now %d of %d, reserve %d -> %d (%s)" % ("pushed home" if load == 1 else "brought to the loading zone", n("reload.rounds"), size, reserve, reserve2, T.get("reload.text")))

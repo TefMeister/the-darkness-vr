@@ -111,6 +111,8 @@ int32_t g_spares = 0;
 int g_bank[kNumbers] = {};
 std::atomic<bool> g_hip_has{false};           // the left hip has something for the held gun
 std::atomic<bool> g_size_ok{true};
+std::atomic<int> g_goes_in{0};                // rounds the held ammunition puts in (GoesIn)
+int32_t g_goes_in_shown = 0;
 int32_t g_empty_shown = 0, g_rack_shown = 0, g_mag_shown = 0, g_own_shown = 0, g_chamber_shown = 1;
 int32_t g_kind_shown = 0, g_rounds_shown = 0, g_size_shown = 0, g_mags_shown = 0, g_bank_shown = 0, g_covered_shown = 0;
 int32_t g_load_shown = 0, g_hip_shown = 0, g_set_mags = -1;
@@ -233,6 +235,7 @@ void RegisterVars() {
   bridge_var("reload.game_mags", BRIDGE_I32, &g_mags_shown, 0, "its spare magazines (item + 872)");
   bridge_var("reload.bank", BRIDGE_I32, &g_bank_shown, 0, "loose rounds of its number from magazines taken out early (ours)");
   bridge_var("reload.hip", BRIDGE_I32, &g_hip_shown, 0, "1 while the left hip has something for the held gun");
+  bridge_var("reload.goes_in", BRIDGE_I32, &g_goes_in_shown, 0, "rounds the ammunition from the hip would put into the gun now");
   bridge_var("reload.resyncs", BRIDGE_U32, &g_resyncs, 0, "times the game changed the count behind us and the state was started clean");
   bridge_var("reload.set_mags", BRIDGE_I32, &g_set_mags, 1, "test: write this many spare magazines to the held gun (item + 872); -1 = nothing to write");
   bridge_var_str("reload.text", g_text, sizeof(g_text), 0, "the hand reload's last event");
@@ -364,6 +367,15 @@ void GameTick(uint8_t* base) {
     g_bank_shown = bank;
     g_covered_shown = covered ? 1 : 0;
     g_load_shown = covered ? static_cast<int32_t>(LoadNow()) : 0;
+    {   // what is missing (the round held back counts as none), or what the spare gun can give when that is less
+      int missing = size - (R().HeldRound() ? 0 : rounds);
+      if (kind == dkres::kSwap && g_spare_item != 0u) {
+        const int spare = static_cast<int16_t>(REX_LOAD_U16(g_spare_item + kItemRounds)) - g_spare_keeps;
+        if (spare < missing) missing = spare;
+      }
+      g_goes_in_shown = missing > 0 ? missing : 0;
+      g_goes_in.store(g_goes_in_shown, std::memory_order_relaxed);
+    }
     const bool hip = covered && dkres::HipHasOne(kind, g_spares, mags, bank, out, beyond);
     g_hip_has.store(hip, std::memory_order_relaxed);
     g_hip_shown = hip ? 1 : 0;
@@ -428,6 +440,8 @@ bool MagazineInHand() {
   std::lock_guard<std::mutex> lock(g_mu);
   return g_on == 1 && R().MagazineInHand();
 }
+
+int GoesIn() { return g_goes_in.load(std::memory_order_relaxed); }
 
 bool LooseAmmoInHand() {
   std::lock_guard<std::mutex> lock(g_mu);

@@ -45,6 +45,7 @@ extern "C" {
 
 #include "vr_gun_model.h"
 #include "vr_left_mag.h"
+#include "vr_left_rounds.h"
 #include "vr_gun_model_logic.h"
 #include "vr_gun_parts.h"
 #include "vr_gun_table.h"
@@ -299,6 +300,7 @@ void RegisterVars() {
   bridge_var("moves.hand_back", BRIDGE_F32, &g_hand_off_shown[1], 0, "the same, back along the barrel");
   bridge_var("moves.hand_up", BRIDGE_F32, &g_hand_off_shown[2], 0, "the same, up the handle");
   dkgunmodel::RegisterVars();   // 2026-12-02: the slide and the magazine seen (vr_gun_model.cpp)
+  dkrounds::RegisterVars();
   dklend::RegisterVars();       // 2026-12-27: the left hand lent the gun's model (readouts must exist before the bridge starts)
   dkzones::Start();          // 2026-11-30: the Grip Zones window's link (vr_zones_link.cpp)
   dkevp::Start();            // 2026-12-06: Enhanced VR Presence's link (vr_evp_link.cpp)
@@ -837,6 +839,7 @@ REX_HOOK_RAW(sub_821D4BC8) {
         role = e == (g_entry == 0 ? 0 : 1) ? dkgunmodel::kLeftMagazine : dkgunmodel::kRightGun;
       // 2026-12-27 (DRK-069): the left hand is lent the gun's model for its magazine, before the record is read below
       if (role != dkgunmodel::kNoRole && g_entry == 1) dklend::AtAsk(base, cd, e == 0, g_one == 1);
+      if (role != dkgunmodel::kNoRole && e == 0) dkrounds::AtAsk(base, cd);   // 2026-12-28 (DRK-069): shells and clips, in the third record
       const uint32_t model = REX_LOAD_U16(record + kRecModel), bone = REX_LOAD_U8(record + kRecBone);
       if (model != g_model[e] || bone != g_bone[e]) {
         g_model[e] = model;
@@ -865,8 +868,11 @@ REX_HOOK_RAW(sub_821D4BC8) {
     ctx.r3.u64 = 0;
     return;
   }
+  const uint32_t engine = ctx.r5.u32, state = ctx.r9.u32, item = ctx.r10.u32;
+  const bool loose = record != 0u && role == dkgunmodel::kNoRole && dkrounds::IsOurs(base, record, static_cast<uint32_t>(ctx.lr));
   dkgunmodel::Begin(role);
   __imp__sub_821D4BC8(ctx, base);
+  if (loose) dkrounds::Placed(ctx, base, engine, state, item);
   const bool changed = dkgunmodel::End();
   // a "magazine" whose other parts could not be folded away would be a whole second pistol: not drawn then
   if (role == dkgunmodel::kLeftMagazine && !changed && ctx.r3.u32 != 0u) {

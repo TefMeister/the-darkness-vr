@@ -23,7 +23,8 @@ constexpr ZoneDef kHandLive(const char* label) { return ZoneDef{true, true, {0, 
 // the skeleton, so the part was matched to the skeleton bone whose PIVOT sits in its box [inferred-static 2026-12-23].
 constexpr float kDown[3] = {0.0f, 0.0f, -1.0f};                                 // straight out of the bottom
 constexpr float kLean[3] = {-0.18f, 0.0f, -0.98f};                              // down a leaning pistol grip
-constexpr Parts kNoParts = {-1, -1, {0.0f, 0.0f, -1.0f}, 0.0f};
+// the revolver's six rounds, bones 6 to 11, each its pivot at its back end [measured 2026-12-28, static; engine-research/2026-12-28-reader-shells-and-clips-in-the-hand.md]
+constexpr Parts kSixRounds = {-1, -1, {0.0f, 0.0f, -1.0f}, 0.0f, 6, 6};
 constexpr Parts Moving(int rack, int magazine, const float (&down)[3], float len) { return Parts{rack, magazine, {down[0], down[1], down[2]}, len}; }
 
 const Gun kGuns[] = {
@@ -45,7 +46,7 @@ const Gun kGuns[] = {
     {"gun_revolver_01.xmd", "the revolver", kRevolver, 14, {2, 3}, {{0.83f, 0, 1.21f}, {3.67f, 0.12f, 0.73f}}, true,
      // 2026-12-26 (DRK-069): rounds from the hip go in at the cylinder (a first guess around the right hand: ahead of the
      // hammer, on the barrel's line); nothing to rack
-     {kHandLive("grip handle"), kOff, {true, true, {0.0f, -1.7f, 2.3f}, kSmallR, "cylinder"}}, {0, 0}, kNoParts, kLoadRounds, "rounds"},
+     {kHandLive("grip handle"), kOff, {true, true, {0.0f, -1.7f, 2.3f}, kSmallR, "cylinder"}}, {0, 0}, kSixRounds, kLoadRounds, "rounds"},
     // gun_mauser_01: bone 3 the bolt on top (x -0.17..3.86, z 1.50..2.17), bone 2 the hammer; the magazine is fixed
     {"gun_mauser_01.xmd", "the Mauser pistol", kBoltPistol, 4, {2, 3}, {{-0.09f, 0, 0.86f}, {-0.02f, 0, 1.82f}}, true,
      // 2026-12-26 (DRK-069): the bolt on top takes the hand at the pistols' slide spot and racks; a clip from the hip goes
