@@ -37,6 +37,7 @@
 #include "vr_quest_controls.h"
 #include "vr_snake_view.h"
 #include "vr_one_gun.h"
+#include "vr_pointers.h"
 #include "vr_pair.h"
 #include "vr_mono.h"
 #include "vr_wheels.h"
@@ -879,6 +880,7 @@ void DkBridgeStart(rex::Runtime* runtime) {
     bridge_var("xr.gamma", BRIDGE_F32, d, 1, "headset brightness dial: 1.0 = as the game draws it, 1.1-1.3 = deeper shadows");
   }
   dkgun::RegisterVars();     // 2026-11-29 (DRK-004): gun.one, dock.*
+  dkpoint::RegisterVars();   // 2026-12-28 (DRK-076): dot.*, point.*
   dkreload::RegisterVars();  // 2026-11-30 (DRK-015): reload.*
   dkwheel::RegisterVars();   // 2026-12-01 (DRK-021): wheel.*
   dkheads::RegisterVars();   // 2026-12-02 (DRK-022): heads.*

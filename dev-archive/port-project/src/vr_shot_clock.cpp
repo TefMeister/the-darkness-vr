@@ -343,6 +343,13 @@ void GameTick(PPCContext& ctx, uint8_t* base, uint32_t character) {
   ctx.lr = lr;
 }
 
+void AimLine(float muzzle[3], float barrel[3]) {
+  std::lock_guard<std::mutex> lock(g_mu);
+  if (!g_laid) return;
+  UndoPoint(g_aimed, g_kicked, muzzle);
+  UndoDir(g_aimed, g_kicked, barrel);
+}
+
 void ShotLine(float muzzle[3], float barrel[3]) {
   std::lock_guard<std::mutex> lock(g_mu);
   g_undo_deg = g_undo_cm = 0.0f;

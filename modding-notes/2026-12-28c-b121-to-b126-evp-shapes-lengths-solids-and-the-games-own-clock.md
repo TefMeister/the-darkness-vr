@@ -45,8 +45,8 @@ stays b116.
 
 ## NOT established
 
-**The flash is NOT held.** Pictures of 20 held frames show the thin wisps beside the slide standing still, and never the bright burst at the
+**The flash is NOT held.** *(b126. Held since b128: note 28d.)* Pictures of 20 held frames show the thin wisps beside the slide standing still, and never the bright burst at the
 muzzle; the same shot with the game slowed to 5 % shows the burst at frame 1.2, gone by 2.6. "The flash drawn on the held frame" in
-`dk_kick.py` counts the wisps. PLAY SLOW does show the burst. What draws it is asked of the reader.
+`dk_kick.py` counts the wisps. PLAY SLOW does show the burst. What draws it: note 28d.
 
 Whether any of this feels or looks right worn; longer arms have not been looked at in a picture; the WW1 rifle's lead; whether a slowed game sounds right.

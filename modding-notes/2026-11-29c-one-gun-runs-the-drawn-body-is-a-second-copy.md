@@ -73,3 +73,5 @@ note 2026-11-29b names the wrong counter: ClientData + 0x1BC4 is slot 0 = the RI
   the code alone `[inferred-static]`.
 - The first-squeeze miss (above). Other dual weapons later in the game.
 - The left pistol's rounds: stranded or not (the reader's file, point 4). The hand reload is the next job (DRK-015).
+
+**Correction 2026-12-28:** the question from 0x82164BB0 is not one that draws nothing: `sub_82164A88` draws the red laser dot, once a hand and picture (`engine-research/2026-12-28-reader-pointers.md`).

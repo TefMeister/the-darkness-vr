@@ -2434,3 +2434,23 @@ Note: `modding-notes/2026-12-03d-long-guns-in-hand-and-the-eject-run.md`. The re
 - **Fire rate:** the wait between shots is whole game ticks (item +308; the next shot's tick at item +556), about 30 ticks a real second at
   any frame rate, so two eyes cannot speed a gun up `[inferred-static 2026-12-28]`; no shot timed yet.
   `engine-research/2026-12-28-reader-fire-rate.md`.
+
+## 6z. The muzzle flash, leaning, the red dot (2026-12-28 evening, `/lm` and its reader; simulator)
+
+- **The flash's clock is the effect's own start**, a double at `*(record+84)+8+8i` (models at record+96, instances at record+92, the count
+  at record+80), 4.00 frames (two game ticks) before the shot's time at record+24 on the .50, 5.4 on the SMG, 8.0 on the assault rifle
+  `[measured 2026-12-28, simulator, n=1 a gun]`. A held frame counted from that start shows the burst standing still; counted from
+  record+24 it never does (what 6y calls "something else" was only that).
+- **Its layers:** CONE `sub_824D53C8`, BEAM `sub_824D0490`, QUAD `sub_824D3EA8` read their sizes from small tables in the layer; a layer's
+  life at +16 tells flash (under 0.5 s) from smoke. SPARKS are drawn by `sub_824EFA78` from a model of their own (floats: +92 speed, +96 its
+  spread, +300 to +312 sizes): their LENGTH is speed, so speed and size are scaled together, under a lock, as two threads may draw one
+  model. Whose layer: the queue carries the instance (state+84); for sparks it is a child of it, `u32[u32[instance+12]+24]` + 4i. Port b128
+  and b130 (`vr_muzzle_flash.cpp`): at size 0 nothing is left at the muzzle `[verified-live 2026-12-28, simulator, .50, SMG; n=1 to 2]`.
+- **Leaning = one addition to the camera's place in the `sub_823F9B00` hook**, along the level rows before the head's turn, plus the same on
+  the client's kept copy (client+2032+48), or the sound hears a speed `[the last part inferred-static]`. Port b129 (`vr_lean.cpp`, off by
+  default): a ball fixed in the world stays within 0.21 cm in the room for the head 10 cm aside, 20 forward, 40 down, turned; the control
+  slides the full 10 cm; shots at 25 cm of lean are re-aimed; he does not walk `[verified-live 2026-12-28, simulator, 2 runs]`. The shot's
+  own-player test, the player pick and the body's turn read the camera BEFORE the lean (`dkxr::LastGameView`). What is left: his body does not
+  lean, so 50 cm down the view is inside his own chest.
+- **The red dot** is a sprite in the world drawn by `sub_82164A88` once a hand and picture; the darkling orders trace along the body's
+  forward, level. Every address: `engine-research/2026-12-28-reader-pointers.md` `[inferred-static]`; port b131 (`vr_pointers.cpp`).

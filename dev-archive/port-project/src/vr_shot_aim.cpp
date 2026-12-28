@@ -40,6 +40,7 @@ extern "C" {
 
 #include "vr_shot_aim.h"
 #include "vr_shot_clock.h"
+#include "vr_pointers.h"
 #include "vr_wide_view.h"
 #include "vr_xr_head.h"
 
@@ -270,6 +271,7 @@ REX_HOOK_RAW(sub_822C3778) {
   if (g_on != 0) {
     float muzzle[3] = {b[12], b[13], b[14]};
     dkkick::ShotLine(muzzle, barrel);
+    dkpoint::NoteShot(barrel);
     for (int i = 0; i < 3; ++i)
       if (muzzle[i] != b[12 + i]) StoreF(base, out + kMatPos + 4u * uint32_t(i), b[12 + i] = muzzle[i]);
   }

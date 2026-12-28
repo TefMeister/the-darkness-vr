@@ -81,6 +81,7 @@ set(DARKNESSRECOMP_SOURCES
     src/vr_muzzle_flash.cpp
     src/vr_lean_logic.cpp
     src/vr_lean.cpp
+    src/vr_pointers.cpp
     src/vr_heads_react_logic.cpp
     src/vr_heads_react.cpp
 )

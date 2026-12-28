@@ -32,5 +32,6 @@ void GameTick(PPCContext& ctx, uint8_t* base, uint32_t character);
 // The shot's hook: the muzzle's place and barrel on the drawn (kicked) gun, taken back to the gun as aimed: the shot's
 // line is never moved by the kick (Tefa 2026-12-28: "only the gun as in village").
 void ShotLine(float muzzle[3], float barrel[3]);
+void AimLine(float muzzle[3], float barrel[3]);   // the same for the red dot (vr_pointers.cpp), without the shot's readouts
 
 }  // namespace dkkick

@@ -9,6 +9,7 @@ version counted near-white points against one picture of the start: the level's 
   1  the burst stands on a held frame, and still stands 3 s later
   2  its near-white area falls with flash.size, step by step
   3  size 0 = none left; the game's own size is there again after
+  4  the sparks, a layer drawn elsewhere, alone (b130)
 The port's size is put back at the end."""
 import os
 import re
@@ -95,12 +96,25 @@ def main(argv):
         M.check(got[0] > got[1] > got[2] and got[1] < 0.6 * got[0] and got[2] < 0.25 * got[0], "the burst shrinks with its size")
         M.check(got[3] < 0.03 * got[0] + 30, "size 0: gone (what moves by itself between two pictures: %d)" % got[3])
         M.check(burst("back") > 0.7 * got[0], "size 1: the game's own again")
+        # the sparks alone (b130): everything else at size 0
         K.put("flash.size", 0.0)
+        n0, out0 = K.num("flash.sparks_sized"), K.num("flash.sparks_out")
+        pics_of = {}
+        for x in (1.0, 0.5, 0.2, 0.0):
+            K.put("flash.sparks", x)
+            time.sleep(SETTLE_S)
+            pics_of[x] = grey("sparks%.1f" % x)
+        got = [int((pics_of[x] - pics_of[0.0] > BRIGHTER).sum()) for x in (1.0, 0.5, 0.2)]
+        print("     the sparks' points at 1 / 0.5 / 0.2 against none: %d / %d / %d; drawn sized %d, left out %d, others %d"
+              % (*got, K.num("flash.sparks_sized") - n0, K.num("flash.sparks_out") - out0, K.num("flash.sparks_others")))
+        M.check(K.num("flash.sparks_sized") > n0 and K.num("flash.sparks_out") > out0, "the player's spark layers are known")
+        M.check(got[0] < 60 or got[0] > got[1] > got[2], "the sparks shrink with their size (or there are none on this frame)")
+        K.put("flash.sparks", -1.0)
         time.sleep(SETTLE_S)
         left = grey("size0-held")
         app.say(fire_frame=GONE_AT)
         time.sleep(SETTLE_S)
-        print("     bright at any size and not touched by it (sparks, smoke, the kicked gun): %d points" % int((left - grey("gone") > BRIGHTER).sum()))
+        print("     bright at any size and not touched by it (smoke, the kicked gun): %d points" % int((left - grey("gone") > BRIGHTER).sum()))
     finally:
         app.say(fire=False)
         time.sleep(0.5)
@@ -108,6 +122,7 @@ def main(argv):
         if os.path.exists(app.path):
             os.remove(app.path)
         K.put("flash.size", was)
+        K.put("flash.sparks", -1.0)
         K.hang_up()
         G.main(["pass"])
     print("FAILS=%d" % M.g_fail)
