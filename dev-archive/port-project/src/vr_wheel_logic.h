@@ -8,8 +8,8 @@
 //
 // So:
 //   B held (kBHold, 2026-12-25, DRK-046: every game's weapon wheel) = the right hand's gun wheel; let go = take the lit slice
-//   right stick clicked in and held = the same wheel, the first way in (2026-12-01), still there
-//   left stick clicked in and held  = the left hand's gun wheel
+//   the sticks clicked in and held = the first way in (2026-12-01), OFF since 2026-12-28 (DRK-085, Tefa: "LS and RS press should not
+//   bring up the weapon wheel anymore"); stick_click 1 = back: right = the same wheel, left = the left hand's gun wheel
 //   Y held (kYWheelHoldMs)           = the Darkness powers wheel (a quicker Y is still the Darkness out / in)
 // The wheel hangs in the room where the head looked when it opened; the RIGHT controller's pointing ray picks the
 // slice it crosses (slice 0 at the top, clockwise). Pointing at the middle lights nothing: letting go there keeps what
@@ -22,6 +22,7 @@ namespace dkwheel {
 enum Kind : int { kClosed = -1, kRightGuns = 0, kLeftGuns = 1, kPowers = 2 };
 
 struct Settings {
+  int32_t stick_click = 0;     // 1 = the sticks clicked in open the gun wheels too
   int32_t b_hold_ms = 250;     // B held this long opens the right hand's gun wheel (DRK-046; 0 = B never does)
   int32_t y_hold_ms = 300;     // Y held this long opens the powers wheel (shorter = the Darkness out / in)
   float dist_m = 0.45f;        // the wheel's centre this far in front of the eyes

@@ -35,6 +35,8 @@
 #include <cstring>
 #include <string>
 
+#include "vr_journal.h"
+
 DECLARE_REX_FUNC(sub_8236F300);  // cheat(): vcall thunk to front-end vtable +260 (empty in retail)
 DECLARE_REX_FUNC(sub_8277B388);  // ExecuteString(CStr byval, const char* tag, int) -> bool
 DECLARE_REX_FUNC(sub_821F86A8);  // CStr::CStr(const char*)
@@ -262,6 +264,13 @@ REX_HOOK_RAW(sub_8277B388) {
     }
     ++run;
     last_ms = now;
+  }
+  if (const std::string mine = dkjournal::Instead(text); !mine.empty() && mine.size() <= kMaxCmdChars) {   // 2026-12-28 (DRK-087)
+    const uint64_t saved_lr = ctx.lr;
+    sub_821F8AD0(ctx, base);   // the text given is ours to destroy
+    ctx.r3.u64 = RunOwnText(ctx, base, mine);
+    ctx.lr = saved_lr;
+    return;
   }
   __imp__sub_8277B388(ctx, base);
 }

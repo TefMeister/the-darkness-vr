@@ -189,7 +189,7 @@ def slices(b):
 def pick(b, kind):
     s = slices(b)
     W.hold(W.BEFORE_S, s.index(kind), len(s))
-    W.hold(WHEEL_S, s.index(kind), len(s), stick_click=True)
+    W.hold(WHEEL_S, s.index(kind), len(s), b=True)          # the stick click opens nothing since DRK-085
     W.hold(SETTLE_S, s.index(kind), len(s))
 
 

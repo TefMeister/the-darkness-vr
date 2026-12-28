@@ -2463,3 +2463,13 @@ Note: `modding-notes/2026-12-03d-long-guns-in-hand-and-the-eject-run.md`. The re
 - **The idle gun play is the game's own GUNPLAY** (template keys; pistols only): move list at the server character +1640, last time +1652, the wait
   +1656 (60 ticks), spread +1660, pause +1664. Keeping +1656 far away stops it: 0 turns in 60 s, 2 in 45 s with it back `[verified-live
   2026-12-28, simulator, n=1 each]`; port b133 (`vr_gunplay.cpp`), `engine-research/2026-12-28-reader-idle-gun-move.md`.
+- **Fire rate:** the wait between shots is whole game ticks at item +308; `sub_82325CA8` sets item +556, the tick it is ready again (gap = wait + 1).
+  Measured: assault 10.3, tactical 7.6, SMG 15.7 a second, 30.0 ticks a second, so the port keeps the game's own pace `[measured 2026-12-28,
+  simulator, n=1 a gun]`. Port b135 (`vr_fire_rate.cpp`) adds ticks to +556 after the original: 7.2 / 6.0 / 10.0.
+- **Sounds by name:** number from `sub_82343BA0`; play = server world's table +728 (`sub_824132D0`): r4 = u16 at the object +368, r5 = number, stack +84 =
+  pointer to an offset from the object, f1 = loudness. **The list is closed after loading; a name opened later gets a number and stays silent**
+  `[verified-live 2026-12-28, simulator, 2 names, 10 plays each]`. The live world's table is not the address the file suggests: check the
+  entry, not the table. `wp_dryfire_01` has no place of its own. Port b137 (`vr_gun_sounds.cpp`).
+- **The journal** is three pages (`Mission_Item`, `Map`, `Darklings`), opened by `deferredscriptgrabscreen("cg_cubeseq('fromgame'); cg_rootmenu('X')")`
+  through `sub_8277B388`; X is picked in `sub_8211C540` from player data +7052 / +7054 / +7056 / +7660. Left stick press = crouch, right = aim (a toggle)
+  in the game's own layout; Tefa's layout passes neither. `[inferred-static]`, `engine-research/2026-12-28-reader-journal-and-stick-presses.md`.

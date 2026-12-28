@@ -61,6 +61,8 @@ extern "C" {
 #include "vr_gun_model.h"
 #include "vr_gun_table.h"
 #include "vr_hand_reload.h"
+#include "vr_fire_rate.h"
+#include "vr_gun_sounds.h"
 #include "vr_reload_logic.h"
 #include "vr_reserve_logic.h"
 
@@ -260,6 +262,7 @@ void EjectNow(uint8_t* base) {   // with g_mu held
   const dkrl::Reload::EjectResult r = R().Eject(counted, what == 2);
   if (r == dkrl::Reload::kNoMagazine) { Say("B: no magazine in the gun to eject"); return; }
   ++g_ejects;
+  dksound::Want(dksound::kOut);
   if (r == dkrl::Reload::kToHand) ++g_caught;
   Show();
   char what_text[120];
@@ -379,9 +382,11 @@ void LeftGripAtHip() {
   if (g_number == 0u || R().MagazineInHand() || !Covered(g_number)) return;
   // a rounds gun keeps what is in it while more is fetched; a magazine gun's old magazine drops out
   const bool drops_old = LoadNow() == dkgt::kLoadMagazine;
+  const bool was_in = R().MagazineInGun();
   char what[120];
   if (R().TakeMagazine(g_hip_has.load(std::memory_order_relaxed), drops_old)) {
     ++g_mags;
+    if (drops_old && was_in) dksound::Want(dksound::kOut);
     Show();
     std::snprintf(what, sizeof(what), "the left grip at the left hip: %s in the left hand", Ammo());
     Say(what);
@@ -405,6 +410,7 @@ void Seated() {
   if (g_on != 1) return;
   const bool own = R().OwnMagazineInHand();
   if (R().Seat(RackNow())) {
+    dksound::Want(dksound::kIn);
     Show();
     Say(own ? "the gun's own magazine pushed back in: its rounds kept, no fill from the reserve" : "pushed home");
   }
@@ -467,6 +473,7 @@ DECLARE_REX_FUNC(sub_82325CA8);
 
 REX_HOOK_RAW(sub_82325CA8) {
   const uint32_t item = ctx.r3.u32;
+  const bool real_shot = static_cast<int32_t>(ctx.r4.u32) > 0 && ctx.r8.u32 != 0u && item != 0u && item == g_item;
   bool hold = false;
   if (g_on == 1 && item != 0u) {
     std::lock_guard<std::mutex> lock(g_mu);
@@ -494,4 +501,5 @@ REX_HOOK_RAW(sub_82325CA8) {
   }
   if (hold) ctx.r4.u64 = 0;
   __imp__sub_82325CA8(ctx, base);
+  if (real_shot) dkrate::AfterShot(base, item);   // 2026-12-28 (DRK-081)
 }

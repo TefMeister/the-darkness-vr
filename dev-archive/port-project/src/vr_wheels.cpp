@@ -192,6 +192,7 @@ void RegisterVars() {
   bridge_var("wheel.dist", BRIDGE_F32, &g_set.dist_m, 1, "the wheel's distance in front of the eyes (m)");
   bridge_var("wheel.size", BRIDGE_F32, &g_set.size_m, 1, "the wheel's width in the room (m)");
   bridge_var("wheel.dead", BRIDGE_F32, &g_set.dead_frac, 1, "the middle that lights nothing, share of the radius");
+  bridge_var("wheel.sticks", BRIDGE_I32, &g_set.stick_click, 1, "1 = the sticks clicked in open the gun wheels too (off since DRK-085)");
   bridge_var("wheel.b_hold", BRIDGE_I32, &g_set.b_hold_ms, 1, "B held this many ms opens the right gun wheel (0 = never)");
   bridge_var("wheel.y_hold", BRIDGE_I32, &g_set.y_hold_ms, 1, "Y held this many ms opens the powers wheel");
   bridge_var("wheel.power_n", BRIDGE_I32, &g_power_n, 1, "how many powers the D-pad steps through");

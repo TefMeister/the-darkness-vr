@@ -30,8 +30,18 @@ void PointAt(const float pos[3], const float at[3], float aim[7]) {
 
 int main() {
   using namespace dkwheel;
-  const Settings s;
+  Settings s;
   std::printf("opening and closing\n");
+  {   // as shipped since 2026-12-28 (DRK-085): the stick clicks open nothing
+    Opener o;
+    Check(o.Step({RS, 0, true}, s).open == kClosed && o.Step({RS, 2000, true}, s).open == kClosed, "right stick clicked in and held: no wheel");
+    Check(o.Step({LS, 2010, true}, s).open == kClosed, "left stick clicked in: no wheel");
+    o.Step({0, 2020, true}, s);
+    o.Step({B, 2030, true}, s);
+    Check(o.Step({B | RS, 2290, true}, s).opened == kRightGuns, "B held still opens the right gun wheel, a stick clicked meanwhile or not");
+    Check(o.Step({RS, 2300, true}, s).closed == kRightGuns, "B let go: it closes with the pick, the stick does not keep it");
+  }
+  s.stick_click = 1;   // the old way in, still there behind its setting: all below
   {
     Opener o;
     OpenOut r = o.Step({RS, 0, true}, s);

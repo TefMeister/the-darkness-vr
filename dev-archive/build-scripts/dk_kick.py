@@ -76,6 +76,12 @@ def put(name, value):
         sys.exit("%s could not be set to %s (reads %s)" % (name, value, got))
 
 
+def say(name, value):
+    """a value nobody reads back: a text, or a switch the port puts back to 0 itself"""
+    vals("kick.on")
+    g_bridge.request("set %s %s" % (name, value))
+
+
 def hang_up():
     """let the bridge go: it serves one caller at a time, so a helper with a line of its own (dk_two_all's bring / get) waits
     for ever while this one is held (dk_slide_trace.py hung on it, 2026-12-28)"""

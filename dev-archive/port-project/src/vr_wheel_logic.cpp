@@ -21,7 +21,8 @@ float Dot(const float a[3], const float b[3]) { return a[0] * b[0] + a[1] * b[1]
 OpenOut Opener::Step(const OpenIn& in, const Settings& s) {
   OpenOut o;
   const bool b = (in.buttons & qB) != 0u;
-  const bool y = (in.buttons & qY) != 0u, rs = (in.buttons & qRStick) != 0u, ls = (in.buttons & qLStick) != 0u;
+  const bool y = (in.buttons & qY) != 0u, rs = s.stick_click == 1 && (in.buttons & qRStick) != 0u,
+             ls = s.stick_click == 1 && (in.buttons & qLStick) != 0u;
   if (!in.in_level) {
     if (open_ != kClosed) { o.cancelled = true; open_ = kClosed; }
     y_counts_ = b_counts_ = false;

@@ -84,6 +84,9 @@ set(DARKNESSRECOMP_SOURCES
     src/vr_lean_body.cpp
     src/vr_pointers.cpp
     src/vr_gunplay.cpp
+    src/vr_fire_rate.cpp
+    src/vr_gun_sounds.cpp
+    src/vr_journal.cpp
     src/vr_heads_react_logic.cpp
     src/vr_heads_react.cpp
 )

@@ -75,7 +75,7 @@ def main(argv):
         return
     k, n = int(argv[1]), int(argv[2])
     secs = float(argv[3]) if len(argv) > 3 else 1.5
-    press = {"right": {"stick_click": True}, "left": {"l_stick_click": True}, "powers": {"l_y": True}}[what]
+    press = {"right": {"b": True}, "left": {"l_stick_click": True}, "powers": {"l_y": True}}[what]
     hold(BEFORE_S, k, n)
     if what == "powers":
         hold(Y_OPEN_S, -1, n, **press)   # open first, pointing at the middle

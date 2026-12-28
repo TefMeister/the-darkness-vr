@@ -51,6 +51,8 @@ extern "C" {
 
 #include "vr_holster_logic.h"
 #include "vr_holsters.h"
+#include "vr_gun_sounds.h"
+#include "vr_journal.h"
 #include "vr_slots_logic.h"
 #include "vr_give.h"
 #include "vr_hand_reload.h"
@@ -574,6 +576,8 @@ REX_HOOK_RAW(sub_8211C540) {
   dkkick::GameTick(ctx, base, chr);     // 2026-12-28 (DRK-093): PLAY SLOW's slowed time
   dkidle::GameTick(base, chr);          // 2026-12-28 (F-752): no playing with the pistols while he stands still
   dksolids::NoteLevel(base, chr);       // 2026-12-28 (DRK-039): which level this is, for the spheres on its walls
+  dksound::GameTick(ctx, base, chr);    // 2026-12-28 (DRK-079): the sounds of working the gun by hand
+  dkjournal::NotePlayer(base, chr);     // 2026-12-28 (DRK-087): whether the journal's DARKNESS tab may be opened
   dkreload::GameTick(base);   // a magazine pushed home: the game's own swap
   dkgive::GameTick(ctx, base, chr);   // 2026-12-03 (DRK-024): the test switch that gives items by name
   EquipUid(ctx, base, chr, g_want_uid.exchange(-1), "the bridge");   // 2026-12-22 (DRK-027): the test switch that equips one exact item

@@ -50,6 +50,7 @@ extern "C" {
 #include "vr_gun_table.h"
 #include "vr_hand_reload.h"
 #include "vr_one_gun.h"
+#include "vr_gun_sounds.h"
 #include "vr_hand_still.h"
 #include "vr_part_move_logic.h"
 #include "vr_pump_logic.h"
@@ -641,6 +642,10 @@ bool DockStep(bool gun_held, uint32_t serial, const float right_pt[3], const flo
   // shift and turn the hand on the part. With no keys in the file the shift is zero and the turn none.
   // a pump is drawn back by the app's move (b093) or by the hand's own stroke (b107)
   float slide_back = RackZone() == dkparts::kGrip ? (pump_on ? g_pump.pulled() : 0.0f) : o.slide_back;
+  {   // 2026-12-28 (DRK-079): one stroke = one sound back, one home
+    const float whole = RackZone() == dkparts::kGrip ? g_pump_travel : s.travel;
+    dksound::Slide(gun_held, whole > 0.0f ? slide_back / whole : 0.0f, right_pt);
+  }
   float hand_pt[3], hand_ax[3][3];
   for (int i = 0; i < 3; ++i) {
     hand_pt[i] = o.left_pt[i];

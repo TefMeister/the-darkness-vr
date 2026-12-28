@@ -43,6 +43,7 @@
 #include "vr_wheels.h"
 #include "vr_holsters.h"
 #include "vr_hand_reload.h"
+#include "vr_gun_sounds.h"
 
 #include <windows.h>
 
@@ -473,7 +474,9 @@ class BridgePadDriver final : public rex::input::InputDriver {
                             std::chrono::steady_clock::now().time_since_epoch()).count();
             dkqc::PadOut p = g_quest.Step(qi);
             dkreload::NoteB(p.eject);   // 2026-12-25 (DRK-046): a quick B let go, not the B that opened the wheel or closed a menu (DC-001)
-            if (in_level && dkreload::HoldFire()) p.rt = 0.0f;   // 2026-11-30 (DRK-015): the last round held, or a rack due
+            const bool hold_fire = in_level && dkreload::HoldFire();
+            dksound::Trigger(p.rt > 0.5f, hold_fire);   // 2026-12-28 (DRK-079): the dry click
+            if (hold_fire) p.rt = 0.0f;   // 2026-11-30 (DRK-015): the last round held, or a rack due
             if (in_level) p.buttons = static_cast<uint16_t>(p.buttons | dkwheel::PadBits());   // the powers wheel's D-pad steps
             static uint16_t last_logged = 0;   // one line per change, so a run shows what the game was sent
             if (p.buttons != last_logged) {
