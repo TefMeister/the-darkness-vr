@@ -78,7 +78,7 @@ plus the Weapon tab's aim, `vr_gun_aim.cpp`; drawn by `vr_gun_model.cpp`) and th
    frames = the clock at 60 a second up to a length per gun (first guess 20 frames; the state's `frames`).
 2. **The kick** = `kick.json`'s keys read on that clock and laid on the gun's place and turn in `vr_gun_aim.cpp`, where
    the aim is laid on (so the hand, the dock, the left hand and the shot's line all ride it, as the aim does).
-   **To decide with Tefa:** whether the kick may move the shot's line (Village: the gun is shown kicked, the shot is not).
+   **Decided (Tefa 2026-12-28: "only the gun as in village"):** the kick moves only the gun shown; the shot's line is not moved.
 3. **FIRE held** = the clock stopped on `fire_frame` after an armed shot; the gun stands kicked at that frame, the slide at
    its travel for that frame, until LET GO. No game call needed.
 4. **The game's own part of a shot** (the muzzle flash, the game's own hand animation if any is still drawn) runs on the
