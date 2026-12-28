@@ -78,6 +78,7 @@ float g_muzzle = EnvFloat("DK_VR_SHOT_MUZZLE", 0.0f);
 uint32_t g_obj = 0, g_calls = 0, g_set = 0, g_last_obj = 0, g_last_self = 0;
 float g_last_off_deg = 0.0f, g_barrel_off_deg = 0.0f, g_final_off_deg = 0.0f, g_hit_off_deg = 0.0f, g_hit_dist = 0.0f;
 uint32_t g_hits = 0;
+float g_at[3] = {};                        // shot.at_x / _y / _z: the gun model's muzzle at the player's last shot, as the game gave it
 // The line the player's last projectile was started on (written at the spawn, read at the hit; another thread may
 // run the hit, so each float is its own atomic: a torn read costs one wrong test line, never the game).
 std::atomic<float> g_line_start[3], g_line_dir[3];
@@ -122,6 +123,9 @@ void Vars() {
   bridge_var("shot.last_self", BRIDGE_U32, &g_last_self, 0, "the weapon item of the last shot");
   bridge_var("shot.last_off", BRIDGE_F32, &g_last_off_deg, 0, "degrees between the game's direction and the controller's at the last re-aimed shot");
   bridge_var("shot.barrel_off", BRIDGE_F32, &g_barrel_off_deg, 0, "degrees between the gun model's barrel and the controller's direction at the last shot");
+  bridge_var("shot.at_x", BRIDGE_F32, &g_at[0], 0, "the gun model's muzzle at the last shot, in the world (units), as the game gave it");
+  bridge_var("shot.at_y", BRIDGE_F32, &g_at[1], 0, "... y");
+  bridge_var("shot.at_z", BRIDGE_F32, &g_at[2], 0, "... z");
   bridge_var("shot.hits", BRIDGE_U32, &g_hits, 0, "projectile hits of the player's seen");
   bridge_var("shot.hit_off", BRIDGE_F32, &g_hit_off_deg, 0, "degrees between the last hit (seen from the muzzle) and the line the shot was started on");
   bridge_var("shot.hit_dist", BRIDGE_F32, &g_hit_dist, 0, "world units from the muzzle to the last hit");
@@ -244,6 +248,7 @@ REX_HOOK_RAW(sub_822C3778) {
   if (!t_live.on || out == 0u) return;
   float b[16];
   for (uint32_t i = 0; i < 16u; ++i) b[i] = LoadF(base, out + 4u * i);
+  for (int i = 0; i < 3; ++i) g_at[i] = b[12 + i];
   if (g_left == 2) {   // which hand holds this gun: the controller nearer its muzzle
     float hf[2][3], hp[2][3];
     const bool have[2] = {Hand(0, hf[0], hp[0]), Hand(1, hf[1], hp[1])};

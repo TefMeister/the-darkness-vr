@@ -226,6 +226,33 @@ int Identify(uint8_t* base, uint32_t skel) {
   return dkgt::Find(static_cast<int>(nodes), piv);
 }
 
+// 2026-12-28 (DRK-039): the parts of the right hand's gun as this draw leaves them, before the Weapon tab's size: the
+// frame, the slide / bolt / pump and the magazine, in the gun's own space (dkgm::PoseOf). For the app's gun shapes.
+dkgm::PartPose g_part[dkgunmodel::kPartPoses];   // under g_gun_mu
+void NotePartPoses(uint8_t* base, uint32_t skel, uint32_t state, uint32_t world, int gun) {
+  dkgm::PartPose got[dkgunmodel::kPartPoses];
+  if (gun >= 0) {
+    const dkgt::Parts& p = dkgt::At(gun).parts;
+    const int bone[dkgunmodel::kPartPoses] = {static_cast<int>(kFrameBone), p.rack, p.magazine};
+    const uint32_t block = REX_LOAD_U32(skel + kSkelNodes);
+    const uint32_t inst = REX_LOAD_U32(state + kStateInstance);
+    const uint32_t table = inst != 0u ? REX_LOAD_U32(inst + kInstWorld) : 0u;
+    const int count = table != 0u ? static_cast<int>(REX_LOAD_U16(inst + kInstWorldCount)) : 0;
+    float item[16];
+    LoadMatrix(base, world, item);
+    for (int k = 0; k < dkgunmodel::kPartPoses; ++k) {
+      if (bone[k] < 0 || block == 0u) continue;
+      const uint32_t b = static_cast<uint32_t>(bone[k]);
+      float pivot[3], m[16];
+      for (uint32_t i = 0; i < 3u; ++i) pivot[i] = k == 0 ? 0.0f : GuestFloat(base, block + kNodeFirst + kNodeSize * b + 4u * i);   // the frame: the gun's own origin
+      if (bone[k] < count) LoadMatrix(base, table + kMatrix * b, m); else std::memcpy(m, item, sizeof(m));   // no instance: the gun is stiff
+      got[k] = dkgm::PoseOf(item, m, pivot);
+    }
+  }
+  std::lock_guard<std::mutex> lock(g_gun_mu);
+  for (int k = 0; k < dkgunmodel::kPartPoses; ++k) g_part[k] = got[k];
+}
+
 // The right hand's gun was drawn with this item matrix: note which gun it is and learn where it sits in the hand.
 void NoteRightGun(int gun, const float item[16]) {
   float pt[3], ax[3][3];
@@ -268,6 +295,14 @@ int HeldGun(dkgt::Rel* rel) {
   if (g_gun < 0 || g_gun_ms < 0 || NowMs() - g_gun_ms > kGunFreshMs) return -1;
   if (rel != nullptr) *rel = g_rel;
   return g_gun;
+}
+
+int HeldParts(dkgt::Rel* rel, dkgm::PartPose part[kPartPoses]) {
+  const int gun = HeldGun(rel);
+  if (gun < 0) return -1;
+  std::lock_guard<std::mutex> lock(g_gun_mu);
+  for (int k = 0; k < kPartPoses; ++k) part[k] = g_part[k];
+  return gun;
 }
 
 void RegisterVars() {
@@ -366,9 +401,9 @@ REX_HOOK_RAW(sub_821D3DA0) {
   }
   // 2026-12-11 (DRK-039): whatever path the gun's own parts take below, the Weapon tab's size is written after it
   struct SizeLast {
-    uint8_t* base; uint32_t state, world; bool right;
-    ~SizeLast() { if (right) SizeRightGun(base, state, world); }
-  } size_last{base, state, world, role == dkgunmodel::kRightGun};
+    uint8_t* base; uint32_t skel, state, world; int gun; bool right;
+    ~SizeLast() { if (right) { NotePartPoses(base, skel, state, world, gun); SizeRightGun(base, state, world); } }
+  } size_last{base, skel, state, world, gun, role == dkgunmodel::kRightGun};
   const bool left = role == dkgunmodel::kLeftMagazine;
   if ((parts.rack < 0 && parts.magazine < 0) || (left && parts.magazine < 0)) {   // nothing on it moves, or no magazine to show
     if (g_other_model++ == 0u) {

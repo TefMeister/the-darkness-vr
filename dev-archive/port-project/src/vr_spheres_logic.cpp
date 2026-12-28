@@ -32,6 +32,28 @@ fm::V InFrame(const Frame& f, fm::V off, const Signs& s) {
   return f.x * (off.x * s.x) + f.y * (off.y * s.y) + f.z * (off.z * s.z);
 }
 
+// what a sphere of any of the app's three files has in common
+void Shape(const Val& z, float len_max, float r_def, float r_max, Zone* h) {
+  h->off = {Num(z, "x", 0.0f), Num(z, "y", 0.0f), Num(z, "z", 0.0f)};
+  h->len = Clamp(Num(z, "len", 0.0f), 0.0f, len_max);
+  h->r = Clamp(Num(z, "r", r_def), kRMin, r_max);
+  h->yaw = Num(z, "yaw", 0.0f) * kDegToRad;
+  h->pitch = Num(z, "pitch", 0.0f) * kDegToRad;
+  if (const Val* nl = z.get("nodes"); nl != nullptr && nl->kind == Val::ARR)
+    for (const Val& n : nl->arr) {
+      if (n.kind != Val::OBJ || h->nodes >= kNodesMax) continue;
+      h->node[h->nodes++] = {fm::V{Num(n, "x", 0.0f), Num(n, "y", 0.0f), Num(n, "z", 0.0f)}, Clamp(Num(n, "r", 0.004f), kRMin, kNodeRMax)};
+    }
+}
+std::string SelJson(const Sel& s) {
+  float q[4] = {0, 0, 0, 1};
+  if (s.ok) QuatOf(s.frame, q);
+  char t[200];
+  std::snprintf(t, sizeof(t), "\"sel_ok\":%s,\"sel_at\":[%.4f,%.4f,%.4f],\"sel_q\":[%.5f,%.5f,%.5f,%.5f]", s.ok ? "true" : "false",
+                s.at.x, s.at.y, s.at.z, q[0], q[1], q[2], q[3]);
+  return t;
+}
+
 }  // namespace
 
 bool ParseHandZones(const std::string& text, HandFile* out) {
@@ -50,16 +72,7 @@ bool ParseHandZones(const std::string& text, HandFile* out) {
       h.side = arm != nullptr && arm->kind == Val::STR && (arm->s == "R" || arm->s == "r") ? 1 : 0;
       h.shape = static_cast<int>(Num(z, "shape", 0.0f));
       if (h.shape < 0 || h.shape >= fm::SHAPES) h.shape = 0;
-      h.off = {Num(z, "x", 0.0f), Num(z, "y", 0.0f), Num(z, "z", 0.0f)};
-      h.len = Clamp(Num(z, "len", 0.0f), 0.0f, kLenMax);
-      h.r = Clamp(Num(z, "r", 0.01f), kRMin, kRMax);
-      h.yaw = Num(z, "yaw", 0.0f) * kDegToRad;
-      h.pitch = Num(z, "pitch", 0.0f) * kDegToRad;
-      if (const Val* nl = z.get("nodes"); nl != nullptr && nl->kind == Val::ARR)
-        for (const Val& n : nl->arr) {
-          if (n.kind != Val::OBJ || h.nodes >= kNodesMax) continue;
-          h.node[h.nodes++] = {fm::V{Num(n, "x", 0.0f), Num(n, "y", 0.0f), Num(n, "z", 0.0f)}, Clamp(Num(n, "r", 0.004f), kRMin, kNodeRMax)};
-        }
+      Shape(z, kLenMax, 0.01f, kRMax, &h);
       f.zones.push_back(h);
     }
   *out = std::move(f);
@@ -159,12 +172,88 @@ void WorldToRoom(const float rows[16], const float head_p[3], const float head_q
 }
 
 std::string HandZonesJson(int n, int sel, const Sel& s) {
-  float q[4] = {0, 0, 0, 1};
-  if (s.ok) QuatOf(s.frame, q);
-  char t[260];
-  std::snprintf(t, sizeof(t), "\"handzones\":{\"n\":%d,\"sel\":%d,\"sel_ok\":%s,\"sel_at\":[%.4f,%.4f,%.4f],\"sel_q\":[%.5f,%.5f,%.5f,%.5f]},",
-                n, sel, s.ok ? "true" : "false", s.at.x, s.at.y, s.at.z, q[0], q[1], q[2], q[3]);
-  return t;
+  char t[80];
+  std::snprintf(t, sizeof(t), "\"handzones\":{\"n\":%d,\"sel\":%d,", n, sel);
+  return t + SelJson(s) + "},";
+}
+
+// ---- the gun's own shapes ----
+
+bool ParseGunShapes(const std::string& text, GunFile* out) {
+  Val v;
+  if (!dkjson::Parse(text, &v) || v.kind != Val::OBJ) return false;
+  GunFile f;
+  f.sel = static_cast<int>(Num(v, "sel", -1.0f));
+  if (const Val* guns = v.get("guns"); guns != nullptr && guns->kind == Val::OBJ)
+    for (const auto& [name, list] : guns->obj) {
+      if (list.kind != Val::ARR) continue;
+      std::vector<GunShape>& l = f.guns[name];
+      for (const Val& z : list.arr) {
+        if (z.kind != Val::OBJ || static_cast<int>(l.size()) >= kGunShapesMax) continue;
+        GunShape s;
+        if (const Val* on = z.get("on"); on != nullptr && on->kind == Val::STR) s.on = on->s;
+        Shape(z, kGunLenMax, 0.01f, kGunRMax, &s.z);
+        l.push_back(std::move(s));
+      }
+    }
+  *out = std::move(f);
+  return true;
+}
+
+Frame GunFrame(const GunPlace& g, const float at[3], const float part_ax[3][3], float units_per_metre) {
+  // a direction of the gun's own space in the world: through the hand's axes
+  auto world = [&](const float v[3]) {
+    fm::V w{0, 0, 0};
+    for (int k = 0; k < 3; ++k) {
+      const float h = g.rot[k][0] * v[0] + g.rot[k][1] * v[1] + g.rot[k][2] * v[2];
+      w = w + fm::V{g.ax[k][0], g.ax[k][1], g.ax[k][2]} * h;
+    }
+    return w;
+  };
+  fm::V org{g.pt[0], g.pt[1], g.pt[2]};
+  for (int k = 0; k < 3; ++k) org = org + fm::V{g.ax[k][0], g.ax[k][1], g.ax[k][2]} * g.t[k];
+  Frame f;
+  f.o = (org + world(at) * g.size) * (1.0f / units_per_metre);
+  f.z = Unit(world(part_ax[0]), fm::V{1, 0, 0});            // the barrel's line
+  const fm::V up = world(part_ax[2]);
+  f.y = Unit(up - f.z * fm::dot(up, f.z), std::fabs(f.z.z) < 0.9f ? fm::V{0, 0, 1} : fm::V{0, 1, 0});
+  f.x = fm::cross(f.y, f.z);
+  return f;
+}
+
+int PlaceGunShape(const GunShape& s, const Frame& f, float size, fm::Tube* out, int room) {
+  if (room <= 0) return 0;
+  const Signs own;
+  const Zone& z = s.z;
+  const fm::V c = f.o + InFrame(f, z.off * size, own);
+  const float cy = std::cos(z.yaw), sy = std::sin(z.yaw), cp = std::cos(z.pitch), sp = std::sin(z.pitch);
+  const fm::V half = InFrame(f, fm::V{sy * cp, sp, cy * cp}, own) * (z.len * size * 0.5f);
+  int n = 0;
+  out[n++] = {c - half, c + half, z.r * size};
+  for (int k = 0; k < z.nodes && n < room; ++k) {
+    const fm::V at = c + InFrame(f, z.node[k].off * size, own);
+    out[n++] = {at, at, z.node[k].r * size};
+  }
+  return n;
+}
+
+std::string GunShapesJson(const std::string& gun, const std::string& joints, int n, int sel, const Sel& s, const fm::Gaps* gaps) {
+  char t[120];
+  std::snprintf(t, sizeof(t), "\",\"n\":%d,\"sel\":%d,", n, sel);
+  std::string o = "\"gunshapes\":{\"gun\":\"" + gun + "\",\"joints\":\"" + joints + t + SelJson(s);
+  if (gaps != nullptr)
+    for (int h = 0; h < 2; ++h) {
+      const char side = h == 0 ? 'l' : 'r';
+      std::snprintf(t, sizeof(t), ",\"%c_mm\":[", side);
+      o += t;
+      for (int f = 0; f < fm::FINGERS; ++f) {
+        std::snprintf(t, sizeof(t), f ? ",%.1f" : "%.1f", (gaps[h].with[f] < 0 ? 0.999f : gaps[h].gap[f]) * 1000.0f);
+        o += t;
+      }
+      std::snprintf(t, sizeof(t), "],\"%c_with\":[%d,%d,%d,%d,%d]", side, gaps[h].with[0], gaps[h].with[1], gaps[h].with[2], gaps[h].with[3], gaps[h].with[4]);
+      o += t;
+    }
+  return o + "},";
 }
 
 }  // namespace dkspheres

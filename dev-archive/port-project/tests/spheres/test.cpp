@@ -219,6 +219,95 @@ int main() {
     Check(j.find("\"n\":3,\"sel\":1,\"sel_ok\":true,\"sel_at\":[0.1000,1.2000,-0.3000]") != std::string::npos && j.back() == ',', "a picked sphere: its number, its place, the comma after");
   }
 
+  std::printf("the gun's own shapes: the file\n");
+  {
+    const std::string text =
+        "{ \"show\": true, \"sel\": 1, \"guns\": { \"gun_1911\": [\n"
+        " { \"name\": \"slide top\", \"on\": \"Slide\", \"x\": 0.001, \"y\": 0.01, \"z\": 0.05, \"len\": 0.12, \"r\": 0.012, \"yaw\": 0, \"pitch\": 0 }, 4,\n"
+        " { \"name\": \"frame\", \"on\": \"\", \"len\": 9, \"r\": 9, \"yaw\": 90, \"nodes\": [ { \"y\": 0.02 } ] } ], \"smg\": [], \"bad\": 3 } }";
+    GunFile f;
+    Check(ParseGunShapes(text, &f) && f.sel == 1 && f.guns.size() == 2 && f.guns["gun_1911"].size() == 2 && f.guns["smg"].empty(), "one list a gun; what is no list or no object is skipped");
+    const GunShape& a = f.guns["gun_1911"][0];
+    const GunShape& b = f.guns["gun_1911"][1];
+    Check(a.on == "Slide" && Near(a.z.off, {0.001f, 0.01f, 0.05f}) && Near(a.z.len, 0.12f) && Near(a.z.r, 0.012f), "the first rides the slide, with its place and size");
+    Check(b.on.empty() && Near(b.z.len, kGunLenMax) && Near(b.z.r, kGunRMax) && b.z.nodes == 1 && Near(b.z.yaw, 1.5707963f), "the second rides the gun; Village's limits; its node");
+    GunFile keep;
+    keep.sel = 7;
+    Check(!ParseGunShapes(text.substr(0, 90), &keep) && keep.sel == 7, "a file cut off half way is refused and what was read stays");
+  }
+
+  std::printf("the gun's own shapes: placed on the gun in the hand\n");
+  {
+    // the right controller at (100, 50, 20) units, its right / back / up = the world's x, -y, z; the gun's barrel forward (-back),
+    // its side along the hand's -right, its up along the hand's up; its origin 1 up and 2 ahead of the controller
+    GunPlace g{{100, 50, 20}, {{1, 0, 0}, {0, -1, 0}, {0, 0, 1}}, {{0, -1, 0}, {-1, 0, 0}, {0, 0, 1}}, {0, -2, 1}, 1.0f};
+    const float kU = 39.37f, same[3][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
+    const float slide[3] = {2.0f, 0.0f, 1.0f}, back1[3] = {0.5f, 0.0f, 1.0f}, none[3] = {0, 0, 0};
+    const Frame f = GunFrame(g, slide, same, kU);
+    Check(Near(f.o, fm::V{100, 54, 22} * (1 / kU)), "a joint 2 along the barrel and 1 up lands there in the world");
+    Check(Near(f.z, {0, 1, 0}) && Near(f.y, {0, 0, 1}) && Near(f.x, fm::cross(f.y, f.z)), "z runs along the barrel, y up, x across: Village's meaning");
+    GunShape s;
+    s.z.off = {0.0f, 0.01f, 0.03f};
+    s.z.len = 0.10f;
+    s.z.r = 0.012f;
+    fm::Tube t[8];
+    Check(PlaceGunShape(s, f, 1.0f, t, 8) == 1 && Near((t[0].a + t[0].b) * 0.5f, f.o + fm::V{0, 0.03f, 0.01f}) && Near(t[0].b - t[0].a, {0, 0.10f, 0}), "a tube 3 cm along and 1 cm up lies along the barrel");
+    const fm::V before = t[0].a;
+    PlaceGunShape(s, GunFrame(g, back1, same, kU), 1.0f, t, 8);
+    Check(Near(t[0].a - before, fm::V{0, -1.5f / kU, 0}), "its slide 1.5 back: the tube goes back with it by as much");
+    s.z.yaw = 1.5707963f;
+    PlaceGunShape(s, f, 1.0f, t, 8);
+    Check(Near(t[0].b - t[0].a, f.x * 0.10f), "turn 90: across the gun");
+    s.z.yaw = 0;
+    s.z.pitch = 1.5707963f;
+    PlaceGunShape(s, f, 1.0f, t, 8);
+    Check(Near(t[0].b - t[0].a, {0, 0, 0.10f}), "tilt 90: upright");
+    s.z.pitch = 0;
+    g.size = 1.5f;
+    const Frame big = GunFrame(g, slide, same, kU);
+    PlaceGunShape(s, big, 1.5f, t, 8);
+    Check(Near(big.o, fm::V{100, 55, 22.5f} * (1 / kU)) && Near(t[0].r, 0.018f) && Near(t[0].b - t[0].a, {0, 0.15f, 0}), "a gun drawn 1.5 times as big: joint, place, length and size grow with it, from the gun's own origin");
+    g.size = 1.0f;
+    const float roll[3][3] = {{1, 0, 0}, {0, 0, 1}, {0, -1, 0}};
+    Check(Near(GunFrame(g, none, roll, kU).z, {0, 1, 0}) && Near(std::fabs(fm::dot(GunFrame(g, none, roll, kU).y, fm::V{0, 0, 1})), 0), "a part turned about the barrel turns its shapes' up with it");
+    g.rot[0][1] = -0.97f; g.rot[1][0] = -0.98f; g.rot[2][0] = 0.05f;   // an averaged place: not quite square
+    const Frame lean = GunFrame(g, none, same, kU);
+    Check(Near(fm::len(lean.x), 1) && Near(fm::dot(lean.y, lean.z), 0) && Near(fm::dot(fm::cross(lean.x, lean.y), lean.z), 1), "a learned place that is not quite square still gives a whole frame");
+  }
+
+  std::printf("fingers meet the gun's shapes\n");
+  {
+    dkfingers::In in{};
+    in.hand[0] = flat;
+    in.hand[1] = Flat({2, 2, 2}, {-1, 0, 0}, {0, 1, 0});   // far away
+    dkfingers::State a, b, c;
+    dkfingers::Hand& h = in.hand[0];
+    h.thing[0] = {fm::V{0.05f, -0.1f, 0.025f}, fm::V{0.05f, 0.1f, 0.025f}, 0.012f};   // a bar over the finger's root, clear of the bones
+    h.thing[0].a.x = h.thing[0].b.x = 0.15f;
+    h.thing_id[0] = dkfingers::kWithGunShape + 3;
+    h.things = 1;
+    const dkfingers::Out o = dkfingers::Step(in, s, &a);
+    Check(o.with[0][0] == dkfingers::kWithGunShape + 3 && o.gap_mm[0][0] < 10.0f, "the nearest thing is the gun's shape 3, by name");
+    dkfingers::Settings off = s;
+    off.gun = 0;
+    Check(dkfingers::Step(in, off, &b).with[0][0] != dkfingers::kWithGunShape + 3, "fingers.gun 0 switches the gun's shapes off with the gun");
+    off = s;
+    off.snakes = 0;
+    Check(dkfingers::Step(in, off, &c).with[0][0] == dkfingers::kWithGunShape + 3, "the snakes' switch does not touch them");
+  }
+
+  std::printf("the gun shapes' piece of the state file\n");
+  {
+    Sel sel;
+    Check(GunShapesJson("gun_1911", "Slide,Magazine", 0, -1, sel, nullptr) ==
+              "\"gunshapes\":{\"gun\":\"gun_1911\",\"joints\":\"Slide,Magazine\",\"n\":0,\"sel\":-1,\"sel_ok\":false,\"sel_at\":[0.0000,0.0000,0.0000],\"sel_q\":[0.00000,0.00000,0.00000,1.00000]},",
+          "a gun with no shapes: its name and the parts a shape may ride");
+    fm::Gaps gaps[2]{};
+    for (int f = 0; f < fm::FINGERS; ++f) { gaps[0].gap[f] = 0.001f * f; gaps[0].with[f] = f; gaps[1].gap[f] = 1e9f; gaps[1].with[f] = -1; }
+    const std::string j = GunShapesJson("smg", "Bolt,Magazine", 2, 0, sel, gaps);
+    Check(j.find("\"l_mm\":[0.0,1.0,2.0,3.0,4.0],\"l_with\":[0,1,2,3,4],\"r_mm\":[999.0,") != std::string::npos && j.find("\"r_with\":[-1,-1,-1,-1,-1]},") != std::string::npos, "every finger's gap in mm and which shape; nothing near = 999 and -1");
+  }
+
   std::printf("PASS=%d FAILS=%d\n", g_pass, g_fail);
   return g_fail ? 1 : 0;
 }

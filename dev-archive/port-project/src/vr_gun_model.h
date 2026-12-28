@@ -2,6 +2,7 @@
 // (vr_gun_model.cpp), 2026-12-02, DRK-015; every gun of vr_gun_table.cpp with such a part since 2026-12-23 (b093).
 #pragma once
 
+#include "vr_gun_model_logic.h"
 #include "vr_gun_table.h"
 
 namespace dkgunmodel {
@@ -27,5 +28,10 @@ bool End();
 // 2026-12-07 (DRK-027): the gun the drawn right hand holds, as vr_gun_table.h knows it (-1 = none of them, or not drawn
 // in the last kGunFreshMs), and where its model sits in the right hand (rel; Sane() says whether it can be used).
 int HeldGun(dkgt::Rel* rel);
+// 2026-12-28 (DRK-039, the app's gun shapes): that gun, and where its parts were at its last draw, in its own space:
+// part[0] its frame (the gun's own origin as the frame carries it), [1] what is pulled back (slide, bolt, handle, pump), [2] its magazine; `there` false = it has none,
+// or the magazine is out of the gun. One picture old, as the fingers are.
+constexpr int kPartPoses = 3;
+int HeldParts(dkgt::Rel* rel, dkgm::PartPose part[kPartPoses]);
 
 }  // namespace dkgunmodel

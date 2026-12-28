@@ -105,6 +105,9 @@ void ZoneOwn(int zone, bool own_spot, bool own_r, bool on);
 // {right, back, up}, the two-hand turn included). False = none in the last kHandFreshMs, or it was moving (then a draw
 // a frame later would not match it).
 bool LastHandFrame(float pt[3], float ax[3][3]);
+// 2026-12-28 (DRK-039): the same, moving or not: where the last solve put the right hand's gun (for things that ride it
+// in the same frame, vr_spheres.cpp; learning the gun's place in the hand needs the still one above)
+bool HandFrameNow(float pt[3], float ax[3][3]);
 // The hand hook hands over its world units per metre (ik.scale) and the right hand's gun (record A's model).
 void NoteHand(float units_per_metre, uint32_t right_gun_model);
 

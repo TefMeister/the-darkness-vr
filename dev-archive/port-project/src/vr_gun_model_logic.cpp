@@ -1,6 +1,8 @@
 // See vr_gun_model_logic.h.
 #include "vr_gun_model_logic.h"
 
+#include <cmath>
+
 namespace dkgm {
 
 Out Step(const In& in, const Settings& s) {
@@ -60,6 +62,30 @@ void Fold(float m[16], const float at[3]) {
   for (int r = 0; r < 3; ++r)
     for (int c = 0; c < 3; ++c) m[4 * r + c] = 0.0f;
   for (int c = 0; c < 3; ++c) m[12 + c] = at[c];
+}
+
+PartPose PoseOf(const float item[16], const float bone[16], const float pivot[3]) {
+  constexpr float kFolded = 0.01f;   // a folded bone's axes have no length
+  PartPose p;
+  float len2[3];
+  for (int a = 0; a < 3; ++a) {
+    len2[a] = item[4 * a] * item[4 * a] + item[4 * a + 1] * item[4 * a + 1] + item[4 * a + 2] * item[4 * a + 2];
+    if (len2[a] < kFolded * kFolded) return p;
+  }
+  float d[3];   // the pivot as drawn, from the item's place, in the world
+  for (int i = 0; i < 3; ++i)
+    d[i] = pivot[0] * bone[i] + pivot[1] * bone[4 + i] + pivot[2] * bone[8 + i] + bone[12 + i] - item[12 + i];
+  PartPose out;
+  for (int a = 0; a < 3; ++a) {
+    out.at[a] = (d[0] * item[4 * a] + d[1] * item[4 * a + 1] + d[2] * item[4 * a + 2]) / len2[a];
+    const float* row = &bone[4 * a];
+    const float l = std::sqrt(row[0] * row[0] + row[1] * row[1] + row[2] * row[2]);
+    if (l < kFolded) return p;
+    for (int b = 0; b < 3; ++b)
+      out.ax[a][b] = (row[0] * item[4 * b] + row[1] * item[4 * b + 1] + row[2] * item[4 * b + 2]) / (l * std::sqrt(len2[b]));
+  }
+  out.there = true;
+  return out;
 }
 
 }  // namespace dkgm

@@ -18,9 +18,10 @@ namespace dkfingers {
 namespace fm = vr8::fingermath;
 
 constexpr int kHands = 2;            // 0 = the left hand, 1 = the right (the app's order)
-constexpr int kThings = 48;          // tubes a hand's fingers can meet besides the other arm (the gun, the heads)
+constexpr int kThings = 96;          // tubes a hand's fingers can meet besides the other arm (the gun or its 64 shapes, the heads)
 constexpr int kWithGun = 100;        // Out.with: the gun's tube; kWithHead + 100 * head + segment: a Darkness head's
 constexpr int kWithHead = 200;
+constexpr int kWithGunShape = 2000;   // Out.with: kWithGunShape + n = tube n of the gun's own shapes (gunshapes.json, vr_spheres.cpp)
 constexpr int kWithSphere = 1000;     // Out.with: kWithSphere + n = the other arm's added zone sphere n (handzones.json, vr_spheres.cpp)
 
 struct Settings {

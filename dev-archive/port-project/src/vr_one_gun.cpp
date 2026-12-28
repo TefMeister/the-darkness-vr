@@ -371,6 +371,14 @@ bool LastHandFrame(float pt[3], float ax[3][3]) {
   return true;
 }
 
+bool HandFrameNow(float pt[3], float ax[3][3]) {
+  std::lock_guard<std::mutex> lock(g_mu);
+  if (g_last_ms < 0 || NowMs() - g_last_ms > kHandFreshMs) return false;
+  std::memcpy(pt, g_last_pt, sizeof(g_last_pt));
+  std::memcpy(ax, g_last_ax, sizeof(g_last_ax));
+  return true;
+}
+
 void NoteLeftTrigger(float v) { g_lt.store(v, std::memory_order_relaxed); }
 void NoteRightTrigger(float v) { g_rt.store(v, std::memory_order_relaxed); }
 float RightTrigger() { return g_rt.load(std::memory_order_relaxed); }

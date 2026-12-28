@@ -80,4 +80,14 @@ void Move(float m[16], const float off[3]);
 // Folds the bone away: every point lands on `at` (a world position).
 void Fold(float m[16], const float at[3]);
 
+// 2026-12-28 (DRK-039, the app's gun shapes, vr_spheres.cpp): where one bone of the drawn gun is and which way it is
+// turned, in the gun's OWN space (the item matrix's axes: x the barrel, y the side, z up; world units), so a shape made
+// on the slide rides the slide. `there` is false for a bone folded away (the magazine while it is out of the gun).
+struct PartPose {
+  bool there = false;
+  float at[3] = {0.0f, 0.0f, 0.0f};                                    // the bone's pivot as drawn
+  float ax[3][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};                  // the bone's own axes x, y, z (unit)
+};
+PartPose PoseOf(const float item[16], const float bone[16], const float pivot[3]);
+
 }  // namespace dkgm

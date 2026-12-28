@@ -59,7 +59,7 @@ Out Step(const In& in, const Settings& s, State* st) {
           id[n++] = kWithSphere + e;
         }
       for (int t = 0; t < me.things && t < kThings; ++t) {
-        const bool is_gun = me.thing_id[t] == kWithGun;
+        const bool is_gun = me.thing_id[t] == kWithGun || me.thing_id[t] >= kWithGunShape;
         if (is_gun ? s.gun != 1 : s.snakes != 1) continue;
         list[n] = me.thing[t];
         id[n++] = me.thing_id[t];

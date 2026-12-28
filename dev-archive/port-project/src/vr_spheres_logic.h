@@ -16,6 +16,7 @@
 // Everything in METRES, as fingermath.h is.
 #pragma once
 
+#include <map>
 #include <string>
 #include <vector>
 
@@ -69,6 +70,37 @@ void WorldToRoom(const float rows[16], const float head_p[3], const float head_q
                  fm::V world_m, float out[3]);
 // ... a world direction as a room direction (no place, no scale)
 fm::V DirToRoom(const float rows[16], const float head_q[4], fm::V world);
+
+// ---- 2026-12-28, build 2 (DRK-039): THE GUN'S OWN SHAPES (gunshapes.json) ----
+// What a number means is Village's: metres from the joint it is made on, in that joint's axes: z along the barrel, y up,
+// x across the gun; turn 0 / tilt 0 = the line along z, turn 90 = along x, tilt 90 = along y (visceral-re8-vr
+// gunshapes.cpp, sum for sum). The Darkness's guns have the barrel on x, the side on y and up on z, so the frame is
+// laid the other way round here once (GunFrame), and a number means the same in both games.
+constexpr int kGunShapesMax = 64;    // Village's room: shapes and their nodes, a gun
+constexpr float kGunLenMax = 0.6f, kGunRMax = 0.1f;
+struct GunShape {
+  std::string on;                    // the part it rides: "Slide" / "Bolt" / "Handle" / "Pump", "Magazine"; anything else = the gun itself
+  Zone z;                            // place, length, size, turn, tilt, nodes (side and shape are not used)
+};
+struct GunFile {
+  int sel = -1;                      // the picked one, in the list of the gun in hand
+  std::map<std::string, std::vector<GunShape>> guns;
+};
+bool ParseGunShapes(const std::string& text, GunFile* out);
+
+// The gun in the hand: the right controller the hand was placed from (its point and its axes as rows right, back, up; world
+// units), where the gun's model sits in it (dkgt::Rel) and the size it is drawn at.
+struct GunPlace {
+  float pt[3], ax[3][3];
+  float rot[3][3], t[3];
+  float size;
+};
+// The frame of a part whose joint is at `at` in the gun's own space, turned by `part_ax` (rows x, y, z; dkgm::PartPose).
+Frame GunFrame(const GunPlace& g, const float at[3], const float part_ax[3][3], float units_per_metre);
+// The shape (first) and its nodes as tubes; size = the gun's drawn size. Returns how many were written.
+int PlaceGunShape(const GunShape& s, const Frame& f, float size, fm::Tube* out, int room);
+// "gunshapes":{...}, : with every finger's gap to them (gaps = left then right, nullptr = not measured)
+std::string GunShapesJson(const std::string& gun, const std::string& joints, int n, int sel, const Sel& sel_room, const fm::Gaps* gaps);
 
 // The state file's piece: "handzones":{...}, (with the comma after it). sel_at / sel_q are the ROOM's, as every
 // place this port gives the app is.

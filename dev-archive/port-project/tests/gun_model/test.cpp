@@ -190,6 +190,32 @@ int main() {
     const Out d = Step(half, other);
     Check(d.mag.off[0] == 0.0f && std::fabs(d.mag.off[2] + s.mag_out) < 1e-6f, "the gun's own way out is the one used");
   }
+  {   // 2026-12-28 (DRK-039): where a drawn part is, in the gun's own space
+    std::printf("where a part of the drawn gun is, in the gun's own space\n");
+    // the gun turned a quarter about z and put at (10, 20, 30): its barrel (x) points along the world's y
+    const float item[16] = {0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0, 10, 20, 30, 1};
+    const float pivot[3] = {1.89f, 0.0f, 1.06f};
+    auto near = [](float a, float b) { return std::fabs(a - b) < 1e-4f; };
+    PartPose p = PoseOf(item, item, pivot);
+    Check(p.there && near(p.at[0], 1.89f) && near(p.at[1], 0) && near(p.at[2], 1.06f) && near(p.ax[0][0], 1) && near(p.ax[2][2], 1), "a stiff gun: the part sits at its pivot, turned as the gun is");
+    float slid[16];
+    for (int i = 0; i < 16; ++i) slid[i] = item[i];
+    const float back[3] = {-1.5f, 0.0f, 0.0f};
+    Move(slid, back);
+    p = PoseOf(item, slid, pivot);
+    Check(p.there && near(p.at[0], 0.39f) && near(p.at[1], 0) && near(p.at[2], 1.06f), "a slide 1.5 back: 1.5 less along the barrel, wherever the gun points");
+    float big_item[16], big_slid[16];
+    for (int i = 0; i < 16; ++i) { big_item[i] = i < 12 ? item[i] * 1.2f : item[i]; big_slid[i] = i < 12 ? slid[i] * 1.2f : item[i] + 1.2f * (slid[i] - item[i]); }
+    p = PoseOf(big_item, big_slid, pivot);
+    Check(near(p.at[0], 0.39f) && near(p.at[2], 1.06f) && near(p.ax[1][1], 1), "a gun drawn 1.2 times as big gives the same numbers");
+    const float roll[16] = {0, 1, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 10, 20, 30, 1};   // the bone turned a quarter about the barrel
+    p = PoseOf(item, roll, pivot);
+    Check(p.there && near(p.ax[0][0], 1) && near(p.ax[1][2], 1) && near(p.ax[2][1], -1), "a bolt turned about the barrel: its own up and side have turned, its line has not");
+    float gone[16];
+    for (int i = 0; i < 16; ++i) gone[i] = item[i];
+    Fold(gone, &item[12]);
+    Check(!PoseOf(item, gone, pivot).there, "a magazine folded away is not there");
+  }
   std::printf("PASS=%d FAILS=%d\n", g_pass, g_fail);
   return g_fail ? 1 : 0;
 }

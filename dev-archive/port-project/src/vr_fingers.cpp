@@ -147,6 +147,7 @@ const char* WithWord(int with, char* room, size_t n) {
   if (with < 0) return "nothing";
   if (with < fm::SHAPES) { std::snprintf(room, n, "the other arm's %s", kShapeWord[with]); return room; }
   if (with == dkfingers::kWithGun) return "the gun";
+  if (with >= dkfingers::kWithGunShape) { std::snprintf(room, n, "the gun's shape %d", with - dkfingers::kWithGunShape); return room; }
   if (with >= dkfingers::kWithSphere) { std::snprintf(room, n, "the other arm's added zone sphere %d", with - dkfingers::kWithSphere); return room; }
   const int head = (with - dkfingers::kWithHead) / 100, seg = (with - dkfingers::kWithHead) % 100;
   std::snprintf(room, n, "Darkness head %d (%s)", head, seg >= dkheads::kChain - 1 ? "its head" : "its neck");
@@ -313,6 +314,7 @@ void Measure(uint8_t* base, uint32_t skel, uint32_t worlds) {
   std::lock_guard<std::mutex> lock(g_mu);
   ++g_frames;
   dkspheres::AddHandSpheres(&in, g_set.sizes);   // 2026-12-28 (DRK-039): the app's hand spheres, on the joints just read
+  dkspheres::AddGunShapes(&in, g_set.sizes);     // ... and the gun's own shapes, in place of its one tube when it has any
   const Out o = Step(in, g_set, &g_state);
   const auto now = std::chrono::steady_clock::now();
   for (int hand = 0; hand < 2; ++hand) {
