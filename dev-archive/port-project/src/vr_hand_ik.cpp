@@ -70,7 +70,7 @@ constexpr uint32_t kRotValid[2] = {0x01u, 0x10u};    // the same hands' rotation
 constexpr float kUnitsPerMetre = 39.37f;             // 1 world unit ~ 1 inch [inferred-static]
 constexpr int kSeenMax = 32;   // 2026-11-12: 8 -> 32 (a street scene has more hand IK objects than 8: 16,020 "new object" lines in one 10 min wear)
 // 2026-11-12 (Tefa, b025 worn: "when i get close to npc's, their hands copy mine, but crossed"): the pick's fallback fed
-// every object whose shoulders were within kSameCharacter of the player's distance from the camera, so a person standing
+// every object whose shoulders were within ik.same of the player's distance from the camera, so a person standing
 // within ~1.3 m got the controller targets too (crossed: they face the player). The two kinds of character have their
 // own ClientData vtables [measured, that wear's log: 2,313 objects 0x82061FE0 = the player's two, 13,707 objects
 // 0x82064FD0 = everyone else; a third, 0x820647C0, 16 times]. Now only the player's kind is picked and fed.
@@ -94,7 +94,15 @@ constexpr uint32_t kPickFresh = 64u;                 // an object not met in thi
 // (Tefa: "guns and hands as well they teleport around every now and then randomly") [verified-live 2026-11-06,
 // headset, n=1]; feeding both (ik.pick=0 ik.vtable=0x82061FE0) stopped it ("hands are steady now"). Other
 // characters were 445+ units away.
-constexpr float kSameCharacter = 8.0f;
+// 2026-12-28 (DRK-088, F-722, worn by Tefa on b115: "my gun teleport jumps around when going up on stairs"): the two objects are
+// two COPIES of him: the drawn one (bit kDrawnCopy in IK word +0, smoothed like the camera) and one stepped 30 times a second
+// that is never drawn. Climbing, the stepped one runs ahead and comes nearer to the camera; more than 8 units nearer it was
+// picked alone and the drawn arms went without their hands [the reader, kept logs: feeds lost only going up]. Now the drawn
+// copy is picked whenever it passes, and the other may be 25 units off.
+constexpr uint32_t kDrawnCopy = 0x00020000u;
+float g_same = 25.0f;             // ik.same: units the two copies may be apart (8 until b127)
+int32_t g_prefer_drawn = 1;       // ik.prefer_drawn: 1 = the drawn copy is picked whenever it passes
+uint32_t g_drawn_calls = 0, g_drawn_missed = 0;   // the drawn copy's solves near the camera, and those left without our hands
 constexpr uint32_t kReportEvery = 3000;              // hook calls between [IK] summary lines while on
 constexpr uint32_t kNoGameIk = 1856u, kNoGameIkBit = 0x20000000u;   // IK + this: set = the game leaves its own hand IK (sub_821B8300) out
 
@@ -113,6 +121,7 @@ uint32_t g_vtable = 0;            // ik.vtable
 uint32_t g_calls = 0, g_set = 0, g_no_hands = 0;  // ik.calls / ik.set / ik.no_hands
 uint32_t g_seen[kSeenMax], g_seen_vt[kSeenMax], g_seen_call[kSeenMax], g_seen_si[kSeenMax];
 float g_seen_dist[kSeenMax];
+bool g_seen_drawn[kSeenMax] = {};
 // 2026-11-28 (Tefa, port b036 worn: in the talk view with Frankie "i could move hands of Jackie ... when camera was close
 // to him, Frankie's when camera was close to him, and both moved when camera was close to both"): nearness alone lets
 // anyone through whom an outside camera stands close to, and in that view the others are the player's kind too. What
@@ -179,6 +188,10 @@ void RegisterVars() {
   bridge_var("ik.pick", BRIDGE_I32, &g_pick, 1, "1 = feed only the character nearest the camera (the player); 0 = all");
   bridge_var("ik.player", BRIDGE_U32, &g_player, 0, "the IK object picked as the player's (0 = nobody near the camera)");
   bridge_var_str("ik.dist", g_dist_text, sizeof(g_dist_text), 0, "each IK object met: address, shoulders to camera (units), then on the ground plan and how far below the camera");
+  bridge_var("ik.same", BRIDGE_F32, &g_same, 1, "units the player's two copies may be apart and both be fed (8 until b127)");
+  bridge_var("ik.prefer_drawn", BRIDGE_I32, &g_prefer_drawn, 1, "1 = of the player's two copies the drawn one is picked; 0 = the nearer one");
+  bridge_var("ik.drawn_calls", BRIDGE_U32, &g_drawn_calls, 0, "arm solves of the copy that is drawn");
+  bridge_var("ik.drawn_missed", BRIDGE_U32, &g_drawn_missed, 0, "of them, left without our hands (the hand and gun jump to the game's own pose)");
   bridge_var("ik.own_view", BRIDGE_I32, &g_own_view, 1, "1 = hands are fed only in the player's own view (shoulders straight below the camera)");
   bridge_var("ik.own_flat", BRIDGE_F32, &g_own_flat, 1, "own view: the shoulders may be at most this far from the camera on the ground plan (units)");
   bridge_var("ik.own_drop", BRIDGE_F32, &g_own_drop, 1, "own view: the shoulders must be at least this far below the camera (units)");
@@ -251,6 +264,7 @@ void UpdatePick(uint8_t* base, int slot, uint32_t si) {
     g_seen_drop[slot] = rows[kRowPos / 4 + 2] - mid[2];
   }
   g_seen_dist[slot] = d;
+  g_seen_drawn[slot] = (REX_LOAD_U32(g_seen[slot]) & kDrawnCopy) != 0u;
   g_seen_call[slot] = g_calls;
   g_seen_si[slot] = si;
   int best = -1;
@@ -269,7 +283,9 @@ void UpdatePick(uint8_t* base, int slot, uint32_t si) {
         }
         continue;
       }
-      if (best < 0 || g_seen_dist[i] < g_seen_dist[best]) best = i;
+      const bool drawn_first = g_prefer_drawn == 1 && best >= 0 && g_seen_drawn[i] != g_seen_drawn[best] &&
+                               std::fabs(g_seen_dist[i] - g_seen_dist[best]) <= g_same;
+      if (best < 0 || (drawn_first ? g_seen_drawn[i] : g_seen_dist[i] < g_seen_dist[best])) best = i;
     }
   const uint32_t player = best < 0 ? 0u : g_seen[best];
   const uint32_t player_si = best < 0 ? 0u : g_seen_si[best];
@@ -278,7 +294,7 @@ void UpdatePick(uint8_t* base, int slot, uint32_t si) {
   // wrote 36,000 lines in one wear)
   const uint32_t player_vt = best < 0 ? 0u : g_seen_vt[best];
   const bool same_character = best >= 0 && player_vt == g_player_vt &&
-                              std::fabs(g_seen_dist[best] - g_player_dist) <= kSameCharacter;
+                              std::fabs(g_seen_dist[best] - g_player_dist) <= g_same;
   if (player != 0u && (g_player == 0u || !same_character))
     REXGPU_INFO("[IK] the player's hands: IK object 0x{:08X}, kind 0x{:08X} (shoulders {:.1f} units from the camera)", player,
                 player_vt, g_seen_dist[best]);
@@ -305,7 +321,7 @@ bool Fed(uint8_t* base, uint32_t ik) {
   for (int i = 0; i < g_seen_n; ++i)
     if (g_seen[i] == ik)
       return g_calls - g_seen_call[i] <= kPickFresh && g_seen_vt[i] == g_player_vt && OwnView(i) &&
-             ((g_player_si != 0u && g_seen_si[i] == g_player_si) || g_seen_dist[i] <= g_player_dist + kSameCharacter);
+             ((g_player_si != 0u && g_seen_si[i] == g_player_si) || g_seen_dist[i] <= g_player_dist + g_same);
   return false;
 }
 
@@ -452,7 +468,12 @@ REX_HOOK_RAW(sub_821BF988) {
     ++g_calls;
     UpdatePick(base, NoteObject(base, ik), ctx.r5.u32);
     if (REX_LOAD_U32(ik - kClientDataBack) == kPlayerVtable) dkgun::NotePlayerKind(ik - kClientDataBack);   // one gun: whose left-hand gun is not drawn
-    if (g_on == 1 && Fed(base, ik)) Feed(base, ik);
+    const bool fed = g_on == 1 && Fed(base, ik);
+    if (g_on == 1 && g_player != 0u && (REX_LOAD_U32(ik) & kDrawnCopy) != 0u && REX_LOAD_U32(ik - kClientDataBack) == kPlayerVtable) {
+      ++g_drawn_calls;
+      if (!fed) ++g_drawn_missed;
+    }
+    if (fed) Feed(base, ik);
     if (g_on == 1 && g_calls % kReportEvery == 0)
       REXGPU_INFO("[IK] calls={} set={} no_hands={} src={} last: {}", g_calls, g_set, g_no_hands, g_src, g_last_text);
     if (si_in != 0u && si_in == g_player_si) t_body_si = si_in;

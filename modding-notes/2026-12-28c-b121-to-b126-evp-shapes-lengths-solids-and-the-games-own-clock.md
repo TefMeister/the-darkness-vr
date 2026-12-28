@@ -8,7 +8,7 @@ stays b116.
 | b121 | the gun's own shapes (`gunshapes.json`): both hands stop at them | DRK-039 |
 | b122 | the Body tab's LENGTH and SHOULDER | DRK-091 |
 | b123 | shapes on 15 of his bones and in the world (`solids.json`, `solids_world.txt`) | DRK-039 |
-| b124 | an ordinary shot's slide left to the game (F-750); a held frame puts slide and flash on it; PLAY SLOW slows the whole game; the level's name | DRK-093, DRK-039 |
+| b124 | an ordinary shot's slide left to the game (F-750); a held frame puts the slide (and the flash's thin wisps) on it; PLAY SLOW slows the whole game; the level's name | DRK-093, DRK-039 |
 | b125 | thrown away: the shot's clock set by the flash's age. The slide and the flash do not start together, so one clock cannot serve both | - |
 | b126 | each gun's slide with its own lead, the flash with its own | DRK-093 |
 
@@ -45,5 +45,8 @@ stays b116.
 
 ## NOT established
 
-Whether any of this feels or looks right worn; the held flash has not been looked at in a picture; longer arms neither; the 1911's
-and the WW1 rifle's lead; the level's name in a second level; whether a slowed game sounds right.
+**The flash is NOT held.** Pictures of 20 held frames show the thin wisps beside the slide standing still, and never the bright burst at the
+muzzle; the same shot with the game slowed to 5 % shows the burst at frame 1.2, gone by 2.6. "The flash drawn on the held frame" in
+`dk_kick.py` counts the wisps. PLAY SLOW does show the burst. What draws it is asked of the reader.
+
+Whether any of this feels or looks right worn; longer arms have not been looked at in a picture; the WW1 rifle's lead; whether a slowed game sounds right.

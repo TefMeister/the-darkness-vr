@@ -247,7 +247,7 @@ def main(argv):
         M.check(worst < TOL_U, "the slide stands on the held frame's place (worst %.2f off, furthest %.2f)" % (worst, furthest))
         flash = num("kick.flash_held")
         time.sleep(0.3)
-        print("     the flash drawn on the held frame: %d times in 0.3 s" % (num("kick.flash_held") - flash))
+        print("     the flash's thin wisps (not the bright burst) drawn on the held frame: %d times in 0.3 s" % (num("kick.flash_held") - flash))
 
         print("3  the shot's line")
         app.say(fire_frame=0.0)

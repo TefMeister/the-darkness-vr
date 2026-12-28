@@ -2406,25 +2406,31 @@ Note: `modding-notes/2026-12-03d-long-guns-in-hand-and-the-eject-run.md`. The re
   `[measured 2026-12-28]`; the live peaks agree (.50 2.29 of 2.29, assault rifle 1.82 of 2.13 seen, tactical 2.11 of 2.13, SMG 2.22 of 2.25)
   `[measured 2026-12-28, simulator]`. The Mauser's files were not read; the revolver has no slide.
 - **The three do not start together.** Against the frame the port hears the shot on (`sub_82325770`), the slide is already ahead by .50 3.1,
-  SO2 4.1, SMG 1.0, assault rifle 3.8, tactical 4.2, riot shotgun 2.5 frames of 1/60 s, and the flash 2 to 4 behind `[verified-live
+  SO2 4.1, SMG 1.0, assault rifle 3.8, tactical 4.2, riot shotgun 2.5 frames of 1/60 s, and the wisps' clock 2 to 4 behind (real time: the picture's own lag, so it is nothing when the game is slowed) `[verified-live
   2026-12-28, simulator, 4 to 8 shots a gun; .50, SO2, SMG n=2]`. Why is not known.
-- **The flash of a held item** is drawn by `sub_821D4E18(r3 = record, .., r9 = &now)`; its age = now - the double at record+24. Lending it
-  another "now" for the one call holds the flash on a frame `[verified-live 2026-12-28, simulator, n=1: drawn 20 times in 0.3 s; not
-  looked at in a picture]`.
+- **The thin wisps of a shot** are drawn by `sub_821D4E18(r3 = record, .., r9 = &now)`; their age = now - the double at record+24. Lending it
+  another "now" for the one call holds THEM on a frame `[verified-live 2026-12-28, simulator, pictures at 20 held frames]`.
+- **The bright burst at the muzzle is something else**: with the game slowed to 5 % it stands at the port's frame 1.2 and is gone by 2.6
+  (.50 pistol), as big as the gun; no held age of the hook above shows it `[measured 2026-12-28, simulator, n=1]`. What draws it: open.
 - **One time scale for the whole game**: server world (`character+636`) +424, the tick count at +408. Set as `sub_821A0468` does (the 0.75
   on some kills): settings object by vtable +504, `sub_8275D4F8(settings, "TIMESCALE" = 0x82064908, f1, r6 = 6)`, then vtable +144. 0.2 =
   6.6 ticks a second instead of 30, and 1.0 brings 30 back `[verified-live 2026-12-28, simulator, n=2]`. Never write 0.
 - **The level's name**: string object at server world +456, its text's address at +4: two bytes of head (0x8000 wide, 0x2000 empty), then
   one byte a letter. Read "ny3_mansion" in NY3_Mansion `[verified-live 2026-12-28, simulator, one level]`.
+- **Leaning, the plan (DRK-095):** one addition to the camera's place in the `sub_823F9B00` hook, before the hands read it; the shot test (8
+  units), the player pick and the body turn need the camera without it. Whole plan: `engine-research/2026-12-28-reader-leaning.md`
+  `[inferred-static]`.
 - **The real head's PLACE is not in the picture**: a ball fixed in the world goes along with the head one for one (5 cm = 5.2, 10 cm = 10.4)
   `[measured 2026-12-28, simulator]`; leaning and ducking do nothing yet (`DRK-095`). After a 25 cm step to the side he slid 80 cm
   BACKWARDS in about 10 s with no stick touched, then stopped `[measured 2026-12-28, n=1]`; cause not known.
 - **Stairs, enemies' legs (F-723):** the in-sight test answers for a whole character, never for the legs alone. Left as candidates: the foot
   placing `sub_821BD498` (lowers the drawn body up to 15 units), the light's cutting frame `sub_8263FA30` -> `sub_825C3918` `[hypothesis]`.
   Live checks: `engine-research/2026-12-28-reader-stairs-lower-bodies.md`.
-- **Stairs, the gun jumping (F-722):** going up, hands lose feeds (median 64 on a climb of 100 units, none on the level or going down)
-  `[measured, kept logs]`: the undrawn copy of the player runs ahead of the camera and wins the port's "nearest copy" pick `[hypothesis]`.
-  Check and fix: `engine-research/2026-12-28-reader-stairs-gun-jump.md`.
+- **Stairs, the gun jumping (F-722), found and fixed in b127:** the player has two copies, the drawn one (bit 0x00020000 in the IK object's
+  first word) and one stepped 30 times a second that is never drawn. Climbing, the second runs up to 11 units ahead, comes nearer to the
+  camera and won the port's "nearest copy" pick; past 8 units the drawn arms got no hands: 26, 22 and 34 of about 200 solves on three climbs
+  of 117 units, none going down. With the drawn copy picked first and the other allowed 25 units: none in three climbs
+  `[verified-live 2026-12-28, simulator, NY1_Chinatown, n=3, both rules in one build: dk_stairs.py]`.
 - **Fire rate:** the wait between shots is whole game ticks (item +308; the next shot's tick at item +556), about 30 ticks a real second at
   any frame rate, so two eyes cannot speed a gun up `[inferred-static 2026-12-28]`; no shot timed yet.
   `engine-research/2026-12-28-reader-fire-rate.md`.
