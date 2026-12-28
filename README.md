@@ -12,7 +12,7 @@ port: we built our own, with the open ReXGlue toolkit and files from a disc we o
 ## Where it stands
 
 <!-- where it stands: copied by Lanes from the front page's row; change the row, not this line -->
-**Newest (2026-12-27):** Runs in the headset with your own hands, guns and holsters. The newest build (port b115, checked on the pretend headset, not yet worn) lets you look round at the Darkness snakes while standing still, because the body waits until your head has turned 70 degrees; while walking they follow your view. Every gun reloads by hand with the magazine showing in the left hand, ten holster slots take any gun you carry, holding B opens the gun wheel and the long guns aim from both hands. The water's mirror picture is drawn once per pair of eyes, about 10 to 17 percent more frames; a further saving on the game's own side gave only about 4 percent.
+**Newest (2026-12-28):** Runs in the headset with your own hands, guns and holsters. Standing still you can look round at the Darkness snakes: the body waits until your head has turned 60 degrees (70, as worn in port b115, was a little too wide), and while walking they follow your view. Every gun reloads by hand with the magazine showing in the left hand, ten holster slots take any gun you carry, holding B opens the gun wheel and the long guns aim from both hands. The water's mirror picture is drawn once per pair of eyes, about 10 to 17 percent more frames. Newest in code (ports b117 and b118, built, not run yet): hand spheres and the body's widths and hand size, set from the Enhanced VR Presence app.
 <!-- /where it stands -->
 
 ## What is here
