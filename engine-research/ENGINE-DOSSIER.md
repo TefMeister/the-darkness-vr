@@ -2480,3 +2480,10 @@ Note: `modding-notes/2026-12-03d-long-guns-in-hand-and-the-eject-run.md`. The re
 - **Pieces of a model can be left out** `[inferred-static 2026-12-28]`: each piece's low byte at + 4 is a number, state + 48 a mask of the numbers skipped (`sub_825BE2E0`, `sub_825BEBD0`), filled from the
   held record's + 38. The revolver's rounds are number 1, are not drawn, and the mask is 0 `[measured]`: something else skips them.
 - **What is hung in the headset's room** (the wheel, any later picture) must use `dkxr::LastHandsInRoom()`: the port's head and hand samples are turned back by the body's own turn (DRK-071, DRK-074).
+
+### The drawing thread and the game's memory (2026-12-28, b144 to b150)
+
+- The SDK's `clear_memory_page_state` (default on) calls all of the game's memory stale after every frame: 21 MB copied up per eye pair, 95 % unchanged, a fifth of the drawing thread. SDK patch 25 keeps pages until they are written: street 46 -> 65 pairs a second `[measured 2026-12-28, n=2 starts, simulator]`.
+- Dead: exact-page invalidation (3 % slower, n=2); raising the priority of the game or of the drawing thread (0 to -6 %, n=4). The game's typed `sv_wlod_*` settings changed 37 of 5,782 draws (n=1).
+- With that in, the street is held by the card (95 to 97 % at 66 pairs a second), not by a processor thread; a second thread for the Direct3D hand-over (3.2 to 3.9 ms a pair there) was therefore not built `[measured 2026-12-28, n=1]`.
+- The library the game loads is built by the game's build, not by the separate SDK build.

@@ -9,7 +9,7 @@ This copies everything of ours (never `logs`, never through a junction), then ma
 folder, then copies the given program files (the fresh darknessrecomp.exe / .map) over it.
 Refuses a new folder that already exists.
 """
-import os, subprocess, sys
+import os, re, subprocess, sys
 
 SHARED_NAME = "game-files"     # beside the build folders
 DATA_NAME = "Assets"           # the junction inside each build folder
@@ -40,6 +40,8 @@ def main(argv):
     for f in argv[2:]:
         subprocess.run(["cmd", "/c", "copy", "/y", os.path.abspath(f), dst], capture_output=True, check=True)
     ok = os.path.isfile(os.path.join(link, "default.xex"))
+    if re.match(r"^build-home-xr-b\d+$", os.path.basename(dst)):   # 2026-12-28: b120 became the installed build this way, unnoticed
+        print("NOTE: the Desktop icon starts the highest build-home-xr-bNNN: from now on that is THIS one. Not meant? End its name in -ready.")
     print("new build folder:", os.path.basename(dst), "| game data:", "shared (junction)" if ok else "NOT REACHED")
     return 0 if ok else 1
 
