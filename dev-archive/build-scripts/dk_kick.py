@@ -135,10 +135,13 @@ def dist(a, b):
     return math.sqrt(sum((x - y) ** 2 for x, y in zip(a, b)))
 
 
+HAND_PITCH = [0.0]          # where the right hand is held while the trigger is pulled, dk_shoot.hold's degrees (0 = steeply down, 85 = level)
+
+
 def tap(secs=TAP_S):
-    G.hold(0.0, 0.0, 0.0, 1.0)
+    G.hold(0.0, HAND_PITCH[0], 0.0, 1.0)
     time.sleep(secs)
-    G.hold(0.0, 0.0, 0.0)
+    G.hold(0.0, HAND_PITCH[0], 0.0)
 
 
 def tick_rate(secs):

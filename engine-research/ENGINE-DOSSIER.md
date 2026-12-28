@@ -488,7 +488,8 @@ with the key function emulated in Python and its algebra checked against random 
   `sub_824D6748`); `sub_8232BD90(item, owner)` is "flash now", item +584 bit 0x20 = no flash `[inferred-static]`. Sounds: `sub_82343BA0(*(world+432),
   name)` gives a sound's number, world vtable +728 plays it; the reload sounds hang on the reload animation's sound events, which the hand
   reload never runs; ready names in `NonStreamed.xwc` (`wp_riflereload_out/_in/_cock`, `fol_wea_sgload_*`, `fol_wea_rev_*`, `fol_wea_holst_*`,
-  `fol_wea_drop_*`, `wp_dryfire_*`) `[measured]`. Fire rate: template key `RELOADTIME` (seconds between shots: AK 0.08, M4 0.10, SMG 0.05,
+  `fol_wea_drop_*`, `wp_dryfire_*`) `[measured]` *(corrected 2026-12-28: which sound plays at which step of which gun, the exact texts that have a
+  number in a level, and both play calls: `engine-research/2026-12-28-reader-reload-sounds.md`)*. Fire rate: template key `RELOADTIME` (seconds between shots: AK 0.08, M4 0.10, SMG 0.05,
   pistols 0.15), whole ticks at item +308, next shot allowed when item +556 < the tick at client data +32 (`sub_8211C540`); a tick clock, so
   not twice per drawn frame `[inferred-static]`; whether our build's ticks run 30 a real second is not measured.
 - **`sub_82248A78` is the only function that writes c0–c7** — a scan of every generated function found no other writer.
@@ -2450,7 +2451,15 @@ Note: `modding-notes/2026-12-03d-long-guns-in-hand-and-the-eject-run.md`. The re
   the client's kept copy (client+2032+48), or the sound hears a speed `[the last part inferred-static]`. Port b129 (`vr_lean.cpp`, off by
   default): a ball fixed in the world stays within 0.21 cm in the room for the head 10 cm aside, 20 forward, 40 down, turned; the control
   slides the full 10 cm; shots at 25 cm of lean are re-aimed; he does not walk `[verified-live 2026-12-28, simulator, 2 runs]`. The shot's
-  own-player test, the player pick and the body's turn read the camera BEFORE the lean (`dkxr::LastGameView`). What is left: his body does not
-  lean, so 50 cm down the view is inside his own chest.
+  own-player test, the player pick and the body's turn read the camera BEFORE the lean (`dkxr::LastGameView`).
+- **His drawn body goes along (port b134, `vr_lean_body.cpp`):** at the hand step's hook `sub_821BF988`, drawn copy only, the lean is added to row 3
+  of every matrix at `*(SI+36)` (count u16 at SI+60 = 293) and to IK+1376; arms, gun and coat are worked out from those afterwards. The feet: the
+  game's own two-bone solver `sub_821EE4E0` once more with IK+40 = 5 (right, bones 2, 3, 4) and 4 (left, 5, 6, 7), r7 = world, r8 = CD, target = the
+  foot joint before the move plus the level part of the lean, at most 15 units of knee. Hips to 0.03 units, feet to 0.02 `[verified-live
+  2026-12-28, simulator, n=1]`. Full reading: `engine-research/2026-12-28-reader-body-follows-lean.md`.
 - **The red dot** is a sprite in the world drawn by `sub_82164A88` once a hand and picture; the darkling orders trace along the body's
-  forward, level. Every address: `engine-research/2026-12-28-reader-pointers.md` `[inferred-static]`; port b131 (`vr_pointers.cpp`).
+  forward, level. Every address: `engine-research/2026-12-28-reader-pointers.md` `[inferred-static]`; port b131 (`vr_pointers.cpp`):
+  shots leave 0.00 degrees off the dot's line, it does not move during the kick `[verified-live 2026-12-28, simulator, .50, n=2]`; orders not run.
+- **The idle gun play is the game's own GUNPLAY** (template keys; pistols only): move list at the server character +1640, last time +1652, the wait
+  +1656 (60 ticks), spread +1660, pause +1664. Keeping +1656 far away stops it: 0 turns in 60 s, 2 in 45 s with it back `[verified-live
+  2026-12-28, simulator, n=1 each]`; port b133 (`vr_gunplay.cpp`), `engine-research/2026-12-28-reader-idle-gun-move.md`.

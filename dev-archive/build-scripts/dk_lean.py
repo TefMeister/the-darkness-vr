@@ -59,6 +59,7 @@ def main(argv):
         sys.exit("no level on the headset yet: nothing run")
     was_on = K.num("lean.on")
     what = next((a for a in argv[1:] if a[0] == "g" and a[1:].isdigit()), "g15")
+    K.hang_up()                   # the helpers below have a bridge line of their own; it serves one caller
     if not K.A.take_right_one(K.A.IS_TABLE.get(int(what[1:]))):
         K.A.T.bring(what)
         K.A.take_right_one(K.A.IS_TABLE.get(int(what[1:])))

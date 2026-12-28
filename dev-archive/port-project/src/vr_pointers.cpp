@@ -38,6 +38,7 @@ constexpr float kDotReach = 2048.0f;              // the game's own
 constexpr float kOrder2Past = 32.0f;              // the order's second trace starts this far past the first hit
 constexpr float kNearest = 8.0f;                  // a dot nearer to the start than this gives no direction
 constexpr int64_t kFreshMs = 250;
+constexpr float kDeg = 57.29578f;
 
 int EnvInt(const char* name, int otherwise) {
   const char* e = std::getenv(name);
@@ -50,7 +51,7 @@ int32_t g_orders = EnvInt("DK_VR_ORDERS", 1), g_arm = 1, g_hole = 1;
 uint32_t g_dots = 0, g_hits = 0, g_others = 0, g_ordered = 0, g_armed = 0, g_holed = 0, g_stale = 0;
 float g_off = 0.0f, g_order_off = 0.0f, g_dist = 0.0f;
 float g_order_at[3] = {0, 0, 0}, g_dot_at[3] = {0, 0, 0};
-float g_shot_off = -1.0f;
+float g_shot_off = -1.0f, g_yaw = 0.0f, g_pitch = 0.0f;
 thread_local bool t_order_turned = false;        // this thread's order got our end: its second trace must follow it
 
 struct Dot {                                      // the right gun's: written by a drawing worker, read by the game's own thread
@@ -82,7 +83,7 @@ float AngleDeg(const float a[3], const float b[3]) {
   const float n = Length(a) * Length(b);
   if (!(n > 1e-6f)) return 0.0f;
   const float c = (a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / n;
-  return std::acos(c > 1.0f ? 1.0f : (c < -1.0f ? -1.0f : c)) * 57.29578f;
+  return std::acos(c > 1.0f ? 1.0f : (c < -1.0f ? -1.0f : c)) * kDeg;
 }
 
 // The end of a trace turned toward the dot, `reach` long as the game had it. False = no dot lately: the game's own.
@@ -124,6 +125,8 @@ void RegisterVars() {
   bridge_var("dot.x", BRIDGE_F32, &g_dot_at[0], 0, "where the last dot lies, world units");
   bridge_var("dot.y", BRIDGE_F32, &g_dot_at[1], 0, "... y");
   bridge_var("dot.z", BRIDGE_F32, &g_dot_at[2], 0, "... z");
+  bridge_var("dot.yaw", BRIDGE_F32, &g_yaw, 0, "the way the dot's line goes in the world, degrees");
+  bridge_var("dot.pitch", BRIDGE_F32, &g_pitch, 0, "... up from level");
   bridge_var("dot.dist", BRIDGE_F32, &g_dist, 0, "world units from the muzzle to the last dot");
   bridge_var("point.ordered", BRIDGE_U32, &g_ordered, 0, "darkling orders sent toward the dot");
   bridge_var("point.armed", BRIDGE_U32, &g_armed, 0, "demon arm traces turned toward the dot");
@@ -187,6 +190,8 @@ REX_HOOK_RAW(sub_824329D0) {
       }
       g_right.ms.store(NowMs(), std::memory_order_release);
       g_dist = Length(line);
+      g_yaw = std::atan2(dir[1], dir[0]) * kDeg;
+      g_pitch = std::atan2(dir[2], std::hypot(dir[0], dir[1])) * kDeg;
       ++g_dots;
       return;
     }

@@ -26,24 +26,14 @@ import dk_solids as W  # noqa: E402
 SETTLE_S = 0.8
 SHOT_TOL_DEG = 0.6        # dk_kick's: the barrel's own sway between two rounds
 TURN_TOL_DEG = 2.5
-BODY_TOL_DEG = 1.0
 STILL_S = 0.5
+LEVEL_DEG = 85.0          # dk_shoot.hold's pitch at which the gun is about level (0 = steeply down; measured 2026-12-28)
 
 
-def three(a):
-    v = K.vals(*("%s%s" % (a, c) for c in "xyz"))
-    return [float(v["%s%s" % (a, c)]) for c in "xyz"]
-
-
-def right_hand():
-    t = K.vals("ik.last")["ik.last"]
-    return [float(v) for v in re.search(r"(?:^| )R\(([-\d. ]+)\)", t).group(1).split()]
-
-
-def angles(a, b):
-    """yaw, pitch of the way a -> b, degrees"""
-    d = [y - x for x, y in zip(a, b)]
-    return math.degrees(math.atan2(d[1], d[0])), math.degrees(math.atan2(d[2], math.hypot(d[0], d[1])))
+def line():
+    """the dot's line in the world: yaw, pitch, degrees"""
+    v = K.vals("dot.yaw", "dot.pitch")
+    return float(v["dot.yaw"]), float(v["dot.pitch"])
 
 
 def wrap(a):
@@ -76,7 +66,7 @@ def main(argv):
             vb_sim.screenshot(os.path.join(pics, "dot-%s.png" % name), 1.0)
 
     try:
-        up = math.pi / 3                                 # level with the horizon: the test's own 0 / 0 points steeply down
+        up = LEVEL_DEG
         aim(0.0, up)
         print("1  the control: the game's own dot")
         K.put("dot.gun", 0)
@@ -94,7 +84,7 @@ def main(argv):
         M.check(int(b["dot.set"]) - int(a["dot.set"]) > 20, "%d dots in a second, %d met something, %d of anybody else's; the game's own line was %s degrees off; %s units away" % (
             int(b["dot.set"]) - int(a["dot.set"]), int(b["dot.hits"]) - int(a["dot.hits"]), int(b["dot.others"]) - int(a["dot.others"]), b["dot.off"], b["dot.dist"]))
         shot("on")
-        for word, y, p in (("ahead", 0.0, up), ("30 right", 0.52, up), ("20 up", 0.0, up + 0.35)):
+        for word, y, p in (("ahead", 0.0, up), ("30 right", 30.0, up), ("20 down", 0.0, up - 20.0)):
             aim(y, p)
             K.tap()
             time.sleep(1.0)
@@ -102,10 +92,10 @@ def main(argv):
             M.check(0.0 <= off < SHOT_TOL_DEG, "%s: the shot left %.2f degrees off the dot's line" % (word, off))
         print("3  the dot turns with the hand")
         aim(0.0, up)
-        base = angles(right_hand(), three("dot."))
-        for word, y, p in (("30 right", 0.5236, up), ("30 left", -0.5236, up), ("15 up", 0.0, up + 0.2618)):
+        base = line()
+        for word, y, p in (("30 right", 30.0, up), ("30 left", -30.0, up), ("15 up", 0.0, up + 15.0)):
             aim(y, p)
-            now = angles(right_hand(), three("dot."))
+            now = line()
             shot(word.replace(" ", "-"))
             dy, dp = wrap(now[0] - base[0]), now[1] - base[1]
             wy, wp = (30.0 if y else 0.0), (15.0 if p > up else 0.0)
@@ -115,16 +105,18 @@ def main(argv):
         for still in (1, 0):
             K.put("dot.still", still)
             time.sleep(0.3)
-            r, at0 = right_hand(), three("dot.")
-            K.tap()
+            a0 = line()
+            n = K.num("reload.rounds")
+            G.hold(0.0, up, 0.0, 1.0)          # not K.tap(): it lays the hand at its own angle, which was all the first runs saw
             most, end = 0.0, time.time() + STILL_S
             while time.time() < end:
-                now = angles(r, three("dot."))
-                a0 = angles(r, at0)
+                now = line()
                 most = max(most, math.hypot(wrap(now[0] - a0[0]), now[1] - a0[1]))
-            print("     dot.still %d: the dot moved at most %.2f degrees during the shot" % (still, most))
+            G.hold(0.0, up, 0.0)
+            fired = n - K.num("reload.rounds")
+            print("     dot.still %d: the dot moved at most %.2f degrees during the shot (%d fired)" % (still, most, fired))
             if still:
-                M.check(most < 1.0, "it stays on the aim")
+                M.check(most < 1.0 and fired >= 1, "it stays on the aim")
             time.sleep(0.8)
         v = K.vals("point.ordered", "point.armed", "point.holed", "point.stale", "point.off")
         print("5  orders so far:", v)

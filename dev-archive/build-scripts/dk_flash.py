@@ -26,6 +26,9 @@ import dk_moves_all as A  # noqa: E402
 import dk_shoot as G  # noqa: E402
 from dk_colour import vb_sim  # noqa: E402
 
+# the pistol hangs down before him; a long gun is held level (its muzzle would be under the picture)
+LONG = ("g1", "g2", "g3", "g5", "g18")
+LEVEL_DEG, LEVEL_DOWN_M = 85.0, 0.25
 LOOK_AT = (0.0, 0.6, 1.0, 1.5, 2.0, 3.0, 5.0, 8.0)     # frames; the flash's own first frame is 0 (b129)
 GONE_AT = 40.0              # a frame with no flash left
 CROP = (0.50, 0.40, 1.00, 1.00)     # left, top, right, bottom of the picture: the right hand, held low
@@ -43,7 +46,10 @@ def main(argv):
     if not A.take_right_one(want):
         A.T.bring(what)
         A.take_right_one(want)
-    G.hold(0.0, 0.0, 0.0)
+    if what in LONG:
+        K.HAND_PITCH[0] = LEVEL_DEG
+        G.DOWN[0] = LEVEL_DOWN_M
+    G.hold(0.0, K.HAND_PITCH[0], 0.0)
     time.sleep(1.5)
     M.check(K.refill(what), "the gun has rounds")
     app = M.App(folder)
@@ -107,7 +113,10 @@ def main(argv):
         got = [int((pics_of[x] - pics_of[0.0] > BRIGHTER).sum()) for x in (1.0, 0.5, 0.2)]
         print("     the sparks' points at 1 / 0.5 / 0.2 against none: %d / %d / %d; drawn sized %d, left out %d, others %d"
               % (*got, K.num("flash.sparks_sized") - n0, K.num("flash.sparks_out") - out0, K.num("flash.sparks_others")))
-        M.check(K.num("flash.sparks_sized") > n0 and K.num("flash.sparks_out") > out0, "the player's spark layers are known")
+        if what in ("g1", "g2"):
+            print("     a shotgun: no spark layer of its own (0 on the combat shotgun, 2026-12-28)")
+        else:
+            M.check(K.num("flash.sparks_sized") > n0 and K.num("flash.sparks_out") > out0, "the player's spark layers are known")
         M.check(got[0] < 60 or got[0] > got[1] > got[2], "the sparks shrink with their size (or there are none on this frame)")
         K.put("flash.sparks", -1.0)
         time.sleep(SETTLE_S)

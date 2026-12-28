@@ -48,6 +48,7 @@ extern "C" {
 #include "vr_begone.h"
 #include "vr_ctl.h"
 #include "vr_one_gun.h"
+#include "vr_lean.h"
 #include "vr_gun_aim.h"
 #include "vr_shot_clock.h"
 
@@ -473,6 +474,9 @@ REX_HOOK_RAW(sub_821BF988) {
       ++g_drawn_calls;
       if (!fed) ++g_drawn_missed;
     }
+    // 2026-12-28 (DRK-095): the drawn body goes along with the lean; not tied to `fed`, or it would jump when the hands are not
+    if (ik == g_player && (REX_LOAD_U32(ik) & kDrawnCopy) != 0u && REX_LOAD_U32(ik - kClientDataBack) == kPlayerVtable)
+      dklean::MoveBody(ctx, base, ik, skel, si_in, ctx.r6.u32, ctx.r7.u32);
     if (fed) Feed(base, ik);
     if (g_on == 1 && g_calls % kReportEvery == 0)
       REXGPU_INFO("[IK] calls={} set={} no_hands={} src={} last: {}", g_calls, g_set, g_no_hands, g_src, g_last_text);

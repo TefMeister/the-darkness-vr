@@ -6,7 +6,7 @@
 // right by themselves. Three users need the camera where the GAME has it and ask dkxr::LastGameView: whose shot it is, which body
 // is the player's, and the body's turn and step.
 // WHILE IT IS ON THE ROOM STEP IS OFF (vr_body_turn.cpp): both would answer the same head movement. The game does not know of the
-// lean: use, pick-up and the eyes of others stay where Jackie stands, and his shoulders do not follow yet.
+// lean: use, pick-up and the eyes of others stay where Jackie stands. His drawn body follows: vr_lean_body.cpp.
 // OFF BY DEFAULT (lean.on / DK_VR_LEAN) until Tefa has worn it.
 #include "generated/default/darknessrecomp_pch.h"
 
@@ -41,6 +41,7 @@ dklean::Settings g_set;
 dklean::Head g_head;
 float g_shown[3] = {0, 0, 0};              // cm
 uint32_t g_moved = 0, g_kept_moved = 0;
+float g_by[3] = {0, 0, 0};                 // the lean on the newest view, world units: the body takes the same
 
 float Load(uint8_t* base, uint32_t at) {
   const uint32_t bits = REX_LOAD_U32(at);
@@ -94,8 +95,12 @@ void Take(const float q[4], const float p[3], float lean[3]) {
   for (int i = 0; i < 3; ++i) g_shown[i] = lean[i] * kCmPerM;
 }
 
+void LastWorldLean(float by[3]) {
+  for (int i = 0; i < 3; ++i) by[i] = g_by[i];
+}
+
 void MoveCamera(uint8_t* base, uint32_t out, uint32_t client, const float right[3], const float up[3], const float fwd[3], const float lean[3]) {
-  if (lean[0] == 0.0f && lean[1] == 0.0f && lean[2] == 0.0f) return;
+  if (lean[0] == 0.0f && lean[1] == 0.0f && lean[2] == 0.0f) { g_by[0] = g_by[1] = g_by[2] = 0.0f; return; }
   float by[3], plain = 0.0f, moved = 0.0f;
   for (uint32_t i = 0; i < 3u; ++i) {
     by[i] = g_scale * (right[i] * lean[0] + up[i] * lean[1] + fwd[i] * lean[2]);
@@ -105,6 +110,7 @@ void MoveCamera(uint8_t* base, uint32_t out, uint32_t client, const float right[
     moved += (kept - at - by[i]) * (kept - at - by[i]);
     Store(base, out + kViewPos + 4u * i, at + by[i]);
   }
+  for (int i = 0; i < 3; ++i) g_by[i] = by[i];
   ++g_moved;
   if (client == 0u || plain >= moved) return;   // the kept copy is the last leaned one already: the difference is right as it is
   for (uint32_t i = 0; i < 3u; ++i) {
