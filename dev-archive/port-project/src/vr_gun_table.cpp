@@ -103,17 +103,17 @@ constexpr int kCount = static_cast<int>(sizeof(kGuns) / sizeof(kGuns[0]));
 
 struct FireKey { float frame, back; };
 constexpr int kFireKeys = 9;
-struct FireCurve { const char* file; int n; FireKey key[kFireKeys]; bool ours; };
+struct FireCurve { const char* file; int n; FireKey key[kFireKeys]; float lead; bool ours; };   // lead: frames the game is ahead of the port's
 const FireCurve kFire[] = {
-    {"gun_1911.xmd", 9, {{0, 0}, {2.7f, 0}, {4, 0.06f}, {5.3f, 0.60f}, {6.7f, 1.53f}, {8, 1.39f}, {13.3f, 0.18f}, {14.7f, 0.04f}, {16, 0}}, false},
-    {"gun_50cal.xmd", 8, {{0, 0}, {4, 0}, {8, 0.36f}, {12, 1.93f}, {14, 2.29f}, {20, 1.13f}, {22, 0.53f}, {24, 0}}, false},
-    {"gun_so2.xmd", 5, {{0, 0}, {2, 0.82f}, {4, 1.00f}, {6, 0.31f}, {8, 0}}, false},
-    {"smg.xmd", 3, {{0, 0}, {2, 2.25f}, {4, 0}}, false},
-    {"ass_automatic.xmd", 3, {{0, 0}, {8.1f, 2.13f}, {14.4f, 0}}, false},
-    {"ass_tactical.xmd", 3, {{0, 0}, {32.5f, 2.13f}, {57.5f, 0}}, false},
-    {"shg_riot.xmd", 7, {{0, 0}, {2, 0.81f}, {4, 1.63f}, {6, 2.00f}, {8, 1.63f}, {10, 0.81f}, {12, 0}}, false},
-    {"ww1_rifle_01.xmd", 8, {{0, 0}, {62, 0}, {64, 0.56f}, {68, 1.68f}, {70, 2.24f}, {72, 1.68f}, {76, 0.56f}, {78, 0}}, false},
-    {"gun_mauser_01.xmd", 4, {{0, 0}, {2, 1.6f}, {3, 1.6f}, {6, 0}}, true},
+    {"gun_1911.xmd", 9, {{0, 0}, {2.7f, 0}, {4, 0.06f}, {5.3f, 0.60f}, {6.7f, 1.53f}, {8, 1.39f}, {13.3f, 0.18f}, {14.7f, 0.04f}, {16, 0}}, 3.0f, false},
+    {"gun_50cal.xmd", 8, {{0, 0}, {4, 0}, {8, 0.36f}, {12, 1.93f}, {14, 2.29f}, {20, 1.13f}, {22, 0.53f}, {24, 0}}, 3.1f, false},
+    {"gun_so2.xmd", 5, {{0, 0}, {2, 0.82f}, {4, 1.00f}, {6, 0.31f}, {8, 0}}, 4.1f, false},
+    {"smg.xmd", 3, {{0, 0}, {2, 2.25f}, {4, 0}}, 1.0f, false},
+    {"ass_automatic.xmd", 3, {{0, 0}, {8.1f, 2.13f}, {14.4f, 0}}, 3.8f, false},
+    {"ass_tactical.xmd", 3, {{0, 0}, {32.5f, 2.13f}, {57.5f, 0}}, 4.2f, false},
+    {"shg_riot.xmd", 7, {{0, 0}, {2, 0.81f}, {4, 1.63f}, {6, 2.00f}, {8, 1.63f}, {10, 0.81f}, {12, 0}}, 2.5f, false},
+    {"ww1_rifle_01.xmd", 8, {{0, 0}, {62, 0}, {64, 0.56f}, {68, 1.68f}, {70, 2.24f}, {72, 1.68f}, {76, 0.56f}, {78, 0}}, 3.0f, false},
+    {"gun_mauser_01.xmd", 4, {{0, 0}, {2, 1.6f}, {3, 1.6f}, {6, 0}}, 0.0f, true},
 };
 const FireCurve* CurveOf(int gun) {
   if (gun < 0 || gun >= Count()) return nullptr;
@@ -158,7 +158,7 @@ bool RackLive(int gun) {
 
 float FireFrames(int gun) {
   const FireCurve* c = CurveOf(gun);
-  return c != nullptr ? c->key[c->n - 1].frame : 0.0f;
+  return c != nullptr ? c->key[c->n - 1].frame - c->lead : 0.0f;
 }
 bool FireIsOurs(int gun) {
   const FireCurve* c = CurveOf(gun);
@@ -166,7 +166,8 @@ bool FireIsOurs(int gun) {
 }
 float FireBack(int gun, float frame) {
   const FireCurve* c = CurveOf(gun);
-  if (c == nullptr || !(frame > 0.0f)) return 0.0f;
+  if (c == nullptr || !(frame >= 0.0f)) return 0.0f;
+  frame += c->lead;
   for (int i = 1; i < c->n; ++i) {
     const FireKey &a = c->key[i - 1], &b = c->key[i];
     if (frame <= b.frame) return a.back + (b.back - a.back) * (frame - a.frame) / (b.frame - a.frame);

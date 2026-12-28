@@ -6,7 +6,8 @@ adds (2026-12-28, DRK-039 / DRK-093; the reader's find: on the 1911 and the .50 
 Fires single shots on the pretend headset and reads kick.frame, kick.game_slide and gunmodel.rack_off as fast as the bridge
 answers; the readings of all shots are laid over each other by frame. Prints game / added / drawn a frame and counts the
 humps of the drawn line (a rise of more than HUMP after a fall of more than HUMP is a new one): 1 = one clean stroke.
-PASS / FAIL a gun, FAILS=n at the end. The game must be in a level with VR Bench on (dk_place.py ... --keep).
+PASS / FAIL a gun, FAILS=n at the end. The game must be in a level with VR Bench on (dk_place.py ... --keep). "ahead" should be under one frame: more = the gun's
+lead in vr_gun_table.cpp is off.
 """
 import os
 import re
@@ -64,11 +65,13 @@ def ahead(t, tries=tuple(i * 0.25 for i in range(-8, 41))):
 def trace(shots, what):
     seen = {}
     for i in range(shots):
-        if i % 2 == 0:
+        if what == "g0" and K.num("reload.rounds") < 3:
+            break
+        if i % 2 == 0 and what != "g0":
             if not K.refill(what):
                 sys.exit("no fresh %s: nothing judged" % what)
         K.tap()
-        end = time.time() + 0.75
+        end = time.time() + max(0.75, K.num("kick.frames") / 60.0 + 0.1)
         while time.time() < end:
             v = {k: float(x) for k, x in K.vals("kick.in_shot", "kick.frame", "kick.game_slide", "gunmodel.rack_off", "kick.slide_back").items()}
             if v["kick.in_shot"]:
@@ -87,7 +90,7 @@ def main(argv):
     G.hold(0.0, 0.0, 0.0)
     for what in [a for a in argv[1:] if re.fullmatch(r"g\d+", a)] or ["g15"]:
         K.hang_up()
-        want = A.IS_TABLE.get(int(what[1:]))
+        want = 0 if what == "g0" else A.IS_TABLE.get(int(what[1:]))     # g0 = the 1911 he starts with: never given, so never refilled
         if want is not None and not A.take_right_one(want):
             A.T.bring(what)
             A.take_right_one(want)
@@ -100,6 +103,7 @@ def main(argv):
         print("   frame " + " ".join("%5d" % f for f, _, _ in line))
         print("   game  " + " ".join("%5.2f" % g for _, g, _ in line))
         print("   added " + " ".join("%5.2f" % a for _, _, a in line))
+        print("   the flash is %+.1f frames from the kick" % K.num("kick.flash_lead"))
         print("   the game's slide runs %.1f frames ahead of its curve at the port's own frame (%.2f units off on the average there, %.2f with no lead)" % (lead, off, ahead(t, (0.0,))[1]))
         n = humps([g + a for _, g, a in line])
         M.check(n <= 1 and len(line) > 8, "%s: %d stroke(s) a shot, %d frames read, furthest %.2f" % (name, n, len(line), max([g + a for _, g, a in line] or [0])))

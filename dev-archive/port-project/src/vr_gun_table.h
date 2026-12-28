@@ -96,12 +96,14 @@ const Gun& At(int i);
 int Find(int nodes, const float pivots[][3]);
 
 // 2026-12-28 (DRK-039, DRK-093): THE SLIDE / BOLT / HANDLE ON A SHOT, as the GAME's own fire animation moves it: how far back
-// (world units, along -x) on each frame, 1/60 s a frame after the shot. Read by the reader out of each gun's animation graph
+// (world units, along -x) on each of the PORT'S frames (vr_shot_clock.h: 1/60 s after the port hears the shot). Read by the reader out of each gun's animation graph
 // and sequence file [measured from the files; the peaks 1.53 / 2.25 / 2.13 against 1.53 / 2.24 / 2.11 seen live]:
 // engine-research, the timings' game half. The game draws this by itself on every shot; the port needs it to HOLD a frame.
+// The game is already 1 to 4 frames into it when the port hears the shot: each curve carries that lead [verified-live
+// 2026-12-28, pretend headset, build-scripts/dk_slide_trace.py, 4 to 8 shots a gun; the .50, SO2 and SMG twice].
 // 0 = this gun's rack part does not move on a shot (the combat shotgun's pump, the revolver) or is not in the files read.
 float FireBack(int gun, float frame);
-float FireFrames(int gun);                    // the frame it is home again; 0 = no curve
+float FireFrames(int gun);                    // the port's frame it is home again; 0 = no curve
 bool FireIsOurs(int gun);                     // the Mauser: its files were not read, so the port moves the bolt by its own old curve
 
 // WHERE THE MODEL SITS IN THE RIGHT HAND. The game's item matrix (16 floats: rows 0..2 = the model's x, y, z axes in

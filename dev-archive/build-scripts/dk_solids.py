@@ -19,6 +19,7 @@ The files as they were are put back (but with --keep). The controllers are freed
 import json
 import math
 import os
+import random
 import sys
 import time
 
@@ -66,14 +67,18 @@ def head(x=0.0, y=1.7, z=0.0, yaw=0.0):
 
 def world_ball(folder):
     """a ball made the app's way: at the right hand's place in the state file, moved OFF to its right so the hand is not in its
-    dead middle"""
-    h = M.state(folder)["rhand_w"]
+    dead middle. The port knows a kept ball by the four-decimal place it was made at, and the pretend hand is always at the
+    same one: under a millimetre of its own makes this a new ball (without it the last run's was found, 2026-12-28)"""
+    h = [c + random.uniform(-0.0009, 0.0009) for c in M.state(folder)["rhand_w"][:3]]
     return ball("world", BALL_R, x=OFF, wx=round(h[0], 4), wy=round(h[1], 4), wz=round(h[2], 4))
 
 
 def again(folder):
     path = os.path.join(folder, "dk_solids_kept.json")
     was = json.load(open(path))
+    end = time.time() + 40.0       # the level's opening move starts him more than 8 m away, where no world shape is placed
+    while K.num("solids.sel_ok") != 1 and time.time() < end:
+        time.sleep(1.0)
     now = sel_world()
     M.check(K.num("solids.sel_ok") == 1, "the kept world ball is placed after a new start")
     M.check(math.dist(now, was) < 0.002, "and stands where it stood: %.1f mm off" % (math.dist(now, was) * 1000))
@@ -155,11 +160,14 @@ def main(argv):
         print("5  the world ball stays where it is")
         was = sel_world()
         room = solids(folder)["sel_at"]
-        head(0.25, 1.7, 0.0, 0.5)      # sideways and turned only: the head's HEIGHT is not put into the game's camera yet, and a
-        #                                step forward or back walks the player (measured 2026-12-28 with a fixed ball)
+        head(0.25)                     # sideways only: the head's HEIGHT is not put into the game's camera yet, and a step
+        #                                forward or back walks the player (measured 2026-12-28 with a fixed ball)
         now, room2 = sel_world(), solids(folder)["sel_at"]
-        M.check(math.dist(was, now) < 0.002, "the head moved and turned: %.1f mm off in the world" % (math.dist(was, now) * 1000))
-        M.check(math.dist(room, room2) < 0.05, "and its room place is the same, %.1f cm" % (math.dist(room, room2) * 100))
+        M.check(math.dist(was, now) < 0.002 and math.dist(room, room2) < 0.02,
+                "the head 25 cm to the side: %.1f mm off in the world, %.1f cm in the room" % (math.dist(was, now) * 1000, math.dist(room, room2) * 100))
+        head(0.0, 1.7, 0.0, 0.5)
+        now, room2 = sel_world(), solids(folder)["sel_at"]
+        M.check(math.dist(was, now) < 0.002, "the head turned 29 degrees: %.1f mm off in the world (%.1f cm in the room: the port walks him)" % (math.dist(was, now) * 1000, math.dist(room, room2) * 100))
         head()
         w = os.path.join(folder, "solids_world.txt")
         lines = open(w).read().splitlines() if os.path.exists(w) else []

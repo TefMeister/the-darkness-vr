@@ -14,6 +14,10 @@
 // THE FLASH: its age is worked out where it is drawn, sub_821D4E18, from the "now" handed in through r9 (a double on the
 // caller's stack) against the shot's own time at record+24 [inferred-static 2026-12-28]. While a frame is held the hook
 // lends it "the shot + frame / 60" for that one call: nothing else reads it, and it is put back.
+// The three do not start together [verified-live 2026-12-28, pretend headset, dk_slide_trace.py, six guns]: against the
+// frame the port hears the shot on, the game's slide is 1 to 4 frames ahead (each gun's curve carries its own, vr_gun_table)
+// and the flash 2 to 4 behind (kick.flash_lead, read off every ordinary shot in this hook). A held frame shows them as that
+// frame of play does.
 // PLAY SLOW slows the WHOLE GAME, as in Village, by the game's one time scale (server world+424, which the game itself sets
 // to 0.75 on some kills): set the way sub_821A0468 sets it, from the player's own tick. Real time stays for the head, the
 // hands and the headset. This clock runs in game time (GameNowS), so kick, slide, flash and smoke stay together.
@@ -55,6 +59,8 @@ int32_t g_on = 1;                    // kick.on / DK_VR_KICK
 int32_t g_slide_on = 1;              // kick.slide
 int32_t g_flash_on = 1;              // kick.flash
 int32_t g_time_on = 1;               // kick.time
+constexpr float kLeadMost = 8.0f;    // frames: an age further from ours than this is another shot's
+constexpr float kLeadShare = 0.25f;  // a new shot's say in the average
 constexpr float kScaleMin = 0.05f;   // the app's slowest; the game must never get 0
 constexpr double kStale = 1.0;       // seconds without a hand sample: the time scale is not ours to hold any more
 // the game's time scale [inferred-static 2026-12-28, the reader; sub_821A0468 is the pattern]
@@ -79,6 +85,8 @@ std::atomic<float> g_scale{1.0f};    // the game's time scale as last read
 float g_scale_shown = 1.0f, g_scale_ours = 1.0f, g_slow_want = 1.0f;
 uint32_t g_scale_world = 0, g_scale_sets = 0, g_tick = 0, g_flash_held = 0;
 double g_sample_at = 0.0;
+bool g_age_due = false;              // a shot was heard, the flash's age of it not read yet
+float g_flash_lead = -2.4f;          // frames, from ours; measured 2026-12-28, then kept by every shot
 
 int32_t g_state = 0, g_in_shot = 0;
 float g_frame = 0.0f, g_frames = 0.0f, g_back = 0.0f, g_up = 0.0f, g_pitch = 0.0f, g_slide = 0.0f, g_game_slide = 0.0f, g_game_slide_max = 0.0f;
@@ -134,6 +142,7 @@ void RegisterVars() {
   bridge_var("kick.slide", BRIDGE_I32, &g_slide_on, 1, "1 = the slide stands on the held frame of the gun's own fire animation");
   bridge_var("kick.flash", BRIDGE_I32, &g_flash_on, 1, "1 = the muzzle flash stands on the held frame too");
   bridge_var("kick.time", BRIDGE_I32, &g_time_on, 1, "1 = PLAY SLOW slows the whole game; 0 = only the kick and the slide");
+  bridge_var("kick.flash_lead", BRIDGE_F32, &g_flash_lead, 0, "how many frames the flash is ahead of the kick's frame, averaged over the last shots (under 0 = behind)");
   bridge_var("kick.scale", BRIDGE_F32, &g_scale_shown, 0, "the game's own time scale now (1 = as in play; the game sets 0.75 itself on some kills)");
   bridge_var("kick.scale_sets", BRIDGE_U32, &g_scale_sets, 0, "times the port set it");
   bridge_var("kick.tick", BRIDGE_U32, &g_tick, 0, "the game world's tick count (30 a second at scale 1)");
@@ -212,6 +221,7 @@ void Shot() {
   std::lock_guard<std::mutex> lock(g_mu);
   if (g_gun == 0u) return;
   g_clock.Shot(GameNowS(), g_gun);
+  g_age_due = true;
   ++g_shots;
 }
 
@@ -269,6 +279,16 @@ float SlideBack(int gun, float game_back) {
   const float want = g_slide = dkgt::FireBack(gun, g_now.frame);
   if (FrameIsOurs()) return want - game_back;
   return dkgt::FireIsOurs(gun) ? std::max(0.0f, want - std::max(0.0f, game_back)) : 0.0f;
+}
+
+// g_mu held. The flash's age of the last shot, in frames, read at the first draw that has it.
+static void NoteAge(float age) {
+  const Now is = g_clock.Step(GameNowS(), g_gun, KeysFor(g_guns, g_gun), dkgt::FireFrames(g_table_gun));
+  if (!is.in_shot || is.state != kIdle || is.frame > kLeadMost) { g_age_due = false; return; }   // no draw had it in time
+  const float lead = age - is.frame;
+  if (!(age >= 0.0f) || lead < -kLeadMost || lead > kLeadMost) return;                           // still the shot before this one
+  g_age_due = false;
+  g_flash_lead += (lead - g_flash_lead) * kLeadShare;
 }
 
 void GameTick(PPCContext& ctx, uint8_t* base, uint32_t character) {
@@ -343,23 +363,32 @@ DECLARE_REX_FUNC(sub_821D4E18);
 
 REX_HOOK_RAW(sub_821D4E18) {
   const uint32_t record = ctx.r3.u32, at = ctx.r9.u32;
-  double frame_s = -1.0;
+  bool held = false, due = false;
   if (record != 0u && at != 0u) {
     std::lock_guard<std::mutex> lock(g_mu);
-    if (g_flash_on == 1 && FrameIsOurs()) frame_s = static_cast<double>(g_now.frame / dkkick::kFps);
+    held = g_flash_on == 1 && FrameIsOurs();
+    due = g_age_due;
   }
-  if (frame_s < 0.0 || !dkgun::IsRightRecord(base, record)) {
+  if ((!held && !due) || !dkgun::IsRightRecord(base, record)) {
     __imp__sub_821D4E18(ctx, base);
     return;
   }
   const uint64_t now_bits = REX_LOAD_U64(at), shot_bits = REX_LOAD_U64(record + kRecFlashAt);
-  double shot;
+  double now, shot;
+  std::memcpy(&now, &now_bits, sizeof(now));
   std::memcpy(&shot, &shot_bits, sizeof(shot));
-  shot += frame_s;
-  uint64_t held;
-  std::memcpy(&held, &shot, sizeof(held));
-  REX_STORE_U64(at, held);
+  {
+    std::lock_guard<std::mutex> lock(g_mu);
+    if (due && g_age_due) dkkick::NoteAge(static_cast<float>((now - shot) * dkkick::kFps));
+    held = held && FrameIsOurs();
+    shot += static_cast<double>(std::max(0.0f, g_now.frame + g_flash_lead) / dkkick::kFps);
+  }
+  if (held) {
+    uint64_t bits;
+    std::memcpy(&bits, &shot, sizeof(bits));
+    REX_STORE_U64(at, bits);
+    ++g_flash_held;
+  }
   __imp__sub_821D4E18(ctx, base);
-  REX_STORE_U64(at, now_bits);
-  ++g_flash_held;
+  if (held) REX_STORE_U64(at, now_bits);
 }

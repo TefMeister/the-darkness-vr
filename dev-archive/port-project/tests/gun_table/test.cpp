@@ -232,11 +232,11 @@ int main() {
       if (f == "smg.xmd") smg = i;
       const float n = dkgt::FireFrames(i);
       moving += n > 0.0f ? 1 : 0;
-      home = home && dkgt::FireBack(i, 0.0f) == 0.0f && std::fabs(dkgt::FireBack(i, n)) < 1e-4f && dkgt::FireBack(i, n + 5.0f) == 0.0f;
+      home = home && dkgt::FireBack(i, 0.0f) < 1.2f && dkgt::FireBack(i, -1.0f) == 0.0f && std::fabs(dkgt::FireBack(i, n)) < 1e-3f && dkgt::FireBack(i, n + 5.0f) == 0.0f;
     }
-    Check(moving == 9 && home, "nine guns' slides move on a shot, each from home to home");
-    Check(std::fabs(dkgt::FireBack(colt, 6.7f) - 1.53f) < 1e-4f && std::fabs(dkgt::FireBack(colt, 6.0f) - 1.065f) < 1e-3f && dkgt::FireBack(colt, 2.0f) == 0.0f, "the 1911 stands still for its first frames, is furthest at 6.7, straight lines between");
-    Check(std::fabs(dkgt::FireBack(smg, 2.0f) - 2.25f) < 1e-4f && dkgt::FireFrames(smg) == 4.0f, "the SMG's bolt is out and home in four frames");
+    Check(moving == 9 && home, "nine guns' slides move on a shot, and are home again at the last frame");
+    Check(std::fabs(dkgt::FireBack(colt, 3.7f) - 1.53f) < 1e-3f && std::fabs(dkgt::FireBack(colt, 3.0f) - 1.065f) < 1e-3f && dkgt::FireBack(colt, 0.0f) < 0.02f, "the 1911 is furthest at 3.7 of our frames (6.7 of its own), straight lines between");
+    Check(std::fabs(dkgt::FireBack(smg, 1.0f) - 2.25f) < 1e-4f && dkgt::FireFrames(smg) == 3.0f, "the SMG's bolt is out and home in three frames");
     Check(dkgt::FireFrames(pump) == 0.0f && dkgt::FireBack(pump, 5.0f) == 0.0f, "the combat shotgun's pump does not move on a shot");
     Check(dkgt::FireIsOurs(mauser) && !dkgt::FireIsOurs(colt) && dkgt::FireFrames(-1) == 0.0f, "only the Mauser's is a curve of ours");
   }

@@ -209,6 +209,7 @@ older note of ours.
   have no `SOUND_RELOAD` at all yet do make noise in the flat game.
 - **Our hand reload** writes the round count itself (item + 396 in `vr_hand_reload.cpp`) and never calls
   `sub_8232C140`, so animation 36 and its sound events never run `[inferred-static]`.
+  *(Corrected 2026-12-28, the reader: the 36 of `sub_822C26C8(item, owner, 36)` is a WAIT in ticks (item+556 = now + 36), no animation number.)*
 
 ### 2. The call our code can make
 

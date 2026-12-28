@@ -511,8 +511,9 @@ gives exactly **P((v·M) + e)**, error 2e-6 `[verified-numerically, n=1 case on 
 - **Apply it only to perspective viewports:** `RC+17132 == 1.0` and `RC+17148 == 0`. The HUD, menus and other orthographic
   viewports go through the same function and must be left untouched, or the interface would be doubled and shifted.
 - User clip planes (`sub_82249250`) read the same P, so they stay consistent. `[inferred-static]`
-- ⚠️ Culling uses the viewport's own frustum planes, built from the *unshifted* projection, so objects right at the edge
-  may be culled slightly early in one eye. `[hypothesis]`
+- ❌ *(corrected 2026-12-28)* The guess "culling uses the unshifted projection" does not hold for the port as built: the in-sight
+  test (`sub_826404B8` a character, `sub_82640340` a loose box, cones made once a view by `sub_8263D028`) reads the camera matrix the
+  port has already shifted (`sub_823F9B00`) and the viewport it has already widened (`sub_8275EEF8`) `[inferred-static 2026-12-28]`.
 - ⚠️ **The emulation's own assumption:** that its reading of each AltiVec vector operation matches the SDK's translation
   (checked for `vmrghw`, `vmsum*`, `dp_ps` against the generated C++) and that `vupkd3d128` yields w = 1. The exact c7 match
   supports it, but **nothing here has run in the game yet.**
@@ -1557,9 +1558,10 @@ is an independent second location to compare with our set-view hook `[hypothesis
 
 ### The bone table (player body, `j_e_noguns.xmd`)
 
-Right = +Y side = chain A (bones 18-19-21), LEFT = -Y side = chain B (13-14-16): the side comes from the live
-result of 2026-10-28 (`[verified-live 2026-10-28, n=1]` that chain A moves the right hand); the file itself cannot
-say which side is "right" `[inferred-static]`.
+LEFT = +Y side = chain A (bones 17-18-19-21, leg 5-6-7), RIGHT = -Y side = chain B (12-13-14-16, leg 2-3-4). **Every side in this
+table was the other way round until 2026-12-28** (it rested on one reading of 2026-10-28): the hand on the RIGHT controller is bone 16
+`[verified-live 2026-11-11, simulator, n=1]`, and shapes put on bones 5, 6, 7, 17, 18 stand on his LEFT in the room `[verified-live
+2026-12-28, simulator, n=3 runs, dk_solids.py]`. A model's row 1 points to its left.
 
 Finger identity `[inferred-static, from the bind pivots]`: every hand bone has exactly five 3-joint chains plus the
 grip. The thumb is the chain whose first joint is closest to the wrist (1.6 units, others 3.3) and that runs
@@ -1570,48 +1572,48 @@ child of the hand bone), joint 3 = the outermost, a leaf (there is no separate f
 
 | bone | parent | what | bind pivot (x, y, z) | Hand Poser name |
 | --- | --- | --- | --- | --- |
-| 16 | 14 | LEFT hand (wrist) | (-0.92, -18.67, 34.63) | `L_Hand` |
-| 38 | 16 | left thumb 1 | (0.17, -19.40, 33.66) | `L_ThumbF1` |
-| 39 | 38 | left thumb 2 | (0.63, -19.98, 32.69) | `L_ThumbF2` |
-| 40 | 39 | left thumb 3 | (1.02, -20.48, 31.85) | `L_ThumbF3` |
-| 41 | 16 | left index 1 | (0.05, -21.48, 33.06) | `L_IndexF1` |
-| 42 | 41 | left index 2 | (0.08, -22.64, 32.15) | `L_IndexF2` |
-| 43 | 42 | left index 3 | (0.09, -23.14, 31.65) | `L_IndexF3` |
-| 44 | 16 | left middle 1 | (-0.63, -21.60, 33.08) | `L_MiddleF1` |
-| 45 | 44 | left middle 2 | (-0.60, -22.86, 32.12) | `L_MiddleF2` |
-| 46 | 45 | left middle 3 | (-0.59, -23.44, 31.55) | `L_MiddleF3` |
-| 47 | 16 | left ring 1 | (-1.36, -21.53, 33.08) | `L_RingF1` |
-| 48 | 47 | left ring 2 | (-1.34, -22.72, 32.19) | `L_RingF2` |
-| 49 | 48 | left ring 3 | (-1.32, -23.29, 31.66) | `L_RingF3` |
-| 50 | 16 | left little 1 | (-2.02, -21.29, 33.04) | `L_PinkyF1` |
-| 51 | 50 | left little 2 | (-2.04, -22.34, 32.29) | `L_PinkyF2` |
-| 52 | 51 | left little 3 | (-2.05, -22.79, 31.94) | `L_PinkyF3` |
-| 22 | 16 | left grip point (IK end, no mesh) | (-0.79, -20.19, 32.46) | (hide) |
-| 21 | 19 | RIGHT hand (wrist) | (-0.92, 18.67, 34.63) | `R_Hand` |
-| 53 | 21 | right thumb 1 | (0.17, 19.40, 33.66) | `R_ThumbF1` |
-| 54 | 53 | right thumb 2 | (0.63, 19.98, 32.69) | `R_ThumbF2` |
-| 55 | 54 | right thumb 3 | (1.02, 20.48, 31.85) | `R_ThumbF3` |
-| 56 | 21 | right index 1 | (0.05, 21.48, 33.06) | `R_IndexF1` |
-| 57 | 56 | right index 2 | (0.08, 22.64, 32.15) | `R_IndexF2` |
-| 58 | 57 | right index 3 | (0.09, 23.14, 31.65) | `R_IndexF3` |
-| 59 | 21 | right middle 1 | (-0.63, 21.60, 33.08) | `R_MiddleF1` |
-| 60 | 59 | right middle 2 | (-0.60, 22.86, 32.12) | `R_MiddleF2` |
-| 61 | 60 | right middle 3 | (-0.59, 23.44, 31.55) | `R_MiddleF3` |
-| 62 | 21 | right ring 1 | (-1.36, 21.53, 33.08) | `R_RingF1` |
-| 63 | 62 | right ring 2 | (-1.34, 22.72, 32.19) | `R_RingF2` |
-| 64 | 63 | right ring 3 | (-1.32, 23.29, 31.66) | `R_RingF3` |
-| 65 | 21 | right little 1 | (-2.02, 21.29, 33.04) | `R_PinkyF1` |
-| 66 | 65 | right little 2 | (-2.04, 22.34, 32.29) | `R_PinkyF2` |
-| 67 | 66 | right little 3 | (-2.05, 22.79, 31.94) | `R_PinkyF3` |
-| 23 | 21 | right grip point (IK end, no mesh) | (-0.79, 20.19, 32.46) | (hide) |
+| 16 | 14 | RIGHT hand (wrist) | (-0.92, -18.67, 34.63) | `R_Hand` |
+| 38 | 16 | right thumb 1 | (0.17, -19.40, 33.66) | `R_ThumbF1` |
+| 39 | 38 | right thumb 2 | (0.63, -19.98, 32.69) | `R_ThumbF2` |
+| 40 | 39 | right thumb 3 | (1.02, -20.48, 31.85) | `R_ThumbF3` |
+| 41 | 16 | right index 1 | (0.05, -21.48, 33.06) | `R_IndexF1` |
+| 42 | 41 | right index 2 | (0.08, -22.64, 32.15) | `R_IndexF2` |
+| 43 | 42 | right index 3 | (0.09, -23.14, 31.65) | `R_IndexF3` |
+| 44 | 16 | right middle 1 | (-0.63, -21.60, 33.08) | `R_MiddleF1` |
+| 45 | 44 | right middle 2 | (-0.60, -22.86, 32.12) | `R_MiddleF2` |
+| 46 | 45 | right middle 3 | (-0.59, -23.44, 31.55) | `R_MiddleF3` |
+| 47 | 16 | right ring 1 | (-1.36, -21.53, 33.08) | `R_RingF1` |
+| 48 | 47 | right ring 2 | (-1.34, -22.72, 32.19) | `R_RingF2` |
+| 49 | 48 | right ring 3 | (-1.32, -23.29, 31.66) | `R_RingF3` |
+| 50 | 16 | right little 1 | (-2.02, -21.29, 33.04) | `R_PinkyF1` |
+| 51 | 50 | right little 2 | (-2.04, -22.34, 32.29) | `R_PinkyF2` |
+| 52 | 51 | right little 3 | (-2.05, -22.79, 31.94) | `R_PinkyF3` |
+| 22 | 16 | right grip point (IK end, no mesh) | (-0.79, -20.19, 32.46) | (hide) |
+| 21 | 19 | LEFT hand (wrist) | (-0.92, 18.67, 34.63) | `L_Hand` |
+| 53 | 21 | left thumb 1 | (0.17, 19.40, 33.66) | `L_ThumbF1` |
+| 54 | 53 | left thumb 2 | (0.63, 19.98, 32.69) | `L_ThumbF2` |
+| 55 | 54 | left thumb 3 | (1.02, 20.48, 31.85) | `L_ThumbF3` |
+| 56 | 21 | left index 1 | (0.05, 21.48, 33.06) | `L_IndexF1` |
+| 57 | 56 | left index 2 | (0.08, 22.64, 32.15) | `L_IndexF2` |
+| 58 | 57 | left index 3 | (0.09, 23.14, 31.65) | `L_IndexF3` |
+| 59 | 21 | left middle 1 | (-0.63, 21.60, 33.08) | `L_MiddleF1` |
+| 60 | 59 | left middle 2 | (-0.60, 22.86, 32.12) | `L_MiddleF2` |
+| 61 | 60 | left middle 3 | (-0.59, 23.44, 31.55) | `L_MiddleF3` |
+| 62 | 21 | left ring 1 | (-1.36, 21.53, 33.08) | `L_RingF1` |
+| 63 | 62 | left ring 2 | (-1.34, 22.72, 32.19) | `L_RingF2` |
+| 64 | 63 | left ring 3 | (-1.32, 23.29, 31.66) | `L_RingF3` |
+| 65 | 21 | left little 1 | (-2.02, 21.29, 33.04) | `L_PinkyF1` |
+| 66 | 65 | left little 2 | (-2.04, 22.34, 32.29) | `L_PinkyF2` |
+| 67 | 66 | left little 3 | (-2.05, 22.79, 31.94) | `L_PinkyF3` |
+| 23 | 21 | left grip point (IK end, no mesh) | (-0.79, 20.19, 32.46) | (hide) |
 
 Every parent, child list and pivot above is `[measured]` from the file; the finger/joint labels are
 `[inferred-static]`; L/R as said above.
 
 The rest of the body, for `state.json`'s whole-skeleton list (parents `[measured]`, labels `[hypothesis]`):
-0 root (parent itself) · 1 pelvis (0) · 2-3-4 left thigh, shin, foot (1) · 68 left toe (4) · 5-6-7 right leg (1) ·
-69 right toe (7) · 8 spine 1 (1) · 9 spine 2 (8) · 15 chest (9) · 10 neck (15) · 11 head (10) · 12 left collar (15)
-· 13 left upper arm (12) · 14 left forearm (13) · 17 right collar (15) · 18 right upper arm (17) · 19 right forearm
+0 root (parent itself) · 1 pelvis (0) · 2-3-4 right thigh, shin, foot (1) · 68 right toe (4) · 5-6-7 left leg (1) ·
+69 left toe (7) · 8 spine 1 (1) · 9 spine 2 (8) · 15 chest (9) · 10 neck (15) · 11 head (10) · 12 right collar (15)
+· 13 right upper arm (12) · 14 right forearm (13) · 17 left collar (15) · 18 left upper arm (17) · 19 left forearm
 (18) · 20 (11; children 25, 26, 28: face/jaw?) · 24, 30-32, 34, 36, 70-71, 73-84, 86-90 face bones (11) ·
 **100-219**: fifteen 8-joint chains hanging from bone 9 at the waist down to the knees (the coat's tails, cloth) ·
 **220-292**: twelve 3-5-joint chains from the head (11) down to the neck (hair) · 27, 29, 33, 35, 37, 72, 85, 91-99
@@ -2187,7 +2189,7 @@ Full note: `modding-notes/2026-12-02-the-pistol-has-a-slide-and-a-magazine-of-it
 - **No magazine model exists**; `models\pickups\ammo.xmd` is in the multiplayer maps only. Every gun has a `_shell`.
 - **A held item's bones** `[inferred-static 2026-12-02]`: `sub_821D4BC8` -> animation state (r9, 88 bytes) + 64 = a
   skeleton instance (made per frame by `sub_8228E4C0` when the caller passes r5, else kept at record + 108), then
-  `sub_821D3DA0(record, skeleton, animation state, item world 4x4, r7, &time)` (its only caller) -> layers from
+  `sub_821D3DA0(record, skeleton, animation state, item world 4x4, r7, &now)` (its only caller) -> layers from
   `sub_82428238` -> `sub_824220E8` fills `*(instance + 36) + 64 * bone`. **No layer playing: animation state + 64 is
   set to 0 and the item is drawn stiff.**
 - `sub_821D4E18` draws up to three extra models on the item's attach points (record + 44 / 46 / 48), `sub_821D5360`
@@ -2395,3 +2397,34 @@ Note: `modding-notes/2026-12-03d-long-guns-in-hand-and-the-eject-run.md`. The re
   out exactly (18 burst rounds, 0.00 degrees left) `[measured 2026-12-28]`.
 - **The bridge's table** (`src/bridge/bridge.c`, not in the repo): 1024 values since b119; `info` says `vars_refused`.
 - Full reading: `engine-research/2026-12-28-reader-body-lengths-where-from.md`; the runs: `modding-notes/2026-12-28b-*`.
+
+## 6y. A shot in the game's own time, the time scale, the level's name, stairs, fire rate (2026-12-28, `/lm` and its reader; simulator)
+
+- **`&now` everywhere:** the last argument of `sub_821D3DA0` is the game second it is drawn at, NOT the item's animation time (6p said that
+  until today). A state's place in its sequence = (now - entered) x speeds + offset `[inferred-static 2026-12-28]`.
+- **Each gun's slide on a shot, as a curve {frame, units back}**: `src/vr_gun_table.cpp` (`kFire`), read from the graph and sequence files
+  `[measured 2026-12-28]`; the live peaks agree (.50 2.29 of 2.29, assault rifle 1.82 of 2.13 seen, tactical 2.11 of 2.13, SMG 2.22 of 2.25)
+  `[measured 2026-12-28, simulator]`. The Mauser's files were not read; the revolver has no slide.
+- **The three do not start together.** Against the frame the port hears the shot on (`sub_82325770`), the slide is already ahead by .50 3.1,
+  SO2 4.1, SMG 1.0, assault rifle 3.8, tactical 4.2, riot shotgun 2.5 frames of 1/60 s, and the flash 2 to 4 behind `[verified-live
+  2026-12-28, simulator, 4 to 8 shots a gun; .50, SO2, SMG n=2]`. Why is not known.
+- **The flash of a held item** is drawn by `sub_821D4E18(r3 = record, .., r9 = &now)`; its age = now - the double at record+24. Lending it
+  another "now" for the one call holds the flash on a frame `[verified-live 2026-12-28, simulator, n=1: drawn 20 times in 0.3 s; not
+  looked at in a picture]`.
+- **One time scale for the whole game**: server world (`character+636`) +424, the tick count at +408. Set as `sub_821A0468` does (the 0.75
+  on some kills): settings object by vtable +504, `sub_8275D4F8(settings, "TIMESCALE" = 0x82064908, f1, r6 = 6)`, then vtable +144. 0.2 =
+  6.6 ticks a second instead of 30, and 1.0 brings 30 back `[verified-live 2026-12-28, simulator, n=2]`. Never write 0.
+- **The level's name**: string object at server world +456, its text's address at +4: two bytes of head (0x8000 wide, 0x2000 empty), then
+  one byte a letter. Read "ny3_mansion" in NY3_Mansion `[verified-live 2026-12-28, simulator, one level]`.
+- **The real head's PLACE is not in the picture**: a ball fixed in the world goes along with the head one for one (5 cm = 5.2, 10 cm = 10.4)
+  `[measured 2026-12-28, simulator]`; leaning and ducking do nothing yet (`DRK-095`). After a 25 cm step to the side he slid 80 cm
+  BACKWARDS in about 10 s with no stick touched, then stopped `[measured 2026-12-28, n=1]`; cause not known.
+- **Stairs, enemies' legs (F-723):** the in-sight test answers for a whole character, never for the legs alone. Left as candidates: the foot
+  placing `sub_821BD498` (lowers the drawn body up to 15 units), the light's cutting frame `sub_8263FA30` -> `sub_825C3918` `[hypothesis]`.
+  Live checks: `engine-research/2026-12-28-reader-stairs-lower-bodies.md`.
+- **Stairs, the gun jumping (F-722):** going up, hands lose feeds (median 64 on a climb of 100 units, none on the level or going down)
+  `[measured, kept logs]`: the undrawn copy of the player runs ahead of the camera and wins the port's "nearest copy" pick `[hypothesis]`.
+  Check and fix: `engine-research/2026-12-28-reader-stairs-gun-jump.md`.
+- **Fire rate:** the wait between shots is whole game ticks (item +308; the next shot's tick at item +556), about 30 ticks a real second at
+  any frame rate, so two eyes cannot speed a gun up `[inferred-static 2026-12-28]`; no shot timed yet.
+  `engine-research/2026-12-28-reader-fire-rate.md`.
