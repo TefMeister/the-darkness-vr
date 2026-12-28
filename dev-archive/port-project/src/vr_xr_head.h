@@ -40,9 +40,12 @@ struct HandSample {
   float aim[2][7] = {{0, 0, 0, 0, 0, 0, 1}, {0, 0, 0, 0, 0, 0, 1}};
   uint32_t flags = 0;               // DK_XR_HAND_* bits from the SDK (0x02 left position, 0x20 right position)
   uint32_t serial = 0;              // counts samples; 0 = none yet
+  float turned = 0.0f;              // how far all of it was turned back by the body's own turn, degrees (vr_body_turn.cpp)
 };
 // Copies the newest controller sample; false until the SDK has given one.
 bool LastHands(HandSample* out);
+// The same in the headset's own room, the turning back undone: for what the headset itself hangs in the room (the wheels).
+bool LastHandsInRoom(HandSample* out);
 
 // THE FLY CAMERA (2026-12-06, Enhanced VR Presence; vr_evp_link.cpp switches it). While on, everything in the game
 // that reads the head (LastHands, the turned rows NoteView keeps) gets the head as it was when it went on; FlyView then

@@ -209,15 +209,19 @@ void TurnQuat(float q[4]) {
   for (int i = 0; i < 4; ++i) q[i] = out[i];
 }
 
-void TurnPose(float pose[7], const float head_p[3]) {
-  const float t = g_turned.load(std::memory_order_relaxed);
+void TurnPose(float pose[7], const float head_p[3]) { TurnPoseBy(g_turned.load(std::memory_order_relaxed), pose, head_p); }
+
+void TurnPoseBy(float t, float pose[7], const float head_p[3]) {
   if (t == 0.0f) return;
   const float rel[2] = {pose[0] - head_p[0], pose[2] - head_p[2]};
   float turned[2];
   dkbt::RoomTurn(t, rel, turned);
   pose[0] = head_p[0] + turned[0];
   pose[2] = head_p[2] + turned[1];
-  TurnQuat(pose + 3);
+  float r[4], out[4];
+  QuatYaw(t, r);
+  QuatMul(r, pose + 3, out);
+  for (int i = 0; i < 4; ++i) pose[3 + i] = out[i];
 }
 
 bool Pad(float user_rx, float user_lx, float user_ly, float* rx, float* lx, float* ly) {

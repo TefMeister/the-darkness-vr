@@ -185,6 +185,39 @@ int main() {
     Check(SliceAt(p, aim, 0, s) == -1, "an empty wheel: nothing lit");
     Check(SliceAt(p, aim, 1, s) == 0, "a wheel of one: anything off the middle lights it");
   }
+  std::printf("round the hand (DRK-086)\n");
+  {
+    const float head[3] = {0.1f, 1.6f, 0.2f}, hand[3] = {0.35f, 1.25f, -0.15f};
+    float q[4];
+    Turn(0, 0, q);
+    const Place p = PlaceAtHand(head, q, hand, s);
+    Check(std::fabs(p.c[0] - hand[0]) < 1e-4f && std::fabs(p.c[1] - hand[1]) < 1e-4f && std::fabs(p.c[2] - hand[2]) < 1e-4f, "its middle is the hand");
+    const float d[3] = {head[0] - hand[0], head[1] - hand[1], head[2] - hand[2]}, len = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+    Check((d[0] * p.n[0] + d[1] * p.n[1] + d[2] * p.n[2]) / len > 0.9999f, "it faces the eyes");
+    Check(std::fabs(p.r[1]) < 1e-4f && p.u[1] > 0.0f, "upright: its left-right line is level");
+    int hits = 0;
+    for (int k = 0; k < 8; ++k) {
+      const float a = k * 2.0f * 3.14159265f / 8.0f, x = std::sin(a) * 0.5f * p.half_m, y = std::cos(a) * 0.5f * p.half_m;
+      const float at[3] = {hand[0] + p.r[0] * x + p.u[0] * y, hand[1] + p.r[1] * x + p.u[1] * y, hand[2] + p.r[2] * x + p.u[2] * y};
+      if (SliceByHand(p, at, 8, s) == k) ++hits;
+    }
+    Check(hits == 8, "the hand moved 8 cm toward each of 8 slices lights that one");
+    Check(SliceByHand(p, hand, 8, s) == -1, "not moved: nothing lit");
+    const float bit[3] = {hand[0] + p.r[0] * 0.04f, hand[1] + p.r[1] * 0.04f, hand[2] + p.r[2] * 0.04f};
+    Check(SliceByHand(p, bit, 8, s) == -1, "4 cm: still the middle");
+    const float push[3] = {hand[0] - p.n[0] * 0.2f, hand[1] - p.n[1] * 0.2f, hand[2] - p.n[2] * 0.2f};
+    Check(SliceByHand(p, push, 8, s) == -1, "pushed straight away from the eyes: nothing lit");
+    Check(SliceByHand(p, push, 0, s) == -1, "an empty wheel: nothing lit");
+    const float close[3] = {0.1f, 1.55f, 0.05f};
+    const Place near_by = PlaceAtHand(head, q, close, s);
+    const float cd[3] = {near_by.c[0] - head[0], near_by.c[1] - head[1], near_by.c[2] - head[2]};
+    Check(std::fabs(std::sqrt(cd[0] * cd[0] + cd[1] * cd[1] + cd[2] * cd[2]) - s.near_m) < 1e-4f, "a hand at the face: the picture stands off 0.30 m");
+    Check(SliceByHand(near_by, close, 8, s) == -1, "... and that hand still starts in the middle");
+    const float under[3] = {0.1f, 1.0f, 0.2f};
+    Turn(90, 0, q);
+    const Place low = PlaceAtHand(head, q, under, s);
+    Check(low.u[0] < -0.9f, "a hand straight under a head turned left: the top of the wheel is where the head looks");
+  }
   std::printf("PASS=%d FAILS=%d\n", g_pass, g_fail);
   return g_fail ? 1 : 0;
 }

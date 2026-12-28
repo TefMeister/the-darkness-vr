@@ -8,7 +8,9 @@
 //    in front of the head (the newest head sample, vr_xr_head.cpp) and stays there until it closes.
 // 2. THE PICTURE: vr_wheel_draw.cpp draws it (512 x 512) and SDK patch 19's rex_xr_overlay hangs it in the room as a
 //    quad layer over the eye pictures. Redrawn only when the lit slice changes.
-// 3. POINTING: the right controller's pointing pose (rex_xr_hands_aim, read with every head sample) crossed with the
+// 3. PICKING BY THE HAND (2026-12-28, DRK-086): the wheel opens round the hand whose button it was; moved out of the middle
+//    it lights the slice on that side (SliceByHand). wheel.at_hand 0 = the way before:
+//    POINTING: the right controller's pointing pose (rex_xr_hands_aim, read with every head sample) crossed with the
 //    wheel: vr_wheel_logic.cpp SliceAt. The middle lights nothing (letting go there keeps what is in hand).
 // 4. PICKING, on letting go:
 //    - right gun wheel: the game's own equip, through the holsters' game-thread hook (dkhol::WantKind).
@@ -72,6 +74,10 @@ char g_text[200] = "not used yet";
 dkwheel::Opener g_opener;
 dkwheel::Place g_place;
 dkwheel::Look g_look;
+bool g_by_hand = false;                    // the open wheel was placed round a hand
+int g_hand = 1;                            // which: 0 left, 1 right
+float g_xy[2] = {0, 0};
+char g_at[220] = "none opened yet";
 char g_names[kMaxGuns][32];
 dkcar::Kind g_kinds[kMaxGuns];             // the gun wheel's kinds of gun, slice by slice
 std::vector<uint8_t> g_px;
@@ -189,9 +195,12 @@ void RegisterVars() {
   bridge_var("wheel.on", BRIDGE_I32, &g_on, 1, "1 = the weapon and power wheels (stick clicks held, Y held); 0 = the thumb rest picker as before");
   bridge_var("wheel.open", BRIDGE_I32, &g_open_shown, 0, "the wheel open: -1 none, 0 right guns, 1 left guns, 2 powers");
   bridge_var("wheel.lit", BRIDGE_I32, &g_lit_shown, 0, "the slice pointed at (-1 none)");
-  bridge_var("wheel.dist", BRIDGE_F32, &g_set.dist_m, 1, "the wheel's distance in front of the eyes (m)");
+  bridge_var("wheel.dist", BRIDGE_F32, &g_set.dist_m, 1, "at_hand 0: the wheel's distance in front of the eyes (m)");
   bridge_var("wheel.size", BRIDGE_F32, &g_set.size_m, 1, "the wheel's width in the room (m)");
   bridge_var("wheel.dead", BRIDGE_F32, &g_set.dead_frac, 1, "the middle that lights nothing, share of the radius");
+  bridge_var("wheel.at_hand", BRIDGE_I32, &g_set.at_hand, 1, "1 = the wheel round the hand that opened it, picked by moving the hand; 0 = in front of the head, picked by pointing");
+  bridge_var("wheel.near", BRIDGE_F32, &g_set.near_m, 1, "round the hand: never nearer to the eyes than this (m)");
+  bridge_var_str("wheel.at", g_at, sizeof(g_at), 0, "the open wheel in the headset's own room, and the hand in it (shares of the radius)");
   bridge_var("wheel.sticks", BRIDGE_I32, &g_set.stick_click, 1, "1 = the sticks clicked in open the gun wheels too (off since DRK-085)");
   bridge_var("wheel.b_hold", BRIDGE_I32, &g_set.b_hold_ms, 1, "B held this many ms opens the right gun wheel (0 = never)");
   bridge_var("wheel.y_hold", BRIDGE_I32, &g_set.y_hold_ms, 1, "Y held this many ms opens the powers wheel");
@@ -223,10 +232,13 @@ int NotePad(uint32_t b, bool xr_ok, bool in_level) {
   oi.now_ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
   const OpenOut r = g_opener.Step(oi, g_set);
   dkxr::HandSample h;
-  const bool have = dkxr::LastHands(&h);
+  const bool have = dkxr::LastHandsInRoom(&h);   // the picture hangs in the headset's own room (DRK-071, DRK-074)
   if (r.opened != kClosed) {
     ++g_opens;
-    if (have) g_place = PlaceWheel(h.head_p, h.head_q, g_set);
+    g_hand = r.opened == kRightGuns ? 1 : 0;       // the hand whose button it was: B right, Y and the left stick left
+    g_by_hand = g_set.at_hand == 1 && have && (h.flags & (g_hand == 0 ? 0x02u : 0x20u)) != 0u;
+    if (g_by_hand) g_place = PlaceAtHand(h.head_p, h.head_q, h.grip[g_hand], g_set);
+    else if (have) g_place = PlaceWheel(h.head_p, h.head_q, g_set);
     BuildLook(r.opened);
     g_look.lit = -1;
     Show(true);
@@ -244,7 +256,8 @@ int NotePad(uint32_t b, bool xr_ok, bool in_level) {
       // chosen with left controller"): Y is on the left controller, so the powers wheel is pointed at with the LEFT one
       // (aim[0], flag 0x100); the gun wheels stay with the right (aim[1], flag 0x200).
       const int hand = r.open == kPowers ? 0 : 1;
-      if (have && (h.flags & (hand == 0 ? 0x100u : 0x200u)) != 0u) lit = SliceAt(g_place, h.aim[hand], g_look.count, g_set);
+      if (g_by_hand) { if (have && (h.flags & (g_hand == 0 ? 0x02u : 0x20u)) != 0u) lit = SliceByHand(g_place, h.grip[g_hand], g_look.count, g_set, g_xy); }
+      else if (have && (h.flags & (hand == 0 ? 0x100u : 0x200u)) != 0u) lit = SliceAt(g_place, h.aim[hand], g_look.count, g_set, g_xy);
     }
     if (!Usable(lit)) lit = -1;
     if (lit != g_look.lit) { g_look.lit = lit; Show(true); }
@@ -260,6 +273,10 @@ int NotePad(uint32_t b, bool xr_ok, bool in_level) {
   }
   g_open_shown = r.open;
   g_lit_shown = r.open != kClosed ? g_look.lit : -1;
+  if (r.open != kClosed)
+    std::snprintf(g_at, sizeof(g_at), "centre %.3f %.3f %.3f faces %.3f %.3f %.3f up %.3f %.3f %.3f half %.3f; hand %d at %.2f %.2f; turned %.1f",
+                  g_place.c[0], g_place.c[1], g_place.c[2], g_place.n[0], g_place.n[1], g_place.n[2], g_place.u[0], g_place.u[1], g_place.u[2],
+                  g_place.half_m, g_by_hand ? g_hand : -1, g_xy[0], g_xy[1], h.turned);
   return r.open;
 }
 

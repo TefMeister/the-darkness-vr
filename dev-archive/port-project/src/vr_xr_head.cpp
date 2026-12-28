@@ -148,9 +148,10 @@ void SampleHands(const float o[4], const float p[3]) {
   dkbg::Hand(0, (h.flags & 0x02u) != 0u, h.grip[0]);   // BeG0nE: one line per controller read
   dkbg::Hand(1, (h.flags & 0x20u) != 0u, h.grip[1]);
   // 2026-12-07 (DRK-028): the room turned back by what the body turned by itself, the controllers about the head
+  h.turned = dkbody::TurnedDeg();
   for (int k = 0; k < 2; ++k) {
-    dkbody::TurnPose(h.grip[k], p);
-    dkbody::TurnPose(h.aim[k], p);
+    dkbody::TurnPoseBy(h.turned, h.grip[k], p);
+    dkbody::TurnPoseBy(h.turned, h.aim[k], p);
   }
   for (int i = 0; i < 4; ++i) h.head_q[i] = o[i];
   for (int i = 0; i < 3; ++i) h.head_p[i] = p[i];
@@ -381,6 +382,18 @@ void FlyView(uint8_t* base, uint32_t out, uint32_t pair) {
 }  // namespace dkxr
 
 namespace dkxr {
+
+bool LastHandsInRoom(HandSample* out) {
+  if (!LastHands(out)) return false;
+  for (int k = 0; k < 2; ++k) {
+    dkbody::TurnPoseBy(-out->turned, out->grip[k], out->head_p);
+    dkbody::TurnPoseBy(-out->turned, out->aim[k], out->head_p);
+  }
+  float head[7] = {out->head_p[0], out->head_p[1], out->head_p[2], out->head_q[0], out->head_q[1], out->head_q[2], out->head_q[3]};
+  dkbody::TurnPoseBy(-out->turned, head, out->head_p);
+  for (int i = 0; i < 4; ++i) out->head_q[i] = head[3 + i];
+  return true;
+}
 
 bool LastHands(HandSample* out) {
   std::lock_guard<std::mutex> lock(g_hands_mu);

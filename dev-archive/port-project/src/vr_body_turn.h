@@ -18,6 +18,7 @@ void TurnPose(float pose[7], const float head_p[3]);   // px py pz qx qy qz qw
 bool Pad(float user_rx, float user_lx, float user_ly, float* rx, float* lx, float* ly);
 
 float TurnedDeg();      // how far the room is turned back now, degrees right
+void TurnPoseBy(float deg, float pose[7], const float head_p[3]);   // a pose (x y z, x y z w) about the head by that much
 
 void RegisterVars();
 
