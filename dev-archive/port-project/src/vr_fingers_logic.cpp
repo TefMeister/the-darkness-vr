@@ -43,8 +43,8 @@ Out Step(const In& in, const Settings& s, State* st) {
     const Hand& other = in.hand[1 - h];
     // the list this hand's fingers can meet: the other arm's shapes first (so a number under 17 is fingermath's own
     // shape number), then the hand's own things
-    fm::Tube list[fm::SHAPES + kThings];
-    int id[fm::SHAPES + kThings];
+    fm::Tube list[fm::SHAPES + fm::EXTRA_MAX + kThings];
+    int id[fm::SHAPES + fm::EXTRA_MAX + kThings];
     int n = 0;
     if (s.on == 1 && me.there && !me.skip_arm) {
       if (s.arm == 1 && other.there)
@@ -52,6 +52,11 @@ Out Step(const In& in, const Settings& s, State* st) {
           if (sh < fm::PALM && arm[1 - h].gone[sh / fm::BONES]) continue;
           list[n] = arm[1 - h].shape[sh];
           id[n++] = sh;
+        }
+      if (s.spheres == 1 && other.there)   // the other arm's added zone spheres: more shapes of that arm (Village's Arm::extra)
+        for (int e = 0; e < other.extras && e < fm::EXTRA_MAX; ++e) {
+          list[n] = other.extra[e];
+          id[n++] = kWithSphere + e;
         }
       for (int t = 0; t < me.things && t < kThings; ++t) {
         const bool is_gun = me.thing_id[t] == kWithGun;

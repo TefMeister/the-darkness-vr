@@ -71,6 +71,8 @@ set(DARKNESSRECOMP_SOURCES
     src/vr_body_touch.cpp
     src/vr_fingers_logic.cpp
     src/vr_fingers.cpp
+    src/vr_spheres_logic.cpp
+    src/vr_spheres.cpp
     src/vr_heads_react_logic.cpp
     src/vr_heads_react.cpp
 )
