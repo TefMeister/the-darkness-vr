@@ -190,6 +190,7 @@ REX_HOOK_RAW(sub_823F9B00) {
   dkview::NoteCamera();   // b018: in a level (vr_wide_view.cpp)
   const uint32_t out = ctx.r4.u32;
   const uint32_t caller = static_cast<uint32_t>(ctx.lr);
+  const uint32_t client = ctx.r3.u32;
 
   __imp__sub_823F9B00(ctx, base);
 
@@ -328,12 +329,22 @@ REX_HOOK_RAW(sub_823F9B00) {
     const uint32_t pair = (ByPacket() && t_packet.has && t_packet.game_seq != 0u && period > 0)
                               ? t_packet.game_seq / (2u * static_cast<uint32_t>(period))
                               : dkxr::kNoPair;
+    float level[3][3];                              // the body's own rows, for the lean (2026-12-28, DRK-095)
+    std::memcpy(level[0], right, sizeof(right));
+    std::memcpy(level[1], up, sizeof(up));
+    std::memcpy(level[2], fwd, sizeof(fwd));
     dkxr::TurnCamera(fwd, right, up, sign > 0.0f, pair);
     for (uint32_t i = 0; i < 3u; ++i) {
       StoreGuestFloat(base, out + kRowRight + 4u * i, right[i]);
       StoreGuestFloat(base, out + kRowUp + 4u * i, -up[i]);
       StoreGuestFloat(base, out + kRowFwd + 4u * i, fwd[i]);
     }
+    dkxr::NoteGameView(base, out);
+    float lean[3];
+    dkxr::LeanOf(pair, true, lean);
+    dklean::MoveCamera(base, out, client, level[0], level[1], level[2], lean);
+  } else {
+    dkxr::NoteGameView(base, out);
   }
 
   dkxr::NoteView(base, out);  // the hand hooks read the newest camera from here (2026-10-28)

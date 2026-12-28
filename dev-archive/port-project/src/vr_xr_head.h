@@ -22,6 +22,12 @@ void TurnCamera(float fwd[3], float right[3], float up[3], bool first_eye, uint3
 void NoteView(uint8_t* base, uint32_t out);
 // Copies the newest view buffer into rows[16]; false until the first camera build.
 bool LastView(float rows[16]);
+// The same before the lean was laid on (2026-12-28, DRK-095): the place the GAME looks from. For whose shot it is and which body
+// is the player's; everything that turns the room into the world takes LastView.
+void NoteGameView(uint8_t* base, uint32_t out);
+bool LastGameView(float rows[16]);
+// The lean of the head sample this pair is drawn with, metres right / up / forward in the body's axes; after TurnCamera.
+void LeanOf(uint32_t pair, bool mirrored_too, float lean[3]);
 
 // The motion controllers (SDK patch 10, rex_xr_sample_hands), taken with every head sample so both are
 // for the same moment and in the same OpenXR local space (+X right, +Y up, -Z forward, metres).

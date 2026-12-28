@@ -198,7 +198,7 @@ REX_HOOK_RAW(sub_82325770) {
   float m[16];
   for (uint32_t i = 0; i < 16u; ++i) m[i] = LoadF(base, mat + 4u * i);
   float view[16] = {};
-  const bool have_view = dkxr::LastView(view);
+  const bool have_view = dkxr::LastGameView(view);   // the shot starts at the game's own camera, not at a leaned one
   float hf[2][3] = {}, hp[2][3] = {};
   const bool have[2] = {Hand(0, hf[0], hp[0]), Hand(1, hf[1], hp[1])};
   const float cam_dist = have_view ? Dist(m + 12, view + kViewPos) : -1.0f;

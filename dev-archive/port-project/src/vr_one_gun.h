@@ -29,6 +29,7 @@ bool DockStep(bool gun_held, uint32_t serial, const float right_pt[3], const flo
 // The rotation hook: the axes the left hand takes while docked (riding with the gun). False = not docked.
 // 2026-12-28 (vr_shot_clock.cpp): is this held-item record the drawn player's RIGHT-hand gun?
 bool IsRightRecord(uint8_t* base, uint32_t record);
+bool IsPlayersRecord(uint8_t* base, uint32_t record);   // either hand's
 bool DockAxes(float out[3][3]);
 // 2026-12-11 (DRK-039, Enhanced VR Presence's Grip zones rows; PORTING.md step 9): THE APP HOLDS THE LEFT HAND ON A ZONE.
 // zone = dkparts::kGrip / kSlide / kWell, or dkparts::kNone = the hand is its controller's again; lg = the app says the

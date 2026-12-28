@@ -26,6 +26,7 @@ extern "C" {
 
 #include "vr_body_turn.h"
 #include "vr_body_turn_logic.h"
+#include "vr_lean.h"
 #include "vr_xr_head.h"
 
 namespace dkview { bool InLevelNow(); }
@@ -147,7 +148,7 @@ void Frame(const float fwd[3], const float right[3], const float pos[3]) {
     in.user_turn = g_user_turn.load();
     in.user_walk = g_user_walk.load();
   }
-  g_set.step = g_step_on == 1;
+  g_set.step = g_step_on == 1 && !dklean::On();   // a lean and a step would both answer the same head movement
   const dkbt::Out o = g_body.Step(in, g_set);
   g_turned.store(g_body.Turned());
   g_out_rx.store(g_on == 1 ? o.rx : 0.0f);
@@ -196,6 +197,8 @@ void NoteRawHead(const float q[4], const float p[3]) {
   g_neck_z.store(p[2] - g_set.neck_m * fz);
   g_have_head.store(true);
 }
+
+float TurnedDeg() { return g_turned.load(std::memory_order_relaxed); }
 
 void TurnQuat(float q[4]) {
   const float t = g_turned.load(std::memory_order_relaxed);

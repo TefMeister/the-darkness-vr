@@ -777,6 +777,12 @@ bool IsRightRecord(uint8_t* base, uint32_t record) {
   return e >= 0 ? e == right : REX_LOAD_U32(record - kEntry[right]) == kPlayerVtable;
 }
 
+bool IsPlayersRecord(uint8_t* base, uint32_t record) {
+  std::lock_guard<std::mutex> lock(g_mu);
+  uint32_t cd = 0;
+  return PlayerEntry(record, &cd) >= 0 || REX_LOAD_U32(record - kEntry[0]) == kPlayerVtable || REX_LOAD_U32(record - kEntry[1]) == kPlayerVtable;
+}
+
 bool DockAxes(float out[3][3]) {
   std::lock_guard<std::mutex> lock(g_mu);
   if (!g_docked) return false;

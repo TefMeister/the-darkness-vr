@@ -245,7 +245,7 @@ void UpdatePick(uint8_t* base, int slot, uint32_t si) {
   float rows[16];
   const uint32_t bones = si ? REX_LOAD_U32(si + kSiBones) : 0u;
   float d = 1e9f;
-  if (bones != 0u && dkxr::LastView(rows)) {
+  if (bones != 0u && dkxr::LastGameView(rows)) {   // his shoulders do not lean
     float mid[3] = {0, 0, 0};
     for (uint32_t b : kShoulderBone)
       for (int i = 0; i < 3; ++i) mid[i] += 0.5f * GuestFloat(base, bones + kBoneBytes * b + kBonePos + 4u * i);

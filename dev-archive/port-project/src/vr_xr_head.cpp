@@ -37,6 +37,7 @@ extern "C" {
 
 #include "vr_xr_head.h"
 #include "vr_body_turn.h"
+#include "vr_lean.h"
 #include "vr_wide_view.h"
 #include "vr_begone.h"
 
@@ -86,6 +87,7 @@ struct Rot {
   float m[3][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
 };
 Rot g_last;  // the newest sample, for builds with no pair number
+float g_lean[3] = {0, 0, 0};   // its lean (vr_lean.cpp)
 bool g_have = false;
 uint64_t g_samples = 0, g_none = 0;
 
@@ -96,6 +98,7 @@ struct PairHead {
   std::atomic<uint32_t> pair{dkxr::kNoPair};
   std::atomic<uint32_t> id{0};
   Rot rot;
+  float lean[3] = {0, 0, 0};
   float eye_q[4] = {0, 0, 0, 1}, eye_p[3] = {0, 0, 0};   // the real head of this pair (differs from rot while flying)
 };
 PairHead g_pairs[kPairRing];
@@ -199,6 +202,7 @@ uint32_t Sample() {
   // body turned by itself, before the hands, the picture and everything else see this head
   if (ok) {
     dkbody::NoteRawHead(o, p);
+    dklean::Take(o, p, g_lean);
     dkbody::TurnQuat(o);
   }
   if (ok) SampleHands(o, p);
@@ -226,6 +230,7 @@ const Rot* RotFor(bool first_eye, uint32_t pair) {
     const uint32_t id = Sample();
     if (!g_have) return nullptr;
     slot.rot = g_last;
+    for (int i = 0; i < 3; ++i) slot.lean[i] = g_lean[i];
     for (int i = 0; i < 4; ++i) slot.eye_q[i] = g_eye_q[i];
     for (int i = 0; i < 3; ++i) slot.eye_p[i] = g_eye_p[i];
     slot.id.store(id, std::memory_order_relaxed);
@@ -281,7 +286,7 @@ extern "C" __declspec(dllexport) int dk_xr_eye_fov(float t[4]) {
 
 // ---- the newest view buffer, for the hand hooks (2026-10-28) --------------------------------------------
 namespace {
-float g_view[16];
+float g_view[16], g_game_view[16];
 std::atomic<bool> g_view_have{false};
 }  // namespace
 
@@ -293,6 +298,26 @@ void NoteView(uint8_t* base, uint32_t out) {
     std::memcpy(&g_view[i], &bits, sizeof(float));
   }
   g_view_have.store(true, std::memory_order_release);
+}
+
+void NoteGameView(uint8_t* base, uint32_t out) {
+  for (uint32_t i = 0; i < 16u; ++i) {
+    const uint32_t bits = REX_LOAD_U32(out + 4u * i);
+    std::memcpy(&g_game_view[i], &bits, sizeof(float));
+  }
+}
+
+bool LastGameView(float rows[16]) {
+  if (!g_view_have.load(std::memory_order_acquire)) return false;
+  for (int i = 0; i < 16; ++i) rows[i] = g_game_view[i];
+  return true;
+}
+
+void LeanOf(uint32_t pair, bool mirrored_too, float lean[3]) {
+  const PairHead& slot = g_pairs[pair % kPairRing];
+  const bool its_own = pair != kNoPair && slot.pair.load(std::memory_order_acquire) == pair;
+  for (int i = 0; i < 3; ++i) lean[i] = its_own ? slot.lean[i] : g_lean[i];
+  if (mirrored_too && Get().mirror) lean[0] = -lean[0];
 }
 
 bool LastView(float rows[16]) {

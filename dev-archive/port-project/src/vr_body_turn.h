@@ -17,6 +17,8 @@ void TurnPose(float pose[7], const float head_p[3]);   // px py pz qx qy qz qw
 // The pad read (vr_bridge.cpp): the player's sticks in, the pushes out (0 when none). True = in a level and on.
 bool Pad(float user_rx, float user_lx, float user_ly, float* rx, float* lx, float* ly);
 
+float TurnedDeg();      // how far the room is turned back now, degrees right
+
 void RegisterVars();
 
 }  // namespace dkbody

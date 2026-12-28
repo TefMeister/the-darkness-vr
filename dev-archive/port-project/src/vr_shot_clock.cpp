@@ -11,9 +11,10 @@
 // THE SLIDE (2026-12-28, b124; the reader's timings-game-half reading): the game's own fire animation moves it on every shot,
 // so an ordinary shot is left to the game (until b123 the port added a stroke of its own: two humps on the 1911 and the
 // .50). While a frame is HELD the slide is put on that frame of the gun's own curve (dkgt::FireBack).
-// THE FLASH: its age is worked out where it is drawn, sub_821D4E18, from the "now" handed in through r9 (a double on the
-// caller's stack) against the shot's own time at record+24 [inferred-static 2026-12-28]. While a frame is held the hook
-// lends it "the shot + frame / 60" for that one call: nothing else reads it, and it is put back.
+// THE FLASH: drawn by sub_821D4E18 at the "now" handed in through r9 (a double on the caller's stack). The bright burst and its
+// smoke run on the effect's own start (dkflash::Start), which the fire animation sets; the shot's time at record+24 is another
+// clock, about a frame later (until b127 the hold used that one, and the burst was already over at its age 0). While a frame is
+// held the hook lends "the start + the frame's age" for that one call: nothing else reads it, and it is put back.
 // The three do not start together [verified-live 2026-12-28, pretend headset, dk_slide_trace.py, six guns]: against the
 // frame the port hears the shot on, the game's slide is 1 to 4 frames ahead (each gun's curve carries its own, vr_gun_table)
 // and the flash 2 to 4 behind (kick.flash_lead, read off every ordinary shot in this hook). A held frame shows them as that
@@ -44,6 +45,7 @@ extern "C" {
 #include <windows.h>
 
 #include "vr_gun_table.h"
+#include "vr_muzzle_flash.h"
 #include "vr_one_gun.h"
 #include "vr_shot_clock.h"
 #include "vr_shot_clock_logic.h"
@@ -86,7 +88,8 @@ float g_scale_shown = 1.0f, g_scale_ours = 1.0f, g_slow_want = 1.0f;
 uint32_t g_scale_world = 0, g_scale_sets = 0, g_tick = 0, g_flash_held = 0;
 double g_sample_at = 0.0;
 bool g_age_due = false;              // a shot was heard, the flash's age of it not read yet
-float g_flash_lead = -2.4f;          // frames, from ours; measured 2026-12-28, then kept by every shot
+float g_flash_lead = -1.2f;          // frames, from ours; worked out 2026-12-28, then kept by every shot
+float g_flash_gap = 0.0f;            // the burst's start against the shot's own time, frames
 
 int32_t g_state = 0, g_in_shot = 0;
 float g_frame = 0.0f, g_frames = 0.0f, g_back = 0.0f, g_up = 0.0f, g_pitch = 0.0f, g_slide = 0.0f, g_game_slide = 0.0f, g_game_slide_max = 0.0f;
@@ -143,6 +146,7 @@ void RegisterVars() {
   bridge_var("kick.flash", BRIDGE_I32, &g_flash_on, 1, "1 = the muzzle flash stands on the held frame too");
   bridge_var("kick.time", BRIDGE_I32, &g_time_on, 1, "1 = PLAY SLOW slows the whole game; 0 = only the kick and the slide");
   bridge_var("kick.flash_lead", BRIDGE_F32, &g_flash_lead, 0, "how many frames the flash is ahead of the kick's frame, averaged over the last shots (under 0 = behind)");
+  bridge_var("kick.flash_gap", BRIDGE_F32, &g_flash_gap, 0, "how many frames after the shot's own time the flash began, at the last shot (under 0 = before it)");
   bridge_var("kick.scale", BRIDGE_F32, &g_scale_shown, 0, "the game's own time scale now (1 = as in play; the game sets 0.75 itself on some kills)");
   bridge_var("kick.scale_sets", BRIDGE_U32, &g_scale_sets, 0, "times the port set it");
   bridge_var("kick.tick", BRIDGE_U32, &g_tick, 0, "the game world's tick count (30 a second at scale 1)");
@@ -364,6 +368,7 @@ DECLARE_REX_FUNC(sub_821D4E18);
 REX_HOOK_RAW(sub_821D4E18) {
   const uint32_t record = ctx.r3.u32, at = ctx.r9.u32;
   bool held = false, due = false;
+  if (record != 0u && dkgun::IsPlayersRecord(base, record)) dkflash::NoteRecord(base, record);
   if (record != 0u && at != 0u) {
     std::lock_guard<std::mutex> lock(g_mu);
     held = g_flash_on == 1 && FrameIsOurs();
@@ -377,11 +382,17 @@ REX_HOOK_RAW(sub_821D4E18) {
   double now, shot;
   std::memcpy(&now, &now_bits, sizeof(now));
   std::memcpy(&shot, &shot_bits, sizeof(shot));
+  double began = 0.0;
+  const bool burst = dkflash::Start(base, record, &began);
+  if (burst && due) g_flash_gap = static_cast<float>((began - shot) * dkkick::kFps);
+  if (burst) shot = began;      // else a gun without a flash: its shot's own time
   {
     std::lock_guard<std::mutex> lock(g_mu);
     if (due && g_age_due) dkkick::NoteAge(static_cast<float>((now - shot) * dkkick::kFps));
     held = held && FrameIsOurs();
-    shot += static_cast<double>(std::max(0.0f, g_now.frame + g_flash_lead) / dkkick::kFps);
+    // the flash's own first frame is its frame 0 here: on the assault rifle it is over before the port hears the shot, and a
+    // frame that shows what play shows would never show it
+    shot += static_cast<double>(std::max(0.0f, burst ? g_now.frame : g_now.frame + g_flash_lead) / dkkick::kFps);
   }
   if (held) {
     uint64_t bits;
