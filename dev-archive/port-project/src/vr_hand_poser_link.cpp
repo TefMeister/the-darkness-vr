@@ -61,6 +61,7 @@ extern "C" {
 
 #include <windows.h>
 
+#include "vr_body.h"
 #include "vr_fingers.h"
 #include "vr_hand_poser_link.h"
 #include "vr_one_gun.h"
@@ -709,6 +710,13 @@ void AfterIk(PPCContext& ctx, uint8_t* base, uint32_t skel, uint32_t si) {
     for (int h = 0; h < 2; ++h)
       for (int f = 0; f < 5; ++f)
         if (bent[h][f]) Compose(ctx, base, skel, kFingerRoot[h][f], worlds + kBoneBytes * kHand[h], si);
+  }
+  {   // 2026-12-28 (DRK-039): the Body tab's widths and hand sizes, after every other writer of an arm joint
+    dklimbs::Redo redo;
+    dklimbs::Apply(base, nodes, locals, &redo);
+    for (int i = 0; i < redo.n; ++i)
+      Compose(ctx, base, skel, redo.root[i], worlds + kBoneBytes * static_cast<uint32_t>(redo.parent[i]), si);
+    dklimbs::ReadBack(base, worlds);
   }
   dkfingers::Measure(base, skel, worlds);
 }

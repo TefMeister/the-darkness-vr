@@ -46,6 +46,7 @@ extern "C" {
 #include "vr_gun_aim.h"
 #include "vr_holsters.h"
 #include "vr_spheres.h"
+#include "vr_body.h"
 
 namespace {
 
@@ -283,7 +284,7 @@ void WriteState(const std::wstring& file) {
   const bool held = gun != 0u && dkgun::AppHoldZone() != dkparts::kNone;   // the app's hand is on a zone of the gun in hand
   char head[400];   // 2026-12-11 (DRK-039): "tabs" = the app's tabs this port answers (the app shows the others as not yet)
   std::snprintf(head, sizeof(head),
-                "{\"game\":\"the-darkness\",\"tabs\":[\"zones\",\"poses\",\"weapon\",\"holsters\",\"collision\",\"spheres\",\"freeze\",\"game\"],\"gun\":%u,\"puppet\":%s,\"fly\":%s,\"hands\":true,\"lg\":%s,"
+                "{\"game\":\"the-darkness\",\"tabs\":[\"zones\",\"poses\",\"weapon\",\"holsters\",\"collision\",\"spheres\",\"body\",\"freeze\",\"game\"],\"gun\":%u,\"puppet\":%s,\"fly\":%s,\"hands\":true,\"lg\":%s,"
                 "\"mag\":0,\"dock\":%d,\"zone\":\"%s\",",
                 gun, held ? "true" : "false", dkxr::FlyNow() ? "true" : "false", held && g_hold_lg ? "true" : "false", docked ? 1 : 0,
                 held ? dkparts::ZoneKey(dkgun::AppHoldZone()) : "");
@@ -340,6 +341,7 @@ void FileThread() {
         dkgun::ZoneGet(0, &zn);
         TakeTracks(tracks, zn.gun);
       }
+      dklimbs::Poll(dir);     // 2026-12-28 (DRK-039): the Body tab's body.json
       dkspheres::Poll(dir);   // 2026-12-28 (DRK-039): the Spheres tab's handzones.json
       if (tick % kStateEvery == 0) WriteState(state);
       std::snprintf(g_text, sizeof(g_text), "evp.json %s, fly %s",
@@ -374,6 +376,7 @@ void Start() {
   bridge_var("evp.mag_keys", BRIDGE_I32, &g_tracks_keys[1], 0, "keys of its magazine pull");
   bridge_var("evp.hold_keys", BRIDGE_I32, &g_tracks_keys[2], 0, "keys of the app's own move for the zone its hand is on (a hold key)");
   dkxr::RegisterFlyVars();
+  dklimbs::RegisterVars();     // 2026-12-28 (DRK-039): the Body tab
   dkspheres::RegisterVars();   // 2026-12-28 (DRK-039): the Spheres tab's hand spheres
   dkgposes::Start();   // 2026-12-11 (DRK-039): the Hand poses tab's per-gun finger files
   std::thread(FileThread).detach();
