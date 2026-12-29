@@ -12,7 +12,7 @@ port: we built our own, with the open ReXGlue toolkit and files from a disc we o
 ## Where it stands
 
 <!-- where it stands: copied by Lanes from the front page's row; change the row, not this line -->
-**Newest (2026-12-28):** Runs in the headset with your own hands, guns and holsters. Standing still you can look round at the Darkness snakes; while walking they follow your view. Every gun reloads by hand with the magazine showing in the left hand, ten holster slots take any gun you carry, holding B opens the gun wheel and the long guns aim from both hands. Newest (port b150, checked on the pretend headset, not worn yet): the busy Chinatown street went from 46 to 65 pictures a second; the gun kicks back in the hand, the muzzle flash is smaller, and loose shells show in the left hand.
+**Newest (2026-12-29):** Runs in the headset with your own hands, guns and holsters. Standing still you can look round at the Darkness snakes; while walking they follow your view. Every gun reloads by hand with the magazine showing in the left hand, ten holster slots take any gun you carry, holding B opens the gun wheel and the long guns aim from both hands. Newest (port b150, checked on the pretend headset, still to be worn): the busy Chinatown street went from 46 to 65 pictures a second; the gun kicks back in the hand, the muzzle flash is smaller, and loose shells show in the left hand.
 <!-- /where it stands -->
 
 ## What is here
