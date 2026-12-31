@@ -55,8 +55,9 @@ Hooks in front of those two steps. `rest.mode` (main thread) and `rest.queue` (g
 
 - `dk_place.py ... rov` measures the wrong thing: `rov` is the slow drawing method, the card is then the only limit (45 in every place, by chance half of the
   simulator's 90). Tefa's build runs `rtv`. The heat comparison held, the frame rate comparison had to be done again.
-- With the /lm session holding the one-game lock under its own name, `dk_clash.take_or_exit` refuses; started through Backstage that refusal is not seen
-  (exit 0, no game). `DK_CLASH_TAKEN=1` for a session that holds the lock.
+- `backstage.py launch ... -- python dk_place.py ...` starts an empty Python and says "started": a program given by its bare name loses every argument, only a
+  full path to a file keeps them (read in its code, and the empty Python of that second was found still open). Run `dk_place.py` directly with `backstage.py
+  watch` beside it, as all runs here were, or give Python's full path. The first version of this line blamed the one-game lock: wrong.
 - After `dk_god.py` wait 2 s before the walk, and take a picture: the first two walks did not happen and the "street" was the station stairs.
 
 ## Tools
