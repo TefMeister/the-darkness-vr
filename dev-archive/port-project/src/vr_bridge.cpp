@@ -40,6 +40,7 @@
 #include "vr_pointers.h"
 #include "vr_pair.h"
 #include "vr_layer.h"
+#include "vr_rest.h"
 #include "vr_mono.h"
 #include "vr_wheels.h"
 #include "vr_holsters.h"
@@ -891,6 +892,7 @@ void DkBridgeStart(rex::Runtime* runtime) {
   dktouch::RegisterVars();   // 2026-12-02 (idea 1): touch.*, the hands bump into the body and the gun
   dksnake::RegisterVars();   // 2026-11-29 (DRK-019): ctl.snake_level / ctl.snake_watch settable before the first ride
   dkpairhook::RegisterVars();   // 2026-12-26 (DRK-066): pair.*
+  dkrest::RegisterVars();       // 2026-12-31 (DRK-099): rest.*
   dklayer::RegisterVars();      // 2026-12-28 (DRK-073): layer.*
   dkmono::RegisterVars();       // 2026-12-27 (DRK-073 stage 1): mono.*
   if (bridge_start(kHostName, kHostVersion)) {
