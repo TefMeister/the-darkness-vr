@@ -42,6 +42,7 @@ set(DARKNESSRECOMP_SOURCES
     src/vr_left_mag.cpp
     src/vr_left_rounds.cpp
     src/vr_layer.cpp
+    src/vr_voice_fx.cpp
     src/vr_rest.cpp
     src/vr_mono.cpp
     src/vr_gun_table.cpp

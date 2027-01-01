@@ -40,6 +40,7 @@
 #include "vr_pointers.h"
 #include "vr_pair.h"
 #include "vr_layer.h"
+#include "vr_voice_fx.h"
 #include "vr_rest.h"
 #include "vr_mono.h"
 #include "vr_wheels.h"
@@ -895,6 +896,7 @@ void DkBridgeStart(rex::Runtime* runtime) {
   dkrest::RegisterVars();       // 2026-12-31 (DRK-099): rest.*
   dklayer::RegisterVars();      // 2026-12-28 (DRK-073): layer.*
   dkmono::RegisterVars();       // 2026-12-27 (DRK-073 stage 1): mono.*
+  dkvoice::RegisterVars();      // 2027-01-01 (DRK-105): fx.voice_*, veil.*
   if (bridge_start(kHostName, kHostVersion)) {
     g_shot_thread = std::thread(ShotLoop);
   }

@@ -1,0 +1,5 @@
+The dark frame shown while the Darkness speaks (src/vr_veil_logic.h; DRK-105, 2027-01-01). No game, no SDK.
+Run from this folder:
+  clang++ -std=c++17 -O2 test.cpp -o t.exe && ./t.exe <a folder>
+Expect every line PASS and FAILS=0 (2027-01-01: 21 of 21). It also writes veil_full.bmp and veil_half.bmp (over a
+bright checker, so the see-through parts show) to look at.
