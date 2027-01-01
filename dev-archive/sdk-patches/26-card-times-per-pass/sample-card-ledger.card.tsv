@@ -1,0 +1,22 @@
+# dk card times v1	tag sample
+# frequency	10000000
+# mode	2
+# dropped	0
+# S	slot	kind	frame	seq	submission	ticks
+S	0	F	0	0	1	5000000
+S	1	B	0	0	1	5005000
+S	2	E	0	0	1	5025000
+S	3	B	0	1	1	5026000
+S	4	E	0	1	1	5056000
+S	5	B	0	1	2	5060000
+S	6	E	0	1	2	5075000
+S	7	R	0	2	2	5075000
+S	8	B	0	3	2	5077500
+S	9	E	0	3	2	5087500
+S	10	F	1	0	2	5088000
+S	11	B	1	0	2	5094000
+S	12	E	1	0	2	5116000
+S	13	R	1	1	2	5116000
+S	14	B	1	2	2	5119000
+S	15	E	1	2	2	5159000
+S	16	F	2	0	2	5160000
