@@ -49,6 +49,7 @@ extern "C" {
 #include "vr_spheres.h"
 #include "vr_body.h"
 #include "vr_shot_clock.h"
+#include "vr_zone_shapes_logic.h"
 
 namespace {
 
@@ -144,6 +145,28 @@ bool FindNumber(const std::string& s, const char* key, float* out) {
   return true;
 }
 
+// "key": [a, b, c] in the same flat object (evp.json's "near_dir")
+bool FindThree(const std::string& s, const char* key, float out[3]) {
+  const std::string want = std::string("\"") + key + "\"";
+  const size_t at = s.find(want);
+  if (at == std::string::npos) return false;
+  size_t i = s.find(':', at + want.size());
+  if (i == std::string::npos) return false;
+  i = s.find_first_not_of(" \t\r\n", i + 1);
+  if (i == std::string::npos || s[i] != '[') return false;
+  float v[3];
+  const char* a = s.c_str() + i + 1;
+  for (int k = 0; k < 3; ++k) {
+    char* end = nullptr;
+    v[k] = static_cast<float>(std::strtod(a, &end));
+    if (end == a) return false;
+    a = end;
+    while (*a == ' ' || *a == ',' || *a == '\t' || *a == '\r' || *a == '\n') ++a;
+  }
+  for (int k = 0; k < 3; ++k) out[k] = v[k];
+  return true;
+}
+
 // 2026-12-11 (DRK-039): the app's hold of the left hand on a zone: evp.json "puppet": true with "zone": "grip" / "part" /
 // "well" (the Grip zones rows) and "lg" -> vr_one_gun.h AppHold. Anything else, or the app gone, lets the hand go.
 // 2026-12-22 (Moves): and the move it names for that zone with its step -> AppMove. "rack" belongs to the slide's row
@@ -163,13 +186,18 @@ void TakeHold(const std::string& text, bool fresh) {
   dkgun::AppHold(z, g_hold_lg);
   int which = -1;
   float step = 0.0f;
+  bool coming = false;   // 2027-01-01 (step E): the app's HAND APPROACH on its zone: "move": "near-<row>", "near_dir": the side it comes from
+  float dir[3] = {1.0f, 0.0f, 0.0f};   // nothing said: the gun's left (the app's own rule)
   if (z != dkparts::kNone && FindText(text, "move", &move) && !move.empty()) {
     FindNumber(text, "step", &step);
-    which = move == dkgun::kMoveRackName ? dkgun::kMoveRack : move == dkgun::kMoveMagName ? dkgun::kMoveMag : dkgun::kMoveSaid;
+    coming = move == std::string(dkgun::kMoveNearPrefix) + dkparts::ZoneKey(z);
+    which = coming ? -1 : move == dkgun::kMoveRackName ? dkgun::kMoveRack : move == dkgun::kMoveMagName ? dkgun::kMoveMag : dkgun::kMoveSaid;
+    if (coming) FindThree(text, "near_dir", dir);
   }
-  g_move_said = which >= 0 ? move : "";
-  g_step_said = which >= 0 ? step : 0.0f;
-  dkgun::AppMove(which, step);
+  g_move_said = which >= 0 || coming ? move : "";
+  g_step_said = which >= 0 || coming ? step : 0.0f;
+  dkgun::AppNear(coming, dir);
+  dkgun::AppMove(which, step);   // the approach: no part's move, its step is the frame
 }
 
 // 2026-12-22 (Moves): tracks.json, the app's key frames. Read again when the file, the gun in hand or the app's own
@@ -201,8 +229,19 @@ void TakeTracks(const std::wstring& file, uint32_t gun) {
   g_tracks_gun = gun;
   g_tracks_said = g_move_said;
   const std::string key = std::to_string(gun);
+  const bool said_near = g_move_said.rfind(dkgun::kMoveNearPrefix, 0) == 0;
   const std::string names[dkgun::kMoveTracks] = {dkgun::kMoveRackName, dkgun::kMoveMagName,
-                                                 g_move_said != dkgun::kMoveRackName && g_move_said != dkgun::kMoveMagName ? g_move_said : std::string()};
+                                                 g_move_said != dkgun::kMoveRackName && g_move_said != dkgun::kMoveMagName && !said_near ? g_move_said : std::string()};
+  // 2027-01-01 (step E): every row's approach, "near-<row>" (the hand coming onto it: Village's HAND APPROACH)
+  int near_keys[dkparts::kZones] = {};
+  for (int z = 0; z < dkparts::kZones; ++z) {
+    dkmove::Track t;
+    if (gun != 0u) dkmove::Read(text, key, std::string(dkgun::kMoveNearPrefix) + dkparts::ZoneKey(z), &t);
+    near_keys[z] = t.n;
+    dkgun::SetNearTrack(z, &t);
+  }
+  if (near_keys[0] + near_keys[1] + near_keys[2] > 0)
+    REXGPU_INFO("[EVP] tracks.json, gun {}: the approach onto grip {} keys, part {} keys, well {} keys", gun, near_keys[0], near_keys[1], near_keys[2]);
   for (int k = 0; k < dkgun::kMoveTracks; ++k) {
     dkmove::Track t;
     if (gun != 0u && !names[k].empty()) dkmove::Read(text, key, names[k], &t);
@@ -279,9 +318,12 @@ void WriteState(const std::wstring& file) {
     char one[200];
     float w[3] = {0, 0, 0};
     if (have_hands) ZoneRoom(hs, z, w);
-    std::snprintf(one, sizeof(one), "%s{\"id\":\"%s\",\"w\":[%.4f,%.4f,%.4f],\"r\":%.4f,\"fitted\":true,\"hand_m\":%.4f}",
+    std::snprintf(one, sizeof(one), "%s{\"id\":\"%s\",\"w\":[%.4f,%.4f,%.4f],\"r\":%.4f,\"fitted\":true,\"hand_m\":%.4f",
                   zones.empty() ? "" : ",", dkparts::ZoneKey(z), w[0], w[1], w[2], now.r_m, now.hand_m);
-    zones += one;
+    // 2027-01-01 (step E): the row's shape as the port took it, the shared half's six keys ("at" = this port takes nodes)
+    dkgun::ShapeNow sn;
+    dkgun::ShapeGet(z, &sn);
+    zones += one + dkshape::RowJson(sn.nodes, sn.anim, sn.at_m, sn.onpart, dkgposes::SpotOf(z), "l") + "}";
   }
   const bool held = gun != 0u && dkgun::AppHoldZone() != dkparts::kNone;   // the app's hand is on a zone of the gun in hand
   char head[460];   // 2026-12-11 (DRK-039): "tabs" = the app's tabs this port answers (the app shows the others as not yet)

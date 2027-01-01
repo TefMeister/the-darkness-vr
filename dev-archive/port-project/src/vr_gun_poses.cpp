@@ -36,6 +36,8 @@ namespace {
 constexpr int kPollMs = 200;              // the gun, the spot and the files looked at this often (Village: 0.2 s)
 constexpr size_t kFileMax = 64u * 1024u;
 constexpr const char* kAnyGun = "any gun";
+constexpr const char* kFreeSpot = "free";            // 2027-01-01: a left hand in no zone, a zone of its own (the shared half's word)
+constexpr const char* kReadyAt = "ready at ";        // ... and one coming onto a row: "ready at <spot>"
 constexpr const char* kTriggerSpot = "trigger pulled";   // the right hand's one spot (Village's name for it)
 constexpr float kTriggerPulled = 0.5f;
 constexpr int kLogMax = 40;               // "took / let go" lines in the log
@@ -128,6 +130,16 @@ void Thread() {
       model = now.gun;
       if (now.docked) { left_spot = dkgposes::SpotOf(z); left_zone = z; }
     }
+    // 2027-01-01 (DRK-039, step E; RE8-368): a left hand in no zone is the spot "free", a zone of its own; one coming onto a
+    // row that has an approach (or walked there by the app) is "ready at <spot>", and falls back on the free hand's files
+    bool coming = false;
+    if (model != 0u && left_spot.empty()) {
+      dkgun::NearNow nn;
+      dkgun::NearGet(&nn);
+      coming = nn.zone >= 0 && (nn.keyed || nn.by == 1);
+      if (coming) { left_spot = std::string(kReadyAt) + dkgposes::SpotOf(nn.zone); left_zone = nn.zone; }
+      else left_spot = kFreeSpot;
+    }
     dkgt::Rel rel;
     const int gi = dkgunmodel::HeldGun(&rel);
     const std::string gun = model == 0u ? std::string() : gi >= 0 ? std::string(dkgt::At(gi).name) : "gun " + std::to_string(model);
@@ -135,6 +147,7 @@ void Thread() {
     std::vector<std::string> names[2];
     if (!gun.empty()) {
       if (!left_spot.empty()) names[0] = {gun + " @ " + left_spot, std::string(kAnyGun) + " @ " + left_spot};
+      if (coming) { names[0].push_back(gun + " @ " + kFreeSpot); names[0].push_back(std::string(kAnyGun) + " @ " + kFreeSpot); }
       // the right hand holds the gun: its own file; with the trigger pulled, that spot's file first (Village's rule)
       if (!right_spot.empty()) names[1] = {gun + " @ " + right_spot, std::string(kAnyGun) + " @ " + right_spot};
       names[1].push_back(gun);
@@ -157,12 +170,13 @@ void Thread() {
     dkgun::PartNow part;
     dkgun::PartGet(&part);
     int move = -1;
-    if (!gun.empty() && !left_spot.empty()) {
+    if (!gun.empty() && !left_spot.empty() && coming) move = dkgun::kMoveNear;   // the approach's keys: "<gun> @ ready at <spot> @ N"
+    else if (!gun.empty() && !left_spot.empty() && left_zone != dkparts::kNone) {
       if ((left_zone == dkparts::kSlide && part.rack_row_part) || (left_zone == dkparts::kGrip && part.rack_row_grip)) move = dkgun::kMoveRack;
       else if (left_zone == dkparts::kWell && part.mag_row_well) move = dkgun::kMoveMag;
     }
     int at[dkmove::kMaxKeys];
-    const int n_at = move >= 0 ? dkgun::TrackKeys(move, at, dkmove::kMaxKeys) : 0;
+    const int n_at = move == dkgun::kMoveNear ? dkgun::NearKeys(left_zone, at, dkmove::kMaxKeys) : move >= 0 ? dkgun::TrackKeys(move, at, dkmove::kMaxKeys) : 0;
     std::map<int, Taken> next;
     for (int i = 0; i < n_at; ++i) {
       if (at[i] <= 0 || next.count(at[i])) continue;

@@ -111,6 +111,40 @@ bool LastHandFrame(float pt[3], float ax[3][3]);
 // 2026-12-28 (DRK-039): the same, moving or not: where the last solve put the right hand's gun (for things that ride it
 // in the same frame, vr_spheres.cpp; learning the gun's place in the hand needs the still one above)
 bool HandFrameNow(float pt[3], float ax[3][3]);
+// 2027-01-01 (DRK-039, Enhanced VR Presence step E; vr_zone_shapes_logic.h): A ZONE SHAPED WITH NODES, AND THE GRIP ANIMATION
+// ZONE. vr_zones_link.cpp reads a row's two shapes out of zones.json and hands them over (a dkshape::Row, copied; a row
+// with neither = "not shaped": the reach, as before).
+//   the grip zone with nodes     "is the left controller inside" asks the shape (vr_gun_parts.h In::shaped); the dock, its
+//                                middle and the nearest-zone rule are as they were
+//   the grip animation zone      a FREE left hand inside a row's animation zone (about the middle of the row's part: the
+//                                slide's / the pump's own place on the model, whatever the grip zone was tuned to; a row with
+//                                no part or no such zone: its grip zone) is `depth` of the way in, 0 at the edge .. 1 at the
+//                                middle. The row's move "near-<row>" in tracks.json is read at depth x its steps and shifts
+//                                and turns the drawn hand (no keys: nothing moves), and the fingers take
+//                                "<gun> @ ready at <spot> @ <frame>" (vr_gun_poses.cpp). This is Village's HAND APPROACH.
+//   the app's HAND APPROACH      evp.json "zone" + "move": "near-<row>" + "step" + "near_dir": the app's hand stands on the
+//                                line from the shape's edge to its middle and the slider walks it in (AppNear).
+void ZoneShapes(int zone, const void* dkshape_row);
+struct ShapeNow {
+  int nodes;         // the grip zone's nodes (1 = the plain sphere)
+  bool anim;         // the row has a grip animation zone
+  bool onpart;       // the row rides a moving part (the slide's row; a pump's front grip)
+  float at_m[3];     // where the row stands, the file's axes (left, up, forward), metres: from its part's middle when it
+                     // rides one, else from the right hand
+};
+void ShapeGet(int zone, ShapeNow* out);
+constexpr int kMoveNear = 3;                 // PartNow::which while a hand comes onto a row (no part is pulled: ok = false)
+constexpr const char* kMoveNearPrefix = "near-";
+void SetNearTrack(int zone, const void* dkmove_track);   // the row's "near-<row>" track of the gun in hand, copied
+void AppNear(bool on, const float dir_file[3]);          // the app plays its zone's approach from that side (AppMove's step is its frame)
+int NearKeys(int zone, int* at, int max);                // that track's key frames
+struct NearNow {
+  int zone;          // the row the left hand is coming onto (dkparts::Zone), -1 = none
+  int by;            // 0 nobody, 1 the app's hand, 2 the real hand
+  bool keyed;        // that row has a "near-<row>" move (two keys or more)
+  float depth;       // 0 at the edge .. 1 at the middle
+};
+void NearGet(NearNow* out);
 // The hand hook hands over its world units per metre (ik.scale) and the right hand's gun (record A's model).
 void NoteHand(float units_per_metre, uint32_t right_gun_model);
 

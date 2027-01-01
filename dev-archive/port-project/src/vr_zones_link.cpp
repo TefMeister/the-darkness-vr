@@ -19,6 +19,10 @@
 // 2026-11-30 later (DRK-015): three zones, the window's own keys: "grip" (FRONT GRIP), "part" (START: SLIDE / PUMP /
 // BOLT: the pistol's slide) and "well" (LAND: THE WELL: where a magazine goes in). A zones.json written before has
 // only "grip": the other two then take the built-in spots until the window moves them.
+// 2027-01-01 (DRK-039, Enhanced VR Presence step E): a row may carry "nodes" / "links" (its grip zone's shape) and "anim" /
+// "anim_links" (its grip animation zone): read by vr_zone_shapes_logic.h, the shared half's rules, and handed to
+// vr_one_gun.cpp (ZoneShapes). The row's OWN x y z r "on" are now looked for in the row with everything nested blanked
+// (RowOwn): a node's "x" must never be taken for the row's. A row with nothing nested reads letter for letter as before.
 
 #include "generated/default/darknessrecomp_pch.h"
 
@@ -42,10 +46,13 @@ extern "C" {
 #include "vr_gun_table.h"
 #include "vr_one_gun.h"
 #include "vr_gun_aim.h"
+#include "vr_zone_shapes_logic.h"
 
 namespace {
 
 // ---- the settings table ------------------------------------------------------------------------------------------
+constexpr int kShapeRetries = 10;             // a zones.json caught half-written: its shapes are read again at the next polls, this often at most
+uint32_t g_shape_reads = 0;                   // zones.shape_reads
 constexpr int kPollMs = 50;                   // 2026-12-06: was 250; Enhanced VR Presence moves a zone at once (RE8's b213 pace)
 constexpr size_t kFileMax = 1u << 20;         // a zones.json bigger than this is not ours
 constexpr float kCmPerMetre = 100.0f;
@@ -149,10 +156,12 @@ Entry ReadEntry(const std::string& s, const std::string& group, const char* zone
   Entry e;
   size_t ga, gb, za, zb;
   if (!FindObject(s, 0, s.size(), group, &ga, &gb) || !FindObject(s, ga, gb, zone, &za, &zb)) return e;
-  const bool hx = FindNumber(s, za, zb, "x", &e.x), hy = FindNumber(s, za, zb, "y", &e.y), hz = FindNumber(s, za, zb, "z", &e.z);
+  const std::string row = dkshape::RowOwn(s, za, zb);   // 2027-01-01: the row's own keys only, never its nodes'
+  const size_t ra = 0, rb = row.size();
+  const bool hx = FindNumber(row, ra, rb, "x", &e.x), hy = FindNumber(row, ra, rb, "y", &e.y), hz = FindNumber(row, ra, rb, "z", &e.z);
   e.offset = hx || hy || hz;   // taken together once any is set; a missing one is 0, as the window writes all three
-  e.radius = FindNumber(s, za, zb, "r", &e.r);
-  e.has_on = FindBool(s, za, zb, "on", &e.on);
+  e.radius = FindNumber(row, ra, rb, "r", &e.r);
+  e.has_on = FindBool(row, ra, rb, "on", &e.on);
   return e;
 }
 
@@ -188,6 +197,22 @@ void ApplyAim(const std::string& text, uint32_t gun) {
   if (own || (FindObject(text, 0, text.size(), "default", &ga, &gb) && FindObject(text, ga, gb, "aim", &aa, &ab)))
     for (int i = 0; i < dkaim::kNumbers; ++i) FindNumber(text, aa, ab, kKeys[i], &v[i]);
   dkaim::Set(v);
+}
+
+// 2027-01-01 (step E): every row's two shapes for the gun in hand. False = the text is not whole (caught half-written): the
+// shapes stay as they were and the file is read again.
+bool ApplyShapes(const std::string& text, uint32_t gun) {
+  dkjson::Val file;
+  if (!dkjson::Parse(text, &file)) return false;
+  for (int z = 0; z < dkparts::kZones; ++z) {
+    const dkshape::Row row = dkshape::ReadRow(file, gun, dkparts::ZoneKey(z));
+    dkgun::ZoneShapes(z, &row);
+    if (row.shaped || row.has_anim)
+      REXGPU_INFO("[ZONES] {}, gun {}: its grip zone {} node(s), {} link(s); its animation zone {} node(s), {} link(s)", dkparts::ZoneKey(z), gun,
+                  row.shaped ? row.grip.nodes.size() : size_t{0}, row.grip.links.size(), row.has_anim ? row.anim.nodes.size() : size_t{0}, row.anim.links.size());
+  }
+  ++g_shape_reads;
+  return true;
 }
 
 void WriteState(const std::wstring& dir) {
@@ -233,6 +258,7 @@ void FileThread() {
   FILETIME seen = {};
   uint32_t gun_seen = 0xFFFFFFFFu;
   std::string text;
+  int shape_retry = 0;
   for (;;) {
     std::this_thread::sleep_for(std::chrono::milliseconds(kPollMs));
     if (g_on != 1) continue;
@@ -240,13 +266,18 @@ void FileThread() {
     dkgun::ZoneGet(dkparts::kGrip, &now);
     WIN32_FILE_ATTRIBUTE_DATA fa;
     const bool there = GetFileAttributesExW(zones.c_str(), GetFileExInfoStandard, &fa) != 0;
-    if (there && (CompareFileTime(&fa.ftLastWriteTime, &seen) != 0 || now.gun != gun_seen)) {   // a gun's own zone: also when the gun changes
+    const bool changed = there && (CompareFileTime(&fa.ftLastWriteTime, &seen) != 0 || now.gun != gun_seen);
+    if (changed) {   // a gun's own zone: also when the gun changes
       if (ReadWhole(zones, &text)) {
         seen = fa.ftLastWriteTime;
         gun_seen = now.gun;
         for (int z = 0; z < dkparts::kZones; ++z) Apply(text, now.gun, z);
         ApplyAim(text, now.gun);
+        shape_retry = ApplyShapes(text, now.gun) ? 0 : kShapeRetries;
       }
+    } else if (there && shape_retry > 0) {
+      if (ReadWhole(zones, &text) && ApplyShapes(text, now.gun)) shape_retry = 0;
+      else --shape_retry;
     }
     WriteState(dir);
   }
@@ -262,6 +293,7 @@ void Start() {
   if (const char* v = std::getenv("DK_ZONES")) g_on = v[0] == '1' ? 1 : 0;
   bridge_var("zones.on", BRIDGE_I32, &g_on, 1, "1 = talk to the Grip Zones window (FRONT GRIP, SLIDE and THE WELL are its zones)");
   bridge_var("zones.reads", BRIDGE_U32, &g_reads, 0, "times zones.json was read and applied");
+  bridge_var("zones.shape_reads", BRIDGE_U32, &g_shape_reads, 0, "times zones.json's nodes (each row's grip zone and animation zone) were read whole");
   bridge_var_str("zones.text", g_text, sizeof(g_text), 0, "the dock spot as last taken from the Grip Zones file");
   std::thread(FileThread).detach();
   REXGPU_INFO("[ZONES] link started, zones.on={}", g_on);

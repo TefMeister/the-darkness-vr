@@ -32,6 +32,12 @@ Out Parts::Step(const In& in, const Settings& s) {
                    s.spot[z][2] * in.right_ax[2][i];
     const float dx = in.left_pt[0] - spot[z][0], dy = in.left_pt[1] - spot[z][1], dz = in.left_pt[2] - spot[z][2];
     o.dist[z] = std::sqrt(dx * dx + dy * dy + dz * dz);
+    o.inside[z] = o.dist[z] <= s.reach[z];
+    if ((in.shaped >> z & 1u) != 0u && in.holds != nullptr) {   // 2027-01-01: a zone with nodes asks its shape
+      const float d[3] = {dx, dy, dz};
+      const float local[3] = {Dot(d, in.right_ax[0]), Dot(d, in.right_ax[1]), Dot(d, in.right_ax[2])};
+      o.inside[z] = in.holds(z, local, in.ctx);
+    }
   }
 
   if (!in.grip || !in.gun || o.dist[kWell] > s.reach[kWell]) well_away_ = false;
@@ -40,7 +46,7 @@ Out Parts::Step(const In& in, const Settings& s) {
   } else if (zone_ == kNone) {
     int best = kNone;
     for (int z = 0; z < kZones; ++z)
-      if ((in.off >> z & 1u) == 0u && !(z == kWell && well_away_) && o.dist[z] <= s.reach[z] &&
+      if ((in.off >> z & 1u) == 0u && !(z == kWell && well_away_) && o.inside[z] &&
           (best == kNone || o.dist[z] < o.dist[best]))
         best = z;
     if (best != kNone) {

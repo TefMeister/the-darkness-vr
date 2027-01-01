@@ -45,6 +45,13 @@ struct In {
   float right_ax[3][3];
   float left_pt[3];
   float left_ax[3][3];
+  // 2027-01-01 (DRK-039, Enhanced VR Presence step E: a zone shaped with nodes, vr_zone_shapes_logic.h). Bit z of `shaped` =
+  // zone z has nodes: "is the hand inside" is then asked of `holds` (the left controller's point from the zone's middle, along
+  // the gun's rows {right, back, up}, world units) instead of the reach. A zone without the bit, or no `holds`: the reach, the
+  // sum it always was. Everything else about a zone (its middle, which of two is nearer, the dock on its middle) is unchanged.
+  unsigned shaped;
+  bool (*holds)(int zone, const float local[3], const void* ctx);
+  const void* ctx;
 };
 
 struct Settings {
@@ -78,6 +85,7 @@ struct Out {
   bool racked;               // a full rack ended on this sample
   bool seated;               // a magazine was pushed home on this sample
   bool pulled_out;           // a magazine was pulled down out of the well on this sample (the hand left with it)
+  bool inside[kZones];       // 2027-01-01: the left controller is inside the zone (its reach, or its nodes: In::shaped)
 };
 
 class Parts {

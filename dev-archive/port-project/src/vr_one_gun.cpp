@@ -56,6 +56,7 @@ extern "C" {
 #include "vr_part_move_logic.h"
 #include "vr_pump_logic.h"
 #include "vr_two_hand_logic.h"
+#include "vr_zone_shapes_logic.h"
 
 namespace {
 
@@ -158,6 +159,30 @@ int g_kind_now = dkgt::kUnknown;                 // the gun in hand's kind (kUnk
 dkpump::Pump g_pump;
 uint32_t g_pump_racks = 0, g_reach_seats = 0;
 bool g_loose_was_in = false;
+
+// ---- 2027-01-01 (DRK-039, Enhanced VR Presence step E): zones shaped with nodes, the grip animation zone (vr_one_gun.h) ----
+int32_t g_near_on = [] { const char* e = std::getenv("DK_VR_NEAR"); return e ? std::atoi(e) : 1; }();
+dkshape::Row g_shape[dkparts::kZones];           // each row's two shapes, from zones.json (vr_zones_link.cpp)
+evph::Shape g_plain[dkparts::kZones];            // a row with no nodes as a shape (one ball of its reach), for the approach only
+float g_plain_r[dkparts::kZones] = {-1.0f, -1.0f, -1.0f};
+float g_part_mid[dkparts::kZones][3] = {};       // where each row's PART is on the gun, whatever zones.json moved the row to
+dkmove::Track g_near[dkparts::kZones];           // the gun in hand's "near-<row>" tracks
+std::atomic<bool> g_app_near{false};             // the app plays its zone's approach
+float g_app_near_dir[3] = {1.0f, 0.0f, 0.0f};    // from this side (the file's axes)
+int32_t g_near_zone = -1, g_near_by = 0, g_near_keyed = 0, g_shape_nodes[dkparts::kZones] = {1, 1, 1}, g_shape_anim = 0;
+float g_near_depth = 0.0f, g_near_off_shown[3] = {};
+uint32_t g_near_solves = 0, g_shape_asks = 0;
+bool g_near_turned = false;                      // the approach turned the free hand at the last solve (DockAxes)
+
+// Called with g_mu held: does the row ride a moving part (its animation zone's middle is then the part's)
+bool OnPart(int z) {
+  return z == dkparts::kSlide || (z == dkparts::kGrip && std::strcmp(g_eff_label[dkparts::kGrip], "pump") == 0);
+}
+// vr_gun_parts.cpp asks it for a zone with nodes (inside DockStep, g_mu held)
+bool ShapeHolds(int zone, const float local[3], const void*) {
+  ++g_shape_asks;
+  return dkshape::Holds(g_shape[zone].grip, local, g_units_per_m);
+}
 
 // ---- who asks (a test readout, 2026-11-29 /lm: both pistols were still drawn in the first run) ----
 struct Caller { uint32_t lr; uint32_t n[3]; };   // n: record A, record B, anything else
@@ -299,6 +324,20 @@ void RegisterVars() {
   bridge_var("moves.hand_right", BRIDGE_F32, &g_hand_off_shown[0], 0, "the move's whole shift of the hand (the part's travel and the keys), to the gun's right (world units)");
   bridge_var("moves.hand_back", BRIDGE_F32, &g_hand_off_shown[1], 0, "the same, back along the barrel");
   bridge_var("moves.hand_up", BRIDGE_F32, &g_hand_off_shown[2], 0, "the same, up the handle");
+  bridge_var("near.on", BRIDGE_I32, &g_near_on, 1, "1 = a free left hand coming onto a row is moved by that row's near-<row> keys, by how deep it is in the row's animation zone (DRK-039, step E)");
+  bridge_var("near.zone", BRIDGE_I32, &g_near_zone, 0, "the row the left hand is coming onto: 0 front grip, 1 slide, 2 well, -1 none");
+  bridge_var("near.by", BRIDGE_I32, &g_near_by, 0, "whose hand: 0 nobody, 1 the app's, 2 the real one");
+  bridge_var("near.keyed", BRIDGE_I32, &g_near_keyed, 0, "1 = that row has a near-<row> move in tracks.json");
+  bridge_var("near.depth", BRIDGE_F32, &g_near_depth, 0, "how far in the hand is: 0 at the shape's edge .. 1 at its middle");
+  bridge_var("near.solves", BRIDGE_U32, &g_near_solves, 0, "hand solves with the left hand coming onto a row");
+  bridge_var("near.off_right", BRIDGE_F32, &g_near_off_shown[0], 0, "where the approach put the hand from the shape's middle (the app's hand) or from its controller (the real one), to the gun's right (world units)");
+  bridge_var("near.off_back", BRIDGE_F32, &g_near_off_shown[1], 0, "the same, back along the barrel");
+  bridge_var("near.off_up", BRIDGE_F32, &g_near_off_shown[2], 0, "the same, up the handle");
+  bridge_var("shape.grip_nodes", BRIDGE_I32, &g_shape_nodes[dkparts::kGrip], 0, "the front grip zone's nodes from zones.json (1 = the plain sphere)");
+  bridge_var("shape.part_nodes", BRIDGE_I32, &g_shape_nodes[dkparts::kSlide], 0, "the slide / handle / bolt zone's nodes");
+  bridge_var("shape.well_nodes", BRIDGE_I32, &g_shape_nodes[dkparts::kWell], 0, "the magazine zone's nodes");
+  bridge_var("shape.anim", BRIDGE_I32, &g_shape_anim, 0, "which rows have a grip animation zone: bit 0 front grip, bit 1 slide, bit 2 well");
+  bridge_var("shape.asks", BRIDGE_U32, &g_shape_asks, 0, "times a zone with nodes was asked whether it holds the left controller");
   dkgunmodel::RegisterVars();   // 2026-12-02: the slide and the magazine seen (vr_gun_model.cpp)
   dkrounds::RegisterVars();
   dklend::RegisterVars();       // 2026-12-27: the left hand lent the gun's model (readouts must exist before the bridge starts)
@@ -422,6 +461,56 @@ void SetTrack(int which, const void* dkmove_track) {
   g_track[which] = *static_cast<const dkmove::Track*>(dkmove_track);
 }
 
+void ZoneShapes(int zone, const void* dkshape_row) {
+  if (zone < 0 || zone >= dkparts::kZones || dkshape_row == nullptr) return;
+  std::lock_guard<std::mutex> lock(g_mu);
+  g_shape[zone] = *static_cast<const dkshape::Row*>(dkshape_row);
+  g_shape_nodes[zone] = g_shape[zone].shaped ? static_cast<int32_t>(g_shape[zone].grip.nodes.size()) : 1;
+  g_shape_anim = (g_shape_anim & ~(1 << zone)) | (g_shape[zone].has_anim ? 1 << zone : 0);
+}
+
+void ShapeGet(int z, ShapeNow* out) {
+  std::lock_guard<std::mutex> lock(g_mu);
+  *out = ShapeNow{};
+  if (z < 0 || z >= dkparts::kZones) return;
+  const float u = g_units_per_m;
+  out->nodes = g_shape_nodes[z];
+  out->anim = g_shape[z].has_anim;
+  out->onpart = OnPart(z);
+  float from[3] = {0, 0, 0};
+  if (out->onpart) std::memcpy(from, g_part_mid[z], sizeof(from));
+  const float rows[3] = {g_eff.spot[z][0] - from[0], g_eff.spot[z][1] - from[1], g_eff.spot[z][2] - from[2]};
+  const evph::Vec3 at = dkshape::ToFile(rows, u);
+  out->at_m[0] = static_cast<float>(at.x);
+  out->at_m[1] = static_cast<float>(at.y);
+  out->at_m[2] = static_cast<float>(at.z);
+}
+
+void SetNearTrack(int zone, const void* dkmove_track) {
+  if (zone < 0 || zone >= dkparts::kZones || dkmove_track == nullptr) return;
+  std::lock_guard<std::mutex> lock(g_mu);
+  g_near[zone] = *static_cast<const dkmove::Track*>(dkmove_track);
+}
+
+void AppNear(bool on, const float dir_file[3]) {
+  std::lock_guard<std::mutex> lock(g_mu);
+  if (on && dir_file != nullptr) std::memcpy(g_app_near_dir, dir_file, sizeof(g_app_near_dir));
+  g_app_near.store(on, std::memory_order_relaxed);
+}
+
+int NearKeys(int zone, int* at, int max) {
+  if (zone < 0 || zone >= dkparts::kZones) return 0;
+  std::lock_guard<std::mutex> lock(g_mu);
+  int n = 0;
+  for (int i = 0; i < g_near[zone].n && n < max; ++i) at[n++] = static_cast<int>(std::lround(g_near[zone].keys[i].at));
+  return n;
+}
+
+void NearGet(NearNow* out) {
+  std::lock_guard<std::mutex> lock(g_mu);
+  *out = NearNow{g_near_zone, g_near_by, g_near_keyed == 1, g_near_depth};
+}
+
 namespace {
 // Called with g_mu held: the zone whose part racks on the gun in hand (the slide's, or a pump's front grip), or kNone.
 int RackZone() {
@@ -455,7 +544,7 @@ void PartGet(PartNow* out) {
   out->ok = g_part_which == kMoveRack || g_part_which == kMoveMag;
   out->joint = !out->ok ? "" : g_part_which == kMoveMag ? "magazine" : RackJoint(g_part_zone);
   out->p = g_part_p;
-  out->by = g_part_by;
+  out->by = g_part_which == kMoveNear && g_part_by == 2 ? 0 : g_part_by;   // a real hand coming onto a row pulls no part
   out->step = g_part_step;
   out->steps = g_part_steps;
 }
@@ -498,6 +587,10 @@ bool DockStep(bool gun_held, uint32_t serial, const float right_pt[3], const flo
   in.grip = g_dock_on == 1 && g_one == 1 && grip_held && !app_switch;
   in.trigger = in.grip && g_lt.load(std::memory_order_relaxed) > kTriggerClosed;
   in.gun = gun_held;
+  // 2027-01-01 (step E): a row with nodes is asked by its shape; a row with none by its reach, as always
+  for (int z = 0; z < dkparts::kZones; ++z)
+    if (g_shape[z].shaped) in.shaped |= 1u << z;
+  in.holds = &ShapeHolds;
   // 2026-11-30 (Tefa: the magazine from the left hip): with a magazine in hand only the well catches; without one
   // the well does not (it would sit 2.5 units from the front grip's spot and take the support hand's place).
   in.magazine = dkreload::MagazineInHand();   // 2026-12-02: it goes into the well by itself, no left trigger
@@ -525,6 +618,8 @@ bool DockStep(bool gun_held, uint32_t serial, const float right_pt[3], const flo
   // where its parts are, carried by where the game draws it (its own zones.json entry still wins). A gun not in the
   // table, or one whose place in the hand did not come out sane: everything exactly as before.
   dktwo::Settings tw = g_two;
+  float part_mid[dkparts::kZones][3];   // 2027-01-01 (step E): each row's place BEFORE zones.json's own entry: where its part is
+  std::memcpy(part_mid, kBuiltIn.spot, sizeof(part_mid));
   dkgt::Rel rel;                // where the gun's model sits in the hand (the magazine's move below reads it too)
   bool rel_sane = false;
   {
@@ -549,9 +644,11 @@ bool DockStep(bool gun_held, uint32_t serial, const float right_pt[3], const flo
       if (g != nullptr && g->hand_space && g->zone[z].on && g->zone[z].r > 0.0f) {
         if (!g_own_spot[z]) std::memcpy(s.spot[z], g->zone[z].at, sizeof(s.spot[z]));
         if (!g_own_r[z]) s.reach[z] = g->zone[z].r;
+        std::memcpy(part_mid[z], g->zone[z].at, sizeof(part_mid[z]));
       }
       if (!g_placed || !g->zone[z].on) continue;
       dkgt::ToHand(rel, g->zone[z].at, g_model_spot[z]);
+      std::memcpy(part_mid[z], g_model_spot[z], sizeof(part_mid[z]));
       g_model_r[z] = g->zone[z].r;
       if (!g_own_spot[z]) std::memcpy(s.spot[z], g_model_spot[z], sizeof(s.spot[z]));
       if (!g_own_r[z]) s.reach[z] = g->zone[z].r;
@@ -575,6 +672,7 @@ bool DockStep(bool gun_held, uint32_t serial, const float right_pt[3], const flo
     if (!g_placed) in.off |= (1u << dkparts::kSlide) | (1u << dkparts::kWell);
   }
   g_eff = s;
+  std::memcpy(g_part_mid, part_mid, sizeof(g_part_mid));
   // the right controller this solve placed the gun from: the draw learns the model's place in the hand from it
   {
     for (int i = 0; i < 3; ++i) {
@@ -590,7 +688,7 @@ bool DockStep(bool gun_held, uint32_t serial, const float right_pt[3], const flo
   // 2026-12-26 (DRK-069): shells, a clip or loose rounds in the left hand: in the gun the moment the hand is within the
   // loading zone's reach (once per entry)
   {
-    const bool loose_in = gun_held && g_eff_live[dkparts::kWell] && o.dist[dkparts::kWell] <= s.reach[dkparts::kWell] && dkreload::LooseAmmoInHand();
+    const bool loose_in = gun_held && g_eff_live[dkparts::kWell] && o.inside[dkparts::kWell] && dkreload::LooseAmmoInHand();   // 2027-01-01: its nodes when it has them
     if (loose_in && !g_loose_was_in) {
       dkreload::Seated();
       ++g_reach_seats;
@@ -715,6 +813,79 @@ bool DockStep(bool gun_held, uint32_t serial, const float right_pt[3], const flo
     g_key_turn_shown = 2.0f * std::acos(std::fmin(std::fabs(q[3]), 1.0f)) * 57.29578f;
     ++g_move_solves;
   }
+  // 2027-01-01 (DRK-039, step E): THE GRIP ANIMATION ZONE. A left hand that is NOT docked, coming onto a row. This runs after the
+  // dock and the part's move (neither has this hand: it is free) and is the LAST thing that places it. Measured: the left
+  // controller's point as the dock took it (in.left_pt), never the hand this step shifts.
+  int near_zone = -1, near_by = 0, near_steps = dkmove::kDefaultSteps;
+  float near_depth = 0.0f, near_frame = 0.0f, near_off[3] = {0, 0, 0};
+  bool near_keyed = false, near_turned = false;
+  if (g_near_on == 1 && gun_held && !docked && which < 0) {
+    const float lock_back = in.slide_locked ? dkparts::kLockShare * s.travel : 0.0f;
+    dkshape::Near rows[dkparts::kZones];
+    for (int z = 0; z < dkparts::kZones; ++z) {
+      const bool anim = g_shape[z].has_anim;
+      if (!anim && !g_shape[z].shaped && g_plain_r[z] != s.reach[z]) {
+        g_plain[z] = evph::Ball(s.reach[z] / g_units_per_m);
+        g_plain_r[z] = s.reach[z];
+      }
+      rows[z].on = g_eff_live[z] && (in.off >> z & 1u) == 0u;
+      rows[z].shape = anim ? &g_shape[z].anim : g_shape[z].shaped ? &g_shape[z].grip : &g_plain[z];
+      const float* mid = anim && OnPart(z) ? part_mid[z] : s.spot[z];
+      for (int k = 0; k < 3; ++k) rows[z].mid[k] = mid[k];
+      if (z == dkparts::kSlide) rows[z].mid[dkparts::kBack] += lock_back;
+    }
+    const bool app_near = app && g_app_near.load(std::memory_order_relaxed) && rows[app_zone].on;
+    if (app_near) {
+      near_zone = app_zone;
+      near_by = 1;
+      near_keyed = g_near[near_zone].ok;
+      near_steps = near_keyed ? g_near[near_zone].steps : dkmove::kDefaultSteps;
+      near_frame = std::fmin(std::fmax(g_app_step.load(std::memory_order_relaxed), 0.0f), static_cast<float>(near_steps));
+      near_depth = near_frame / static_cast<float>(near_steps);
+      dkshape::Walk(*rows[near_zone].shape, g_app_near_dir, near_depth, g_units_per_m, near_off);
+      for (int i = 0; i < 3; ++i) {
+        hand_pt[i] = right_pt[i];
+        for (int k = 0; k < 3; ++k) hand_pt[i] += (rows[near_zone].mid[k] + near_off[k]) * right_ax[k][i];
+      }
+    } else if (!app) {
+      float hand[3];
+      for (int k = 0; k < 3; ++k)
+        hand[k] = (in.left_pt[0] - right_pt[0]) * right_ax[k][0] + (in.left_pt[1] - right_pt[1]) * right_ax[k][1] + (in.left_pt[2] - right_pt[2]) * right_ax[k][2];
+      near_zone = dkshape::Coming(rows, dkparts::kZones, hand, g_units_per_m, &near_depth);
+      if (near_zone >= 0) {
+        near_by = 2;
+        near_keyed = g_near[near_zone].ok;
+        near_steps = near_keyed ? g_near[near_zone].steps : dkmove::kDefaultSteps;
+        near_frame = near_depth * static_cast<float>(near_steps);
+      }
+    }
+    if (near_zone >= 0 && near_keyed) {   // the row's keys at that frame shift and turn the drawn hand; none: nothing moves
+      float key_m[3], q[4], key_rows[3];
+      dkmove::At(g_near[near_zone], near_frame, key_m, q);
+      dkmove::ToRows(key_m, g_units_per_m, key_rows);
+      for (int i = 0; i < 3; ++i)
+        for (int k = 0; k < 3; ++k) hand_pt[i] += key_rows[k] * right_ax[k][i];
+      float turned[3][3];
+      dkmove::TurnRows(q, right_ax, hand_ax, turned);
+      std::memcpy(hand_ax, turned, sizeof(hand_ax));
+      near_turned = true;
+      if (near_by == 2) std::memcpy(near_off, key_rows, sizeof(near_off));
+      else for (int k = 0; k < 3; ++k) near_off[k] += key_rows[k];
+    }
+    if (near_zone >= 0) ++g_near_solves;
+  }
+  if (near_zone != g_near_zone || near_by != g_near_by)
+    REXGPU_INFO("[NEAR] {}", near_zone < 0 ? std::string("the left hand is coming onto no row")
+                                           : std::string(near_by == 1 ? "the app walks its hand onto " : "the left hand is coming onto ") + dkparts::ZoneKey(near_zone) +
+                                                 (g_shape[near_zone].has_anim ? " (its animation zone" : g_shape[near_zone].shaped ? " (its grip zone's nodes" : " (its reach") +
+                                                 (near_keyed ? ", keys in tracks.json)" : ", no keys: nothing moves)"));
+  g_near_zone = near_zone;
+  g_near_by = near_by;
+  g_near_keyed = near_keyed ? 1 : 0;
+  g_near_depth = near_depth;
+  g_near_turned = near_turned;
+  for (int k = 0; k < 3; ++k) g_near_off_shown[k] = near_off[k];
+  if (g_part_which == kMoveNear) { g_part_which = -1; g_part_by = 0; }   // the approach is no part's move: said by [NEAR] above
   if (which != g_part_which || by != g_part_by)
     REXGPU_INFO("[MOVE] {} (the hand on {}, {} keys, {} frames)",
                 which < 0 ? "no move now" : by == 1 ? (which == kMoveRack ? "the app plays the rack" : which == kMoveMag ? "the app plays the magazine's pull" : "the app's hold key")
@@ -727,6 +898,13 @@ bool DockStep(bool gun_held, uint32_t serial, const float right_pt[3], const flo
   g_part_p = p;
   g_part_step = frame;
   g_part_steps = steps;
+  if (which < 0 && near_zone >= 0 && (near_keyed || near_by == 1)) {   // the approach as a move the finger keys can follow (no part pulled)
+    g_part_which = kMoveNear;
+    g_part_by = near_by;
+    g_part_zone = near_zone;
+    g_part_step = near_frame;
+    g_part_steps = near_steps;
+  }
   g_back_shown = slide_back;
   dkgunmodel::NoteParts(gun_held ? slide_back : 0.0f, o.well_in);
   dkgunmodel::NoteMagMove(mag_move, mag_off);
@@ -737,7 +915,7 @@ bool DockStep(bool gun_held, uint32_t serial, const float right_pt[3], const flo
     left_pt[i] = hand_pt[i];
     for (int j = 0; j < 3; ++j) g_dock_ax[i][j] = hand_ax[i][j];
   }
-  return docked;
+  return docked || near_by == 1;   // the app's walking hand is held in place like a docked one (nothing pushes it off its line)
 }
 
 void NoteHeldItem(uint32_t vtable, uint32_t cls, uint32_t number) {
@@ -792,7 +970,7 @@ bool IsPlayersRecord(uint8_t* base, uint32_t record) {
 
 bool DockAxes(float out[3][3]) {
   std::lock_guard<std::mutex> lock(g_mu);
-  if (!g_docked) return false;
+  if (!g_docked && !g_near_turned) return false;   // 2027-01-01: or a free hand turned by its approach's keys
   for (int i = 0; i < 3; ++i)
     for (int j = 0; j < 3; ++j) out[i][j] = g_dock_ax[i][j];
   return true;
