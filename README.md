@@ -12,7 +12,7 @@ port: we built our own, with the open ReXGlue toolkit and files from a disc we o
 ## Where it stands
 
 <!-- where it stands: copied by Lanes from the front page's row; change the row, not this line -->
-**Newest (2026-12-31):** Runs in the headset with your own hands, guns and holsters. Standing still you can look round at the Darkness snakes; while walking they follow your view. Every gun reloads by hand with the magazine showing in the left hand, ten holster slots take any gun you carry, holding B opens the gun wheel and the long guns aim from both hands. Newest (port b153, checked on the pretend headset, still to be worn): the processor rests while the game waits, so the mansion no longer keeps it at its heat limit, at the same frame rate; before that the busy Chinatown street went from 46 to 65 pictures a second, and the gun kicks back in the hand.
+**Newest (2027-01-01):** Runs in the headset with your own hands, guns and holsters. Every gun reloads by hand with the magazine showing in the left hand, ten holster slots take any gun you carry, holding B opens the gun wheel and the long guns aim from both hands. Port b153 (pretend headset, still to be worn): the processor rests while the game waits, so the mansion no longer keeps it at its heat limit; before that the busy Chinatown street went from 46 to 65 pictures a second. Newest: the graphics card's time in that street is measured pass by pass (pixel count spread over about fifteen lights); shading the outer picture more coarsely was built and saves too little, about 6 percent, so it stays off.
 <!-- /where it stands -->
 
 ## What is here
