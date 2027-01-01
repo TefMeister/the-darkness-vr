@@ -59,7 +59,7 @@ OWN copy of the link (nothing of Enhanced VR Presence's `gamehalf/` but the one 
 
 - `[verified-numerically 2027-01-01]` `tests/zone_shapes`, 55 checks; all 36 of the port's number tests pass. Today's sum (distance to the
   middle against the reach) is written out again and held against the dock, against the lifted maths (one ball of the reach), and against
-  the dock with that ball handed over as nodes, at 14,978 points on the three zones: the same verdict at every one.
+  the dock with that ball handed over as nodes, at 14,930 points on the three zones: the same verdict at every one.
 - `[compile-verified 2027-01-01]` the game program builds, errorlevel 0. Test copy `build-test-b156` = b155 with only
   `darknessrecomp.exe` changed (66f07900ab10); saved as `DRK-039/v0.1.0-b094`; NOT installed (the Desktop icon stays on b153).
 - `[verified-live 2027-01-01, pretend headset, NY3_Mansion, the 1911, n=2 full passes]` `dk_shapes.py` 33 of 33: the six keys per row;
