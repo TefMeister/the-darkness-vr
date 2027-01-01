@@ -17,8 +17,8 @@
 //   fx.voice_force 1                 testing: holds the "rising" flag up, so the effect can be measured anywhere
 //   fx.voice_off 1 (the default)     the game's effect is not drawn: for the length of the screen pass the amount and the
 //                                    two flag bits read 0, then they are put back (the game's own state is not changed)
-//   veil.on  -1 = our dark frame shows while the game's effect is switched off and the amount is above 0 (the default),
-//             0 = never, 1 = always (to look at it)
+//   veil.on  -1 = our dark frame shows while the game's effect is switched off and the amount is above 0 (the default until b158),
+//             0 = never (the default since b159), 1 = always (to look at it)
 //   veil.dist / veil.tangent / veil.from / veil.roll / veil.roll_s / veil.breath   where it hangs and how it moves
 // The frame is SDK patch 29's second picture, fixed to the head (rex_xr_veil): a tunnel with a completely black rim that
 // closes in from outside the view while barbed tentacles grow out of the black, over veil.in_s; it pulls back over
@@ -75,7 +75,7 @@ int32_t g_force = 0;
 float g_seen = 0.0f;
 uint32_t g_flags_seen = 0, g_ticks = 0, g_hidden_draws = 0, g_rises = 0;
 
-int32_t g_veil_on = -1;
+int32_t g_veil_on = 0;    // 0 since Tefa wore b158 (2027-01-01): "no effect at all", a frame that follows the head does not look good; -1 = the old way
 float g_in_s = 2.5f, g_out_s = 0.6f;       // Tefa 2027-01-01: "gradually close in ... pull back quicky but smoothly"
 float g_dist = 2.0f, g_tangent = 1.45f, g_from = 1.9f, g_roll = 3.0f, g_roll_s = 11.0f, g_breath = 0.02f;
 dkveil::Look g_look;
