@@ -5,4 +5,9 @@ namespace dklayer {
 
 void RegisterVars();
 
+// SDK patch 27 (DRK-103): is the outer part of the picture shaded more coarsely right now, and the bit dk_draw_ndc
+// answers with for a draw of the scene.
+bool Foveate();
+constexpr int kSceneDraw = 2;
+
 }  // namespace dklayer

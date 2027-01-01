@@ -42,6 +42,7 @@ extern "C" {
 #include <cmath>
 
 #include "vr_hud_anchor.h"
+#include "vr_layer.h"
 #include "vr_wide_view.h"
 
 namespace dkvp { bool PairOfSwap(uint64_t swap_index, uint32_t* pair); }   // vr_viewport_probe.cpp
@@ -203,7 +204,10 @@ void RegisterVars() {
 extern "C" __declspec(dllexport) int dk_draw_ndc(uint64_t vs, uint64_t ps, uint32_t vte, uint32_t depth, uint32_t color,
                                                 float* ndc_scale, float* ndc_offset) {
   dkhudd::RegisterVars();
-  int moved = 0;
+  // SDK patch 27 (DRK-103): a draw of the scene, up to and with the frame's last post draw, may be shaded more
+  // coarsely toward the picture's edge; the HUD after it, menus and films never. g_after_post is only written on
+  // this thread.
+  int moved = dklayer::Foveate() && !g_after_post && dkview::InLevelNow() ? dklayer::kSceneDraw : 0;
   const bool is_post = vs == kPostVs && ps == kPostPs;
   if (g_panel == 1 && !is_post && vte != kScreenSpaceVte && dkview::InLevelNow()) {
     PairHud h{};
@@ -236,7 +240,7 @@ extern "C" __declspec(dllexport) int dk_draw_ndc(uint64_t vs, uint64_t ps, uint3
       }
       ++g_hud_draws;
       g_shown_off_yaw = dyaw;
-      moved = 1;
+      moved |= 1;
     }
   }
   if (is_post) {   // after the panel's check, so the post draw itself is never taken for the HUD
@@ -265,5 +269,5 @@ extern "C" __declspec(dllexport) int dk_draw_ndc(uint64_t vs, uint64_t ps, uint3
     ndc_offset[i] *= kTestScale;
   }
   ++g_tested;
-  return 1;
+  return moved | 1;
 }
