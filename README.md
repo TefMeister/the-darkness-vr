@@ -12,7 +12,7 @@ port: we built our own, with the open ReXGlue toolkit and files from a disc we o
 ## Where it stands
 
 <!-- where it stands: copied by Lanes from the front page's row; change the row, not this line -->
-**Newest (2027-01-01):** Runs in the headset with your own hands, guns and holsters. Every gun reloads by hand with the magazine showing in the left hand, ten holster slots take any gun you carry, holding B opens the gun wheel and the long guns aim from both hands. Port b153 (pretend headset, still to be worn): the processor rests while the game waits, so the mansion no longer keeps it at its heat limit; before that the busy Chinatown street went from 46 to 65 pictures a second. Newest test copy, not worn: while the Darkness speaks, a black tunnel closes in with barbed tentacles growing from its rim, in place of the game's costly screen effect; a measured cure for the hot processor waits for a yes.
+**Newest (2027-01-01):** Runs in the headset with your own hands, guns and holsters. Every gun reloads by hand with the magazine showing in the left hand, ten holster slots take any gun you carry, holding B opens the gun wheel and the long guns aim from both hands. Port b153 (pretend headset, still to be worn): the processor rests while the game waits, so the mansion no longer keeps it at its heat limit; before that the busy Chinatown street went from 46 to 65 pictures a second. Newest, b158, not worn yet: while the Darkness speaks, a black tunnel closes in with barbed tentacles growing from its rim, in place of the game's costly screen effect; and the start keeps the processor cooler while the game is up.
 <!-- /where it stands -->
 
 ## What is here
