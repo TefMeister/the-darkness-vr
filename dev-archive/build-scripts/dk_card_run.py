@@ -23,6 +23,9 @@ import dk_kick as K  # noqa: E402
 import dk_passes  # noqa: E402
 
 RATE_VAR = "fingers.frames"   # the hands are worked out once per eye
+LEVEL_WAIT_S = 30            # how long to wait for the game to be in a level
+BETWEEN_S = 1.0              # a breath between two recordings
+ROUNDS, FRAMES, RATE_S = 3, 8, 6.0   # the defaults: rounds, frames a recording, seconds a rate reading
 
 
 def rate(secs):
@@ -57,10 +60,10 @@ def main(argv):
     if len(argv) < 3:
         sys.exit(__doc__)
     path, tag = argv[1], argv[2]
-    rounds = int(argv[argv.index("--rounds") + 1]) if "--rounds" in argv else 3
-    frames = int(argv[argv.index("--frames") + 1]) if "--frames" in argv else 8
-    secs = float(argv[argv.index("--rate") + 1]) if "--rate" in argv else 6.0
-    K.in_level(30)
+    rounds = int(argv[argv.index("--rounds") + 1]) if "--rounds" in argv else ROUNDS
+    frames = int(argv[argv.index("--frames") + 1]) if "--frames" in argv else FRAMES
+    secs = float(argv[argv.index("--rate") + 1]) if "--rate" in argv else RATE_S
+    K.in_level(LEVEL_WAIT_S)
     K.hang_up()
     rates = [rate(secs)]
     thread = {"off": [], "lean": [], "full": []}
@@ -74,7 +77,7 @@ def main(argv):
                 card[name] += dk_card.frame_ms(dk_card.card_path_of(ledger))[1]
             if mode == 2:
                 last_full = ledger
-            time.sleep(1.0)
+            time.sleep(BETWEEN_S)
         rates.append(rate(secs))
     print("%s: eye pairs a second, before and after each round: %s" % (tag, " ".join("%.1f" % x for x in rates)))
     print("the drawing thread, ms a frame:  off %.3f (n=%d)   lean %.3f   full %.3f   -> full stamps cost it %+.3f ms"
