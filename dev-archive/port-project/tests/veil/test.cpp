@@ -52,6 +52,16 @@ int main(int argc, char** argv) {
     Check(std::fabs(ScaleFor(1.0f, 1.7f) - 1.0f) < 1e-5f && std::fabs(ScaleFor(0.0f, 1.7f) - 1.7f) < 1e-5f, "it comes in from 1.7 times its size to its own");
     Check(ScaleFor(0.5f, 1.7f) < 1.35f, "and most of the way in by half the fade");
   }
+  {  // the frame's own fade
+    float v = 0.0f;
+    int steps = 0;
+    while (v < 1.0f && steps < 1000) { v = Ease(v, true, 1.0f / 90.0f, 0.6f, 1.0f); ++steps; }
+    Check(steps >= 53 && steps <= 55, "it comes in over 0.6 s");
+    steps = 0;
+    while (v > 0.0f && steps < 1000) { v = Ease(v, false, 1.0f / 90.0f, 0.6f, 1.0f); ++steps; }
+    Check(steps >= 89 && steps <= 91, "and goes over 1 s");
+    Check(Ease(0.5f, true, 0.0f, 0.6f, 1.0f) == 0.5f && Ease(1.0f, true, 1.0f, 0.6f, 1.0f) == 1.0f && Ease(0.0f, false, 1.0f, 0.6f, 1.0f) == 0.0f, "no time = no change, and it never leaves 0 to 1");
+  }
   const int side = 512;
   Look look;
   std::vector<float> cov;

@@ -45,6 +45,15 @@ inline float ScaleFor(float amount, float from) {
   return from + (1.0f - from) * e;
 }
 
+// The frame's own strength, moved toward shown (up) or hidden over in_s / out_s seconds. The game's amount follows
+// the voice's loudness and drops to nothing between words [measured 2027-01-01], so the frame does not follow it:
+// it comes in once, stays for the speech, and goes once.
+inline float Ease(float shown, bool up, float dt, float in_s, float out_s) {
+  const float step = dt / ((up ? in_s : out_s) > 0.01f ? (up ? in_s : out_s) : 0.01f);
+  const float v = up ? shown + step : shown - step;
+  return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v;
+}
+
 namespace detail {
 inline float Clamp01(float v) { return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v; }
 inline float Smooth(float a, float b, float x) {

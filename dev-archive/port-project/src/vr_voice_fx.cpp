@@ -15,7 +15,7 @@
 // WHAT THIS FILE DOES
 //   fx.voice_seen / fx.voice_flags   the game's amount and flags, as the game left them on the last tick
 //   fx.voice_force 1                 testing: holds the "rising" flag up, so the effect can be measured anywhere
-//   fx.voice_off 1                   the game's effect is not drawn: for the length of the screen pass the amount and the
+//   fx.voice_off 1 (the default)     the game's effect is not drawn: for the length of the screen pass the amount and the
 //                                    two flag bits read 0, then they are put back (the game's own state is not changed)
 //   veil.on  -1 = our dark frame shows while the game's effect is switched off and the amount is above 0 (the default),
 //             0 = never, 1 = always (to look at it)
@@ -59,6 +59,8 @@ constexpr int kSide = 512;                 // the frame's picture, pixels each w
 constexpr double kFreshS = 0.5;            // a tick older than this: the client data is not trusted any more
 constexpr double kStaleHideS = 0.4;        // no screen pass for this long: the frame is taken down (menus, loading)
 constexpr int kWatchMs = 100;
+constexpr double kVeilStepS = 0.004;     // the screen pass runs many times a frame [measured 2027-01-01: about 2,500 a second]; the frame is placed this often
+constexpr double kVeilHoldS = 0.6;       // the frame stays this long after the amount was last above 0 (between words)
 constexpr uint32_t kLogLimit = 12u;
 
 int32_t FromEnv(const char* name, int32_t otherwise) {
@@ -66,19 +68,51 @@ int32_t FromEnv(const char* name, int32_t otherwise) {
   return e && e[0] ? std::atoi(e) : otherwise;
 }
 
-int32_t g_off = FromEnv("DK_VR_VOICE_OFF", 0);
+int32_t g_off = FromEnv("DK_VR_VOICE_OFF", 1);   // on since the measurement of 2027-01-01 (72 against 63 eye pairs a second); 0 = the game's own effect
 int32_t g_force = 0;
 float g_seen = 0.0f;
 uint32_t g_flags_seen = 0, g_ticks = 0, g_hidden_draws = 0, g_rises = 0;
 
 int32_t g_veil_on = -1;
-float g_dist = 2.0f, g_tangent = 1.8f, g_from = 1.7f, g_roll = 3.0f, g_roll_s = 11.0f, g_breath = 0.02f;
+float g_in_s = 0.6f, g_out_s = 1.0f;
+float g_dist = 2.0f, g_tangent = 1.45f, g_from = 1.7f, g_roll = 3.0f, g_roll_s = 11.0f, g_breath = 0.02f;
 uint32_t g_uploads = 0, g_refused = 0;
 int32_t g_level = 0;
 
-std::atomic<uint32_t> g_cd{0};
-std::atomic<double> g_tick_at{0.0}, g_frame_at{0.0};
-std::atomic<bool> g_forced_bit{false};
+// The tick runs for more than one client data in turn (two seen in NY1_Chinatown [measured 2027-01-01]: the amount
+// showed on one and not the other), so each is kept with its own last reading.
+constexpr int kSlots = 4;
+struct Slot {
+  std::atomic<uint32_t> cd{0};
+  std::atomic<double> at{0.0};
+  std::atomic<float> amount{0.0f};
+  std::atomic<uint32_t> flags{0};
+};
+Slot g_slots[kSlots];
+std::atomic<double> g_frame_at{0.0};
+std::atomic<int> g_release_ticks{0};       // after fx.voice_force went back to 0: ticks left on which the flag is cleared
+constexpr int kReleaseTicks = 16;
+std::atomic<uint32_t> g_pass_calls{0};     // screen passes so far (the speech's own rate reading, Watch)
+float g_rate_before = 0.0f, g_rate_during = 0.0f, g_spoke_s = 0.0f;
+uint32_t g_spoken = 0;
+constexpr int kRing = 30;                  // 3 s of 100 ms samples before a speech
+constexpr double kSpeechGapS = 0.6;        // the voice's loudness drops to nothing between words: still one speech
+
+// The largest amount over the client datas that ticked lately, and the flags that go with it.
+float SeenNow(double t, uint32_t* flags) {
+  float best = 0.0f;
+  uint32_t f = 0;
+  for (Slot& s : g_slots) {
+    if (s.cd.load() == 0u || t - s.at.load() > kFreshS) continue;
+    const float a = s.amount.load();
+    if (a >= best) {
+      best = a;
+      f = s.flags.load();
+    }
+  }
+  if (flags) *flags = f;
+  return best;
+}
 std::mutex g_veil_mu;
 bool g_veil_up = false;
 
@@ -126,12 +160,19 @@ void VeilFrame(float amount) {
   static std::vector<uint8_t> px;
   static dkveil::Look look;
   std::lock_guard<std::mutex> lock(g_veil_mu);
-  const bool want = g_veil_on == 1 || (g_veil_on == -1 && g_off == 1 && amount > 0.001f);
-  if (!want) {
+  static double heard_at = 0.0, stepped_at = 0.0;
+  static float shown = 0.0f;
+  const double t = Now();
+  if (amount > 0.001f) heard_at = t;
+  const bool up = g_veil_on == 1 || (g_veil_on == -1 && g_off == 1 && heard_at > 0.0 && t - heard_at < kVeilHoldS);
+  const float dt = stepped_at > 0.0 && t - stepped_at < 0.25 ? static_cast<float>(t - stepped_at) : 0.0f;
+  stepped_at = t;
+  shown = g_veil_on == 0 ? 0.0f : dkveil::Ease(shown, up, dt, g_in_s, g_out_s);
+  if (!up && !(shown > 0.0f)) {
     HideLocked();
     return;
   }
-  const float a = g_veil_on == 1 ? 1.0f : amount;
+  const float a = shown;
   const int level = dkveil::LevelFor(a);
   const uint8_t* fresh = nullptr;
   if (level != g_level) {
@@ -141,7 +182,6 @@ void VeilFrame(float amount) {
     g_level = level;
     ++g_uploads;
   }
-  const double t = Now();
   const float roll = g_roll_s > 0.1f ? g_roll * std::sin(static_cast<float>(std::fmod(t, g_roll_s) / g_roll_s) * 2.0f * dkveil::kPi) : 0.0f;
   const float breath_s = g_roll_s > 0.1f ? g_roll_s * 0.37f : 4.0f;
   const float breath = 1.0f + g_breath * std::sin(static_cast<float>(std::fmod(t, breath_s) / breath_s) * 2.0f * dkveil::kPi);
@@ -152,13 +192,60 @@ void VeilFrame(float amount) {
 }
 
 // Menus and loading screens run no screen pass: a frame left up would stay. Taken down when the passes stop.
+// It also reads what a REAL speech does to the rate (nothing forced): screen passes a second in the 3 s before it
+// against during it. The passes per frame stay the same, so the two numbers compare as frames do.
 void Watch() {
+  uint32_t ring[kRing] = {};
+  int ring_at = 0, ring_n = 0;
+  uint32_t last_calls = g_pass_calls.load(), during_calls = 0, logged = 0;
+  double last_t = Now(), speech_from = 0.0, speech_last = 0.0, during_s = 0.0;
+  float before = 0.0f;
+  bool speaking = false;
   for (;;) {
     std::this_thread::sleep_for(std::chrono::milliseconds(kWatchMs));
+    const double t = Now();
     const double at = g_frame_at.load();
-    if (at > 0.0 && Now() - at > kStaleHideS) {
+    if (at > 0.0 && t - at > kStaleHideS) {
       std::lock_guard<std::mutex> lock(g_veil_mu);
       HideLocked();
+    }
+    const uint32_t calls = g_pass_calls.load(), step = calls - last_calls;
+    const double dt = t - last_t;
+    last_calls = calls;
+    last_t = t;
+    uint32_t flags = 0;
+    const float amount = SeenNow(t, &flags);
+    const bool voiced = g_force == 0 && amount > 0.001f && (flags & kFlagHold) != 0u;
+    if (voiced) speech_last = t;
+    if (!speaking && voiced) {
+      speaking = true;
+      speech_from = t;
+      during_calls = 0;
+      during_s = 0.0;
+      uint32_t sum = 0;
+      for (int i = 0; i < ring_n; ++i) sum += ring[i];
+      before = ring_n > 0 ? static_cast<float>(sum / (ring_n * kWatchMs * 0.001)) : 0.0f;
+    }
+    if (speaking) {
+      during_calls += step;
+      during_s += dt;
+      if (t - speech_last > kSpeechGapS) {
+        speaking = false;
+        g_rate_before = before;
+        g_rate_during = during_s > 0.0 ? static_cast<float>(during_calls / during_s) : 0.0f;
+        g_spoke_s = static_cast<float>(speech_last - speech_from);
+        ++g_spoken;
+        if (logged < kLogLimit * 2u) {
+          ++logged;
+          REXGPU_INFO("[VOICE] a speech of {:.1f} s: screen passes a second {:.0f} in the 3 s before, {:.0f} during (off={} veil={})",
+                      g_spoke_s, g_rate_before, g_rate_during, g_off, g_veil_on);
+        }
+        ring_n = 0;
+      }
+    } else {
+      ring[ring_at] = step;
+      ring_at = (ring_at + 1) % kRing;
+      if (ring_n < kRing) ++ring_n;
     }
   }
 }
@@ -170,17 +257,23 @@ namespace dkvoice {
 void RegisterVars() {
   static std::atomic<bool> done{false};
   if (done.exchange(true)) return;
-  bridge_var("fx.voice_off", BRIDGE_I32, &g_off, 1, "the Darkness speaking: 1 = the game's own screen effect is not drawn (DK_VR_VOICE_OFF at the start)");
+  bridge_var("fx.voice_off", BRIDGE_I32, &g_off, 1, "the Darkness speaking: 1 = the game's own screen effect is not drawn (the default; DK_VR_VOICE_OFF=0 starts with the game's own)");
   bridge_var("fx.voice_force", BRIDGE_I32, &g_force, 1, "testing: 1 = hold the game's 'rising' flag up, so the effect comes on anywhere");
   bridge_var("fx.voice_seen", BRIDGE_F32, &g_seen, 0, "the game's own amount of the effect after the last tick, 0 to 1");
   bridge_var("fx.voice_flags", BRIDGE_U32, &g_flags_seen, 0, "the game's flag byte beside it: bit 1 = rising, bit 0 = holding");
   bridge_var("fx.voice_ticks", BRIDGE_U32, &g_ticks, 0, "game ticks the amount was read on");
   bridge_var("fx.voice_rises", BRIDGE_U32, &g_rises, 0, "times the amount left 0 by the game's own doing or ours");
   bridge_var("fx.voice_hidden", BRIDGE_U32, &g_hidden_draws, 0, "screen passes drawn with the effect hidden");
+  bridge_var("fx.voice_spoken", BRIDGE_U32, &g_spoken, 0, "speeches of the game's own (nothing forced) that ended so far");
+  bridge_var("fx.voice_spoke_s", BRIDGE_F32, &g_spoke_s, 0, "the last one's length, seconds");
+  bridge_var("fx.voice_rate_before", BRIDGE_F32, &g_rate_before, 0, "screen passes a second in the 3 s before the last speech");
+  bridge_var("fx.voice_rate_during", BRIDGE_F32, &g_rate_during, 0, "and during it");
   bridge_var("veil.on", BRIDGE_I32, &g_veil_on, 1, "our dark frame: -1 = while the game's effect is off and would show, 0 = never, 1 = always");
   bridge_var("veil.level", BRIDGE_I32, &g_level, 0, "its strength now, 0 (hidden) to 8");
   bridge_var("veil.uploads", BRIDGE_U32, &g_uploads, 0, "times its picture was drawn again (only the fade does that)");
   bridge_var("veil.refused", BRIDGE_U32, &g_refused, 0, "times the drawing layer did not take it");
+  bridge_var("veil.in_s", BRIDGE_F32, &g_in_s, 1, "seconds it takes to come in");
+  bridge_var("veil.out_s", BRIDGE_F32, &g_out_s, 1, "seconds it takes to go");
   bridge_var("veil.dist", BRIDGE_F32, &g_dist, 1, "how far ahead of the eyes it hangs, metres");
   bridge_var("veil.tangent", BRIDGE_F32, &g_tangent, 1, "how far out its edge lies (tan of the angle from straight ahead); smaller = the frame closes in");
   bridge_var("veil.from", BRIDGE_F32, &g_from, 1, "it comes in from this many times its size while it fades in");
@@ -193,7 +286,7 @@ void RegisterVars() {
 
 }  // namespace dkvoice
 
-// The tick: r3 = the player's client data.
+// The tick: r3 = a player's client data.
 REX_HOOK_RAW(sub_821A65D8) {
   const uint32_t cd = ctx.r3.u32;
   dkvoice::RegisterVars();
@@ -201,8 +294,9 @@ REX_HOOK_RAW(sub_821A65D8) {
     const uint32_t flags = REX_LOAD_U8(cd + kCdVoiceFlags);
     if (g_force == 1) {
       REX_STORE_U8(cd + kCdVoiceFlags, static_cast<uint8_t>(flags | kFlagRise));
-      g_forced_bit = true;
-    } else if (g_forced_bit.exchange(false)) {
+      g_release_ticks = kReleaseTicks;
+    } else if (g_release_ticks.load() > 0) {   // every client data gets its turn to have the flag taken off again
+      --g_release_ticks;
       REX_STORE_U8(cd + kCdVoiceFlags, static_cast<uint8_t>(flags & ~kFlagRise));
     }
   }
@@ -210,44 +304,77 @@ REX_HOOK_RAW(sub_821A65D8) {
   if (cd == 0u) return;
   const float now = Float(base, cd + kCdVoiceAmount);
   const uint32_t flags = REX_LOAD_U8(cd + kCdVoiceFlags);
+  const double t = Now();
+  Slot* slot = nullptr;
+  for (Slot& s : g_slots) {
+    if (s.cd.load() == cd) {
+      slot = &s;
+      break;
+    }
+  }
+  if (!slot) {   // a new one takes the place of the one that ticked longest ago
+    slot = &g_slots[0];
+    for (Slot& s : g_slots) {
+      if (s.at.load() < slot->at.load()) slot = &s;
+    }
+    slot->cd = cd;
+  }
+  slot->amount = now;
+  slot->flags = flags;
+  slot->at = t;
+  uint32_t best_flags = 0;
+  const float best = SeenNow(t, &best_flags);
   static uint32_t times_logged = 0;
-  if (now > 0.0001f && !(g_seen > 0.0001f)) {
+  if (best > 0.0001f && !(g_seen > 0.0001f)) {
     ++g_rises;
     if (times_logged < kLogLimit) {
       ++times_logged;
       REXGPU_INFO("[VOICE] the game's effect comes on: clientdata=0x{:08X} amount={:.3f} flags=0x{:02X} forced={} off={}",
-                  cd, now, flags, g_force, g_off);
+                  cd, best, best_flags, g_force, g_off);
     }
-  } else if (!(now > 0.0001f) && g_seen > 0.0001f && times_logged < kLogLimit) {
+  } else if (!(best > 0.0001f) && g_seen > 0.0001f && times_logged < kLogLimit) {
     ++times_logged;
-    REXGPU_INFO("[VOICE] the game's effect is gone again (flags=0x{:02X})", flags);
+    REXGPU_INFO("[VOICE] the game's effect is gone again (flags=0x{:02X})", best_flags);
   }
-  g_seen = now;
-  g_flags_seen = flags;
+  g_seen = best;
+  g_flags_seen = best_flags;
   ++g_ticks;
-  g_cd = cd;
-  g_tick_at = Now();
 }
 
-// The client screen pass. With fx.voice_off the amount and the two flag bits read 0 while it runs.
+// The client screen pass. With fx.voice_off the amount and the two flag bits of every client data read 0 while it runs.
 REX_HOOK_RAW(sub_821570E8) {
   const double t = Now();
   g_frame_at = t;
-  const uint32_t cd = g_cd.load();
-  const bool fresh = cd != 0u && t - g_tick_at.load() < kFreshS;
-  const float amount = fresh ? g_seen : 0.0f;
-  VeilFrame(amount);
-  if (g_off != 1 || !fresh) {
+  ++g_pass_calls;
+  const float amount = SeenNow(t, nullptr);
+  static std::atomic<double> placed_at{0.0};
+  if (t - placed_at.load() >= kVeilStepS) {
+    placed_at = t;
+    VeilFrame(amount);
+  }
+  if (g_off != 1 || !(amount > 0.0f)) {
     __imp__sub_821570E8(ctx, base);
     return;
   }
-  const uint32_t flags = REX_LOAD_U8(cd + kCdVoiceFlags);
-  const float kept = Float(base, cd + kCdVoiceAmount);
-  REX_STORE_U8(cd + kCdVoiceFlags, static_cast<uint8_t>(flags & ~(kFlagHold | kFlagRise)));
-  SetFloat(base, cd + kCdVoiceAmount, 0.0f);
+  uint32_t cds[kSlots] = {}, flags[kSlots] = {};
+  float kept[kSlots] = {};
+  constexpr uint32_t kBoth = kFlagHold | kFlagRise;
+  for (int i = 0; i < kSlots; ++i) {
+    const uint32_t cd = g_slots[i].cd.load();
+    if (cd == 0u || t - g_slots[i].at.load() > kFreshS) continue;
+    cds[i] = cd;
+    flags[i] = REX_LOAD_U8(cd + kCdVoiceFlags);
+    kept[i] = Float(base, cd + kCdVoiceAmount);
+    REX_STORE_U8(cd + kCdVoiceFlags, static_cast<uint8_t>(flags[i] & ~kBoth));
+    SetFloat(base, cd + kCdVoiceAmount, 0.0f);
+  }
   __imp__sub_821570E8(ctx, base);
   // Put back what the game had, unless a tick on another thread wrote meanwhile (then its values stand).
-  if (REX_LOAD_U8(cd + kCdVoiceFlags) == (flags & ~(kFlagHold | kFlagRise))) REX_STORE_U8(cd + kCdVoiceFlags, static_cast<uint8_t>(flags));
-  if (Float(base, cd + kCdVoiceAmount) == 0.0f) SetFloat(base, cd + kCdVoiceAmount, kept);
-  if (kept > 0.0001f) ++g_hidden_draws;
+  for (int i = 0; i < kSlots; ++i) {
+    const uint32_t cd = cds[i];
+    if (cd == 0u) continue;
+    if (REX_LOAD_U8(cd + kCdVoiceFlags) == (flags[i] & ~kBoth)) REX_STORE_U8(cd + kCdVoiceFlags, static_cast<uint8_t>(flags[i]));
+    if (Float(base, cd + kCdVoiceAmount) == 0.0f) SetFloat(base, cd + kCdVoiceAmount, kept[i]);
+  }
+  ++g_hidden_draws;
 }
