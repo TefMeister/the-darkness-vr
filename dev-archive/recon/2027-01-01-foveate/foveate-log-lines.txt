@@ -1,0 +1,9 @@
+[2027-01-01 07:40:01.316] [info] [gpu] [t28292] foveate: the card can (tier 2, tile 16, the rates beyond 2x2 too)
+[2027-01-01 07:40:01.316] [info] [gpu] [t28292] foveate on: middle 0.500 0.500, radii 0.750 1.500, rates 5 5, picture 2560 x 2160, shading work left 0.442
+[2027-01-01 07:40:46.743] [info] [gpu] [t28292] foveate off: 18006809 draws used a rate picture, set or taken off 352306 times, 1 pictures made
+[2027-01-01 07:41:11.729] [info] [gpu] [t28292] foveate on: middle 0.500 0.500, radii 0.000 0.000, rates 10 10, picture 2560 x 2160, shading work left 0.062
+[2027-01-01 07:41:58.463] [info] [gpu] [t28292] foveate off: 19071632 draws used a rate picture, set or taken off 371434 times, 2 pictures made
+[2027-01-01 07:43:22.497] [info] [gpu] [t28292] foveate on: middle 0.500 0.500, radii 0.000 0.000, rates 10 10, picture 2560 x 2160, shading work left 0.062
+[2027-01-01 07:43:52.854] [info] [gpu] [t28292] foveate off: 10793245 draws used a rate picture, set or taken off 280516 times, 2 pictures made
+[2027-01-01 07:44:23.214] [info] [gpu] [t28292] foveate on: middle 0.500 0.500, radii 0.750 1.500, rates 5 5, picture 2560 x 2160, shading work left 0.442
+[2027-01-01 07:44:53.577] [info] [gpu] [t28292] foveate off: 10473015 draws used a rate picture, set or taken off 271078 times, 2 pictures made

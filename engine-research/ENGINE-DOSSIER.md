@@ -2496,3 +2496,14 @@ Note: `modding-notes/2026-12-03d-long-guns-in-hand-and-the-eject-run.md`. The re
 - The mansion in daylight leaves the card idle for about 3 ms of a 7.8 ms frame at the simulator's 90 `[measured, n=1, 16 frames, during the level's opening]`.
 - Tool: SDK patch 26 (`dev-archive/sdk-patches/26-card-times-per-pass`), `dk_card.py`, `dk_card_run.py`. Note: `modding-notes/2027-01-01-drk-073-what-the-card-spends-its-time-on.md`.
 - Dead end: looking for one fat pass to fix in the street. There is none.
+
+## 6zb. Shading the outer picture more coarsely: the card's time is filling, not shading (2027-01-01, `/pd` and a run on the simulator; test copy b155)
+
+- Direct3D 12 variable rate shading works in the drawing layer (SDK patch 27, `layer.foveate`, off): the card (RTX 5080) answers tier 2, tile 16, the rates beyond 2x2 too; every scene draw used the rate picture; with everything at 4x4 the picture is visibly smeared `[verified-live 2027-01-01, n=1 start, simulator]`.
+- What it saves in the Chinatown street, at one spot with the same 1,702 draws in every reading: lit passes 3.15 / 3.05 ms off, 2.80 with a full middle to 0.75 half-heights and 2x2 beyond, 2.40 with everything at 4x4; the glow's four draws 0.94 / 0.98 off, 0.85, 0.96; the shadow passes unchanged `[measured 2027-01-01, n=1 reading each, 8 frames]`. Eye pairs a second 80, 86, 88.5.
+- So at most a quarter of a lit pass is the pixel shader. The rest follows the number of pixels filled (depth tests, blending, writing the target) and does not care about the shading rate, which leaves depth and coverage at full size by design. A full-screen draw there costs what writing the picture costs `[inferred from the numbers above]`.
+- The card's work drops about 6 % with the ring and 13 % with everything at 4x4: under the sixth that was the bar. The switch stays off.
+- The port's eye picture is built the same to both sides of straight ahead and wide enough for both eyes together (`rex_xr_headset_tangents` takes the larger angle of the two eyes on each side, `xr_output.cpp` about line 754) `[inferred-static 2027-01-01]`: on a real headset each eye's picture holds a strip toward the nose that is never shown. Not measured; board row DRK-104.
+- On the simulator the picture is 1280 x 720 game pixels over a view as tall as it is wide (`view.tan_x` = `view.tan_y` = 1.2349) `[measured 2027-01-01]`: a circle in pixels is an upright oval in the view.
+- Tool: SDK patch 27 (`dev-archive/sdk-patches/27-outer-picture-shaded-coarsely`), `dk_foveate_run.py`, `dk_street.py`. Note: `modding-notes/2027-01-01b-drk-103-the-outer-picture-shaded-coarsely-gains-too-little.md`.
+- Dead end: a coarser shading rate as a way to make the street cheaper. It cannot reach a sixth in any shape.
