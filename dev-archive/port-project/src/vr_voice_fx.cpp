@@ -20,8 +20,10 @@
 //   veil.on  -1 = our dark frame shows while the game's effect is switched off and the amount is above 0 (the default),
 //             0 = never, 1 = always (to look at it)
 //   veil.dist / veil.tangent / veil.from / veil.roll / veil.roll_s / veil.breath   where it hangs and how it moves
-// The frame is SDK patch 29's second picture, fixed to the head (rex_xr_veil). At full strength it is never drawn
-// again: it moves by its pose only. The fade steps through dkveil::kLevels strengths, one small upload each.
+// The frame is SDK patch 29's second picture, fixed to the head (rex_xr_veil): a tunnel with a completely black rim that
+// closes in from outside the view while barbed tentacles grow out of the black, over veil.in_s; it pulls back over
+// veil.out_s. Fully grown it is never drawn again: it moves by its pose only. The growth has dkveil::kStages steps,
+// one small upload each.
 #include "generated/default/darknessrecomp_pch.h"
 
 #include <rex/logging/api.h>
@@ -74,8 +76,11 @@ float g_seen = 0.0f;
 uint32_t g_flags_seen = 0, g_ticks = 0, g_hidden_draws = 0, g_rises = 0;
 
 int32_t g_veil_on = -1;
-float g_in_s = 0.6f, g_out_s = 1.0f;
-float g_dist = 2.0f, g_tangent = 1.45f, g_from = 1.7f, g_roll = 3.0f, g_roll_s = 11.0f, g_breath = 0.02f;
+float g_in_s = 2.5f, g_out_s = 0.6f;       // Tefa 2027-01-01: "gradually close in ... pull back quicky but smoothly"
+float g_dist = 2.0f, g_tangent = 1.45f, g_from = 1.9f, g_roll = 3.0f, g_roll_s = 11.0f, g_breath = 0.02f;
+dkveil::Look g_look;
+dkveil::Maps g_maps;                       // made once by the watch thread, so no frame waits for it
+std::atomic<bool> g_maps_ready{false};
 uint32_t g_uploads = 0, g_refused = 0;
 int32_t g_level = 0;
 
@@ -156,9 +161,8 @@ void HideLocked() {
 void VeilFrame(float amount) {
   const VeilFn f = Veil();
   if (!f) return;
-  static std::vector<float> cov;
+  if (!g_maps_ready.load()) return;
   static std::vector<uint8_t> px;
-  static dkveil::Look look;
   std::lock_guard<std::mutex> lock(g_veil_mu);
   static double heard_at = 0.0, stepped_at = 0.0;
   static float shown = 0.0f;
@@ -173,11 +177,10 @@ void VeilFrame(float amount) {
     return;
   }
   const float a = shown;
-  const int level = dkveil::LevelFor(a);
+  const int level = dkveil::StageFor(a);
   const uint8_t* fresh = nullptr;
   if (level != g_level) {
-    if (cov.empty()) dkveil::DrawTentacles(look, kSide, &cov);
-    dkveil::DrawVeil(look, kSide, cov, level, &px);
+    dkveil::DrawStage(g_look, g_maps, level, &px);
     fresh = px.data();
     g_level = level;
     ++g_uploads;
@@ -195,6 +198,8 @@ void VeilFrame(float amount) {
 // It also reads what a REAL speech does to the rate (nothing forced): screen passes a second in the 3 s before it
 // against during it. The passes per frame stay the same, so the two numbers compare as frames do.
 void Watch() {
+  dkveil::MakeMaps(g_look, kSide, &g_maps);
+  g_maps_ready = true;
   uint32_t ring[kRing] = {};
   int ring_at = 0, ring_n = 0;
   uint32_t last_calls = g_pass_calls.load(), during_calls = 0, logged = 0;
@@ -269,11 +274,11 @@ void RegisterVars() {
   bridge_var("fx.voice_rate_before", BRIDGE_F32, &g_rate_before, 0, "screen passes a second in the 3 s before the last speech");
   bridge_var("fx.voice_rate_during", BRIDGE_F32, &g_rate_during, 0, "and during it");
   bridge_var("veil.on", BRIDGE_I32, &g_veil_on, 1, "our dark frame: -1 = while the game's effect is off and would show, 0 = never, 1 = always");
-  bridge_var("veil.level", BRIDGE_I32, &g_level, 0, "its strength now, 0 (hidden) to 8");
-  bridge_var("veil.uploads", BRIDGE_U32, &g_uploads, 0, "times its picture was drawn again (only the fade does that)");
+  bridge_var("veil.level", BRIDGE_I32, &g_level, 0, "its growth now, 0 (hidden) to 24");
+  bridge_var("veil.uploads", BRIDGE_U32, &g_uploads, 0, "times its picture was drawn again (only the growing and the pulling back do that)");
   bridge_var("veil.refused", BRIDGE_U32, &g_refused, 0, "times the drawing layer did not take it");
-  bridge_var("veil.in_s", BRIDGE_F32, &g_in_s, 1, "seconds it takes to come in");
-  bridge_var("veil.out_s", BRIDGE_F32, &g_out_s, 1, "seconds it takes to go");
+  bridge_var("veil.in_s", BRIDGE_F32, &g_in_s, 1, "seconds it takes to close in and grow");
+  bridge_var("veil.out_s", BRIDGE_F32, &g_out_s, 1, "seconds it takes to pull back");
   bridge_var("veil.dist", BRIDGE_F32, &g_dist, 1, "how far ahead of the eyes it hangs, metres");
   bridge_var("veil.tangent", BRIDGE_F32, &g_tangent, 1, "how far out its edge lies (tan of the angle from straight ahead); smaller = the frame closes in");
   bridge_var("veil.from", BRIDGE_F32, &g_from, 1, "it comes in from this many times its size while it fades in");

@@ -1,5 +1,5 @@
 // Tests for vr_veil_logic.h (2027-01-01, DRK-105). See README.txt. With a folder as its argument it also writes
-// veil_full.bmp and veil_half.bmp there (over a bright checker, so the see-through parts show) to look at.
+// veil_full.bmp, veil_half.bmp and veil_start.bmp there (over a bright checker, so the see-through parts show).
 #include <cmath>
 #include <cstdio>
 #include <string>
@@ -42,72 +42,83 @@ void WriteBmp(const std::string& path, const std::vector<uint8_t>& px, int side)
 
 int main(int argc, char** argv) {
   using namespace dkveil;
-  {  // the fade's levels
-    Check(LevelFor(0.0f) == 0 && LevelFor(-1.0f) == 0 && LevelFor(0.0005f) == 0, "no amount = hidden");
-    Check(LevelFor(0.01f) == 1, "the smallest amount shows at the first strength");
-    Check(LevelFor(1.0f) == kLevels && LevelFor(5.0f) == kLevels, "a full amount (or more) = full strength");
-    bool up = true;
-    for (int i = 1; i <= 100; ++i) up = up && LevelFor(i / 100.0f) >= LevelFor((i - 1) / 100.0f);
-    Check(up, "the strength never drops while the amount rises");
-    Check(std::fabs(ScaleFor(1.0f, 1.7f) - 1.0f) < 1e-5f && std::fabs(ScaleFor(0.0f, 1.7f) - 1.7f) < 1e-5f, "it comes in from 1.7 times its size to its own");
-    Check(ScaleFor(0.5f, 1.7f) < 1.35f, "and most of the way in by half the fade");
+  {  // the growth's stages and the closing in
+    Check(StageFor(0.0f) == 0 && StageFor(-1.0f) == 0, "nothing shown = hidden");
+    Check(StageFor(0.05f) == 1, "the first moment shows the first stage");
+    Check(StageFor(1.0f) == kStages && StageFor(5.0f) == kStages, "fully shown (or more) = fully grown");
+    bool up = true, one = true;
+    for (int i = 1; i <= 1000; ++i) {
+      const int d = StageFor(i / 1000.0f) - StageFor((i - 1) / 1000.0f);
+      up = up && d >= 0;
+      one = one && d <= 1;
+    }
+    Check(up, "the growth never goes back while it closes in");
+    Check(one, "and never skips a stage (no jump in the picture)");
+    Check(std::fabs(ScaleFor(1.0f, 1.9f) - 1.0f) < 1e-5f && std::fabs(ScaleFor(0.0f, 1.9f) - 1.9f) < 1e-5f, "it closes in from 1.9 times its size to its own");
+    Check(ScaleFor(0.02f, 1.9f) > 1.89f && ScaleFor(0.98f, 1.9f) < 1.01f, "starting and arriving without a jerk");
   }
-  {  // the frame's own fade
+  {  // the frame's own clock
     float v = 0.0f;
     int steps = 0;
-    while (v < 1.0f && steps < 1000) { v = Ease(v, true, 1.0f / 90.0f, 0.6f, 1.0f); ++steps; }
-    Check(steps >= 53 && steps <= 55, "it comes in over 0.6 s");
+    while (v < 1.0f && steps < 1000) { v = Ease(v, true, 1.0f / 90.0f, 2.5f, 0.6f); ++steps; }
+    Check(steps >= 224 && steps <= 226, "it closes in over 2.5 s");
     steps = 0;
-    while (v > 0.0f && steps < 1000) { v = Ease(v, false, 1.0f / 90.0f, 0.6f, 1.0f); ++steps; }
-    Check(steps >= 89 && steps <= 91, "and goes over 1 s");
-    Check(Ease(0.5f, true, 0.0f, 0.6f, 1.0f) == 0.5f && Ease(1.0f, true, 1.0f, 0.6f, 1.0f) == 1.0f && Ease(0.0f, false, 1.0f, 0.6f, 1.0f) == 0.0f, "no time = no change, and it never leaves 0 to 1");
+    while (v > 0.0f && steps < 1000) { v = Ease(v, false, 1.0f / 90.0f, 2.5f, 0.6f); ++steps; }
+    Check(steps >= 53 && steps <= 55, "and pulls back over 0.6 s");
+    Check(Ease(0.5f, true, 0.0f, 2.5f, 0.6f) == 0.5f && Ease(1.0f, true, 1.0f, 2.5f, 0.6f) == 1.0f && Ease(0.0f, false, 1.0f, 2.5f, 0.6f) == 0.0f, "no time = no change, and it never leaves 0 to 1");
   }
   const int side = 512;
   Look look;
-  std::vector<float> cov;
-  DrawTentacles(look, side, &cov);
-  std::vector<uint8_t> full, half, one;
-  DrawVeil(look, side, cov, kLevels, &full);
-  DrawVeil(look, side, cov, kLevels / 2, &half);
-  DrawVeil(look, side, cov, 1, &one);
+  Maps maps;
+  MakeMaps(look, side, &maps);
+  std::vector<uint8_t> full, half, start;
+  DrawStage(look, maps, kStages, &full);
+  DrawStage(look, maps, kStages / 2, &half);
+  DrawStage(look, maps, 1, &start);
   {  // the picture
     const int mid = Alpha(full, side, side / 2, side / 2);
-    Check(std::abs(mid - static_cast<int>(look.dim * 255.0f + 0.5f)) <= 1, "the middle is dimmed by `dim` and no more");
-    Check(Alpha(full, side, 2, 2) >= 230 && Alpha(full, side, side - 3, side - 3) >= 230, "the corners are as dark as `rim`");
-    Check(Alpha(full, side, side / 2, 4) >= 225, "so is the middle of an edge (the frame closes all the way round)");
-    bool pre = true, less = true, least = true;
-    for (size_t i = 0; i < full.size(); i += 4) {
-      if (full[i] > full[i + 3] || full[i + 1] > full[i + 3] || full[i + 2] > full[i + 3]) pre = false;
-      if (half[i + 3] > full[i + 3]) less = false;
-      if (one[i + 3] > half[i + 3]) least = false;
-    }
-    Check(pre, "no colour is brighter than its alpha (premultiplied)");
-    Check(less && least, "a weaker strength is nowhere darker than a stronger one");
-    Check(std::abs(Alpha(half, side, side / 2, side / 2) * 2 - mid) <= 2, "half strength dims the middle half as much");
-    // tentacles: some darkness well inside the solid rim, none in the clear middle
-    int in_ring = 0, in_hole = 0;
+    Check(std::abs(mid - static_cast<int>(look.dim * 255.0f + 0.5f)) <= 1, "fully grown, the middle is dimmed by `dim` and no more");
+    Check(Alpha(start, side, side / 2, side / 2) <= 3, "at the start the middle is as bright as the game draws it");
+    Check(Alpha(full, side, 2, 2) == 255 && Alpha(full, side, side - 3, side - 3) == 255 && Alpha(full, side, side / 2, 4) == 255 && Alpha(full, side, 4, side / 2) == 255,
+          "the rim is COMPLETELY black, corners and edges");
+    Check(Alpha(start, side, 2, 2) == 255 && Alpha(start, side, side / 2, 4) == 255, "and is so from the first stage on (the pose brings it into view)");
     const float h = side * 0.5f;
+    bool wall = true, pure = true, grows = true;
+    int out_full = 0, out_half = 0, out_start = 0, in_hole = 0, grey_roots = 0;
     for (int y = 0; y < side; ++y) {
       for (int x = 0; x < side; ++x) {
+        const size_t i = static_cast<size_t>(y) * side + x;
         const float r = std::sqrt((x + 0.5f - h) * (x + 0.5f - h) + (y + 0.5f - h) * (y + 0.5f - h)) / h;
-        if (cov[static_cast<size_t>(y) * side + x] > 0.5f) {
-          if (r < look.solid - 0.05f) ++in_ring;
+        if (r >= look.solid + 0.005f && full[i * 4 + 3] != 255) wall = false;
+        if (full[i * 4] || full[i * 4 + 1] || full[i * 4 + 2]) pure = false;
+        if (start[i * 4 + 3] > half[i * 4 + 3] || half[i * 4 + 3] > full[i * 4 + 3]) grows = false;
+        if (maps.cov[i] > 0.5f && r < look.solid - 0.03f) {   // tentacle outside the black
+          ++out_full;
+          if (maps.when[i] <= 0.5f) ++out_half;
+          if (maps.when[i] <= 1.0f / kStages) ++out_start;
           if (r < look.solid - look.reach - 0.08f) ++in_hole;
         }
+        // a root would show as a tentacle's edge against something lighter than black, at or beyond the wall
+        if (r >= look.solid + 0.005f && maps.cov[i] > 0.0f && full[i * 4 + 3] < 255) ++grey_roots;
       }
     }
-    Check(in_ring > 1500, "the tentacles reach in from the rim");
-    Check(in_hole == 0, "and leave the middle of the view clear");
+    Check(wall, "from `solid` outward every pixel is black: a tunnel's wall");
+    Check(grey_roots == 0, "no root of a tentacle can be seen: they lie inside the black");
+    Check(pure, "the frame is pure black (no colour of its own)");
+    Check(grows, "a later stage is nowhere lighter than an earlier one");
+    Check(out_full > 1500, "fully grown, the tentacles reach out of the black toward the middle");
+    Check(out_start * 4 < out_full && out_half > out_start && out_half < out_full, "they GROW: little of them at the start, more at half, all at the end");
+    Check(in_hole == 0, "and they leave the middle of the view clear");
     Look plain = look;
     plain.tentacles = 0;
-    std::vector<float> none;
-    DrawTentacles(plain, side, &none);
+    Maps none;
+    MakeMaps(plain, side, &none);
     bool empty = true;
-    for (float c : none) empty = empty && c == 0.0f;
-    Check(empty, "no tentacles asked = a plain vignette");
-    std::vector<float> again;
-    DrawTentacles(look, side, &again);
-    Check(again == cov, "the same seed draws the same tentacles");
+    for (float c : none.cov) empty = empty && c == 0.0f;
+    Check(empty, "no tentacles asked = a plain tunnel");
+    Maps again;
+    MakeMaps(look, side, &again);
+    Check(again.cov == maps.cov && again.when == maps.when, "the same seed draws the same tentacles");
   }
   {  // where it hangs
     float pose[7], m = 0.0f;
@@ -122,6 +133,7 @@ int main(int argc, char** argv) {
   if (argc > 1) {
     WriteBmp(std::string(argv[1]) + "/veil_full.bmp", full, side);
     WriteBmp(std::string(argv[1]) + "/veil_half.bmp", half, side);
+    WriteBmp(std::string(argv[1]) + "/veil_start.bmp", start, side);
   }
   std::printf("PASSED=%d FAILS=%d\n", g_pass, g_fail);
   return g_fail ? 1 : 0;
