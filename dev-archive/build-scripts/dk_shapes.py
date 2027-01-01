@@ -185,7 +185,7 @@ def main(argv):
         check(all(v is not None for v in mid0), "the slide's row as used: %s" % (mid0,))
         hands.put(mid0, 1.0)
         check(until(lambda: M.near(get("dock.zone"), ZONE_PART, SAME)), "a hand in the row's middle with LG: docked on the slide (dock.zone %s)" % get("dock.zone"))
-        check(M.state(folder).get("lspot") == spot, "... and its spot is '%s'" % spot)
+        check(until(lambda: M.state(folder).get("lspot") == spot), "... and its spot is '%s'" % spot)   # the pose picker looks five times a second
         hands.put(AWAY)
         until(lambda: M.near(get("dock.zone"), -1, SAME))
         along = add(mid0, rows(fwd_m=ALONG_M))
