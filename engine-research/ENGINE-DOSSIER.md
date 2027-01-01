@@ -2487,3 +2487,12 @@ Note: `modding-notes/2026-12-03d-long-guns-in-hand-and-the-eject-run.md`. The re
 - Dead: exact-page invalidation (3 % slower, n=2); raising the priority of the game or of the drawing thread (0 to -6 %, n=4). The game's typed `sv_wlod_*` settings changed 37 of 5,782 draws (n=1).
 - With that in, the street is held by the card (95 to 97 % at 66 pairs a second), not by a processor thread; a second thread for the Direct3D hand-over (3.2 to 3.9 ms a pair there) was therefore not built `[measured 2026-12-28, n=1]`.
 - The library the game loads is built by the game's build, not by the separate SDK build.
+
+## 6za. What the graphics card spends its time on (2027-01-01, `/pd` and a run on the simulator; test copy b154)
+
+- A street frame (NY1_Chinatown, the open street) on the card, per eye, at the 2x3 inner picture: 6.2 ms of work. Lit passes 3.64 ms (39 passes, 2,321 draws), shadow passes 0.89 (16), the glow's four full-screen draws 0.87, ten resolves 0.48, the depth pre-pass 0.15 `[measured 2027-01-01, n=1 start, 24 frames]`.
+- The frame's shape: depth pre-pass; a first lit pass of about 730 draws; then about fifteen times a depth-only pass over the whole target followed by a lit pass (one light each) `[inferred from draw counts, targets and reads]`; small one- and two-draw passes; the glow (copy, bright pass, the same blur shader twice, a last draw that reads the picture, the blur and a 324 x 18 strip).
+- The cost is pixel count: at a 1x1 inner picture the card's work is 1.8 ms and the processor stops the street at 86 eye pairs a second `[measured, n=1 start]`. As a line: about 0.9 ms fixed plus 0.9 ms per "1x" of pixels `[inferred from two points]`.
+- The mansion in daylight leaves the card idle for about 3 ms of a 7.8 ms frame at the simulator's 90 `[measured, n=1, 16 frames, during the level's opening]`.
+- Tool: SDK patch 26 (`dev-archive/sdk-patches/26-card-times-per-pass`), `dk_card.py`, `dk_card_run.py`. Note: `modding-notes/2027-01-01-drk-073-what-the-card-spends-its-time-on.md`.
+- Dead end: looking for one fat pass to fix in the street. There is none.
