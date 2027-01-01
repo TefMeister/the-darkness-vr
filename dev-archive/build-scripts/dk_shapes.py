@@ -56,6 +56,19 @@ TOL_U = 0.08                    # world units (2 mm)
 SAME = 0.1
 ZONE_PART = 1
 BY_APP, BY_HAND = 1, 2
+LOOK_S = 0.15                   # between two looks while waiting for a value
+LET_GO_S = 0.4                  # the hand taken away: the dock lets go
+AWAY_S = 0.5                    # ... and before the app's hand takes over
+KEYS_EXTRA_S = 0.5              # after tracks.json changed: one more poll, and the pose picker's look
+DIST_TOL_U = 0.3                # a distance the bridge says (the pretend hand's own wobble)
+TINY_U = 0.01                   # "nothing" in world units, and in a depth
+BACK_TOL_U = 0.02               # the slide at rest
+HALF_IN_M = 0.05                # half way into the 10 cm animation zone
+OUT_M = 0.12                    # outside it
+EDGE_M = 0.0999                 # on its edge, just inside
+MID_OFF_M = 0.01                # a hand a centimetre off a row's middle
+DEPTHS = ((7, 0.3), (5, 0.5), (0, 1.0))   # centimetres from the part's place -> the depth wanted
+HALF_STEP, LAST_STEP = 30.0, 60.0         # the approach's slider half way and at its end
 
 
 def axes():
@@ -121,7 +134,7 @@ def until(fn, wait=4.0):
         v = fn()
         if v or time.time() >= end:
             return v
-        time.sleep(0.15)
+        time.sleep(LOOK_S)
 
 
 def main(argv):
@@ -191,17 +204,17 @@ def main(argv):
         along = add(mid0, rows(fwd_m=ALONG_M))
         hands.put(along, 1.0)
         time.sleep(SETTLE_S)
-        check(M.near(get("dock.zone"), -1, SAME) and M.near(get("slide.dist"), ALONG_M * U, 0.3),
+        check(M.near(get("dock.zone"), -1, SAME) and M.near(get("slide.dist"), ALONG_M * U, DIST_TOL_U),
               "a hand 7 cm along the barrel with LG: NOT docked, the 2 cm reach does not get there (dock.zone %s, %.2f units from the middle)" % (get("dock.zone"), get("slide.dist") or -1))
         hands.put(AWAY)
-        time.sleep(0.4)
+        time.sleep(LET_GO_S)
 
         print("3  the same row with two linked nodes along the barrel")
         tube = {"r": ROW_R_M, "nodes": [{"x": 0, "y": 0, "z": -TUBE_HALF_M, "r": ROW_R_M}, {"x": 0, "y": 0, "z": TUBE_HALF_M, "r": ROW_R_M}], "links": [[0, 1]]}
         zones(tube)
         check(until(lambda: M.near(get("shape.part_nodes"), 2, SAME)) and zone_of(M.state(folder), "part").get("nodes") == 2, "the port took both nodes (the bridge and the state file)")
         mid = part_mid()
-        check(all(M.near(a, b, 0.01) for a, b in zip(mid, mid0)), "the row's own place did not move: a node's x y z are not the row's (%s)" % (mid,))
+        check(all(M.near(a, b, TINY_U) for a, b in zip(mid, mid0)), "the row's own place did not move: a node's x y z are not the row's (%s)" % (mid,))
         asks = get("shape.asks") or 0
         hands.put(along, 1.0)
         check(until(lambda: M.near(get("dock.zone"), ZONE_PART, SAME)), "the hand 7 cm along the barrel with LG: DOCKED on the slide now (dock.zone %s)" % get("dock.zone"))
@@ -212,7 +225,7 @@ def main(argv):
         time.sleep(SETTLE_S)
         check(M.near(get("dock.zone"), -1, SAME), "a hand 7 cm to the gun's left with LG: not docked, it is outside the tube")
         hands.put(AWAY)
-        time.sleep(0.4)
+        time.sleep(LET_GO_S)
 
         print("4  the grip animation zone, a free hand")
         tube_anim = dict(tube, anim=[{"x": 0, "y": 0, "z": 0, "r": ANIM_R_M}], anim_links=[])
@@ -221,46 +234,46 @@ def main(argv):
         check(bool(st) and M.near(get("shape.anim"), 1 << ZONE_PART, SAME), "the port took the animation zone (the state file and the bridge)")
         at = zone_of(st or {}, "part").get("at") or [0, 0, 0]
         pmid = add(mid0, rows(-at[0], -at[1], -at[2]))   # the PART's own place: the row's, less where the row stands on it
-        for cm, want in ((7, 0.3), (5, 0.5), (0, 1.0)):
+        for cm, want in DEPTHS:
             hands.put(add(pmid, rows(left_m=cm / 100.0)), 0.0)
             time.sleep(SETTLE_S)
             d = get("near.depth")
             check(M.near(get("near.zone"), ZONE_PART, SAME) and M.near(get("near.by"), BY_HAND, SAME) and M.near(d, want, TOL_DEPTH) and M.near(get("dock.zone"), -1, SAME),
                   "a free hand %d cm beside the slide's place: coming onto the slide, %.2f deep (wanted %.1f), docked on nothing" % (cm, d if d is not None else -1, want))
-        hands.put(add(pmid, rows(left_m=0.05)), 0.0)
+        hands.put(add(pmid, rows(left_m=HALF_IN_M)), 0.0)
         time.sleep(SETTLE_S)
-        check(M.near(get("near.keyed"), 0, SAME) and M.state(folder).get("lspot") == "free" and all(M.near(get("near.off_" + k), 0.0, 0.01) for k in ("right", "back", "up")),
+        check(M.near(get("near.keyed"), 0, SAME) and M.state(folder).get("lspot") == "free" and all(M.near(get("near.off_" + k), 0.0, TINY_U) for k in ("right", "back", "up")),
               "the row has no approach yet: nothing moves the hand, its spot stays 'free'")
-        hands.put(add(pmid, rows(left_m=0.12)), 0.0)
+        hands.put(add(pmid, rows(left_m=OUT_M)), 0.0)
         time.sleep(SETTLE_S)
         check(M.near(get("near.zone"), -1, SAME), "12 cm out: coming onto no row")
         write(tracks_path, {gun: {"near-part": {"steps": NEAR_STEPS, "keys": [{"at": 0, "pos": [0, 0, 0], "rot": [0, 0, 0]}, {"at": NEAR_STEPS, "pos": [0, NEAR_UP_M, 0], "rot": [0, 0, 0]}]}}})
-        hands.put(add(pmid, rows(left_m=0.05)), 0.0)
-        time.sleep(SETTLE_S + 0.5)
+        hands.put(add(pmid, rows(left_m=HALF_IN_M)), 0.0)
+        time.sleep(SETTLE_S + KEYS_EXTRA_S)
         up = get("near.off_up")
-        check(M.near(get("near.keyed"), 1, SAME) and M.near(up, 0.5 * NEAR_UP_M * U, TOL_U) and M.near(get("near.off_right"), 0.0, TOL_U),
-              "with a near-part move: half way in, the drawn hand is shifted half the last key's 2 cm up (%.2f units, wanted %.2f)" % (up if up is not None else -1, 0.5 * NEAR_UP_M * U))
+        check(M.near(get("near.keyed"), 1, SAME) and M.near(up, NEAR_UP_M * U / 2, TOL_U) and M.near(get("near.off_right"), 0.0, TOL_U),
+              "with a near-part move: half way in, the drawn hand is shifted half the last key's 2 cm up (%.2f units, wanted %.2f)" % (up if up is not None else -1, NEAR_UP_M * U / 2))
         st = M.state(folder)
         check(st.get("lspot") == "ready at " + spot, "... and its spot is 'ready at %s' (lspot '%s')" % (spot, st.get("lspot")))
-        hands.put(add(pmid, rows(left_m=0.0999)), 0.0)
+        hands.put(add(pmid, rows(left_m=EDGE_M)), 0.0)
         time.sleep(SETTLE_S)
         check(M.near(get("near.off_up"), 0.0, TOL_U), "at the zone's edge the shift is nothing: crossing the edge never jumps (%.3f units)" % (get("near.off_up") or 0))
         hands.put(AWAY)
-        time.sleep(0.5)
+        time.sleep(AWAY_S)
 
         print("5  the app's HAND APPROACH")
         edge_u = ANIM_R_M * U
-        for step, right, upw in ((0.0, -edge_u, 0.0), (30.0, -edge_u / 2, NEAR_UP_M * U / 2), (60.0, 0.0, NEAR_UP_M * U)):
+        for step, right, upw in ((0.0, -edge_u, 0.0), (HALF_STEP, -edge_u / 2, NEAR_UP_M * U / 2), (LAST_STEP, 0.0, NEAR_UP_M * U)):
             app.say(puppet=True, lg=False, zone="part", move="near-part", step=step, near_dir=[1, 0, 0])
             time.sleep(SETTLE_S)
             got = tuple(get("near.off_" + k) for k in ("right", "back", "up"))
-            check(M.near(get("near.by"), BY_APP, SAME) and M.near(get("near.zone"), ZONE_PART, SAME) and M.near(get("near.depth"), step / NEAR_STEPS, 0.01) and
+            check(M.near(get("near.by"), BY_APP, SAME) and M.near(get("near.zone"), ZONE_PART, SAME) and M.near(get("near.depth"), step / NEAR_STEPS, TINY_U) and
                   M.near(got[0], right, TOL_U) and M.near(got[1], 0.0, TOL_U) and M.near(got[2], upw, TOL_U),
                   "frame %d from the gun's left: the hand %.2f right, %.2f back, %.2f up of the zone's middle (wanted %.2f, 0, %.2f)" % (step, got[0] or 0, got[1] or 0, got[2] or 0, right, upw))
         st = M.state(folder)
         check(st.get("puppet") is True and st.get("zone") == "part" and st.get("move") == "near-part" and st.get("lspot") == "ready at " + spot and st.get("part", {}).get("ok") is False,
               "the state file: the app's hand on the slide's row, the move near-part, the spot 'ready at %s', no part pulled (%s)" % (spot, {k: st.get(k) for k in ("puppet", "zone", "move", "lspot")}))
-        check(M.near(get("dock.zone"), -1, SAME) and M.near(get("slide.back"), 0.0, 0.02), "the hand is not docked and the slide is not pulled")
+        check(M.near(get("dock.zone"), -1, SAME) and M.near(get("slide.back"), 0.0, BACK_TOL_U), "the hand is not docked and the slide is not pulled")
         app.say(step=0.0, near_dir=[0, 0, 1])
         time.sleep(SETTLE_S)
         check(M.near(get("near.off_back"), -edge_u, TOL_U) and M.near(get("near.off_right"), 0.0, TOL_U), "frame 0 from ahead: on the edge, 10 cm ahead along the barrel (%.2f back)" % (get("near.off_back") or 0))
@@ -279,7 +292,7 @@ def main(argv):
         write(tracks_path, {})
         st = until(lambda: (lambda s: s if zone_of(s, "part").get("nodes") == 1 and zone_of(s, "part").get("anim") is False else None)(M.state(folder)))
         check(bool(st) and M.near(get("shape.part_nodes"), 1, SAME) and M.near(get("shape.anim"), 0, SAME), "the row is the plain sphere again, with no animation zone")
-        hands.put(add(part_mid(), rows(left_m=0.01)), 1.0)
+        hands.put(add(part_mid(), rows(left_m=MID_OFF_M)), 1.0)
         check(until(lambda: M.near(get("dock.zone"), ZONE_PART, SAME)), "... and docks a hand in its middle as it always did")
         hands.put(AWAY)
         until(lambda: M.near(get("dock.zone"), -1, SAME))
