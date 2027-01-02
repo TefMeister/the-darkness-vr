@@ -12,7 +12,7 @@ port: we built our own, with the open ReXGlue toolkit and files from a disc we o
 ## Where it stands
 
 <!-- where it stands: copied by Lanes from the front page's row; change the row, not this line -->
-**Newest (2027-01-01):** Runs in the headset with your own hands, guns and holsters. Every gun reloads by hand with the magazine showing in the left hand, ten holster slots take any gun you carry, holding B opens the gun wheel and the long guns aim from both hands. Port b153 (pretend headset, still to be worn): the processor rests while the game waits, so the mansion no longer keeps it at its heat limit. Tefa wore b158 and found the frame rate much better, and the start keeps the processor cooler while the game is up. Newest, b159, now the build on the Desktop: nothing at all is drawn on the screen while the Darkness speaks, in place of the game's costly screen effect.
+**Newest (2027-01-02):** Runs in the headset with your own hands, guns and holsters. Every gun reloads by hand with the magazine showing in the left hand, ten holster slots take any gun you carry, holding B opens the gun wheel and the long guns aim from both hands. The build on the Desktop, b159, draws nothing on the screen while the Darkness speaks, and Tefa found the frame rate much better. The processor's heat is the last thing before a release: telling the game's threads which cores to use was built and measured and does not cool it, only a limit on the processor's top speed does, so what ships for it is still to be chosen.
 <!-- /where it stands -->
 
 ## What is here
