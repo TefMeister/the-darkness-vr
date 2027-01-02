@@ -44,6 +44,7 @@ extern "C" {
 
 #include "vr_cores.h"
 #include "vr_cores_logic.h"
+#include "vr_rest.h"
 
 namespace {
 
@@ -224,6 +225,7 @@ void Watcher() {
   QueryPerformanceFrequency(&freq);
   int look = 0;
   for (;; Sleep(kLookMs)) {
+    dkrest::Sync();                                // 2027-01-02 (DRK-121, DRK-122): the engine layer's two waits
     Switches sw;
     sw.light = g_light != 0;
     sw.mid = g_mid != 0;

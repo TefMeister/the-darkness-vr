@@ -23,6 +23,10 @@
 //
 // The step's own work (its 5-second "the chip hangs" check, the loop around it) runs unchanged after the rest.
 // Start values: DK_REST=0..3 and DK_REST_QUEUE=0..3. Measured with dev-archive/build-scripts/dk_heat.py.
+//
+// Two waits of the same kind sit in the engine layer itself (SDK patch 31, 2027-01-02); their switches are shown here, both off:
+//   rest.timer 1        DRK-121  the timer thread sleeps until its next tick instead of spinning first   (DK_REST_TIMER=1)
+//   rest.gpu_spins N    DRK-122  the drawing thread, out of work, looks N times before it rests; 500 = as it was (DK_REST_GPU_SPINS=N)
 #include "generated/default/darknessrecomp_pch.h"
 
 extern "C" {
@@ -69,6 +73,14 @@ int32_t g_long_us = 200, g_nap_us = 500;
 uint32_t g_steps = 0, g_rests = 0;          // the main thread only
 uint32_t g_naps = 0, g_queue_naps = 0;      // the main thread, the game thread
 uint32_t g_queue_rests = 0;                 // the game thread only
+
+// SDK patch 31 (see Sync below).
+constexpr int32_t kGpuSpinsAsItWas = 500;
+int32_t g_timer = FromEnv("DK_REST_TIMER", 0);
+int32_t g_gpu_spins = FromEnv("DK_REST_GPU_SPINS", kGpuSpinsAsItWas);
+int32_t g_sdk_has_it = 0;                                            // 1 = both parts of the patch were found
+uint32_t g_timer_looks = 0, g_timer_late_us = 0;
+uint32_t g_gpu_idles = 0, g_gpu_looks = 0, g_gpu_rests = 0;
 
 const bool g_can_sleep = [] {
   unsigned a = 0, b = 0, c = 0, d = 0;
@@ -156,6 +168,33 @@ void RestForPacket(uint32_t called_from) {
 
 namespace dkrest {
 
+void Sync() {
+  // The engine layer's own arrays; what each place holds is written beside them in SDK patch 31.
+  using Ints = int32_t*(__cdecl*)();
+  const auto find = [](const wchar_t* dll, const char* name) -> int32_t* {
+    const HMODULE mod = GetModuleHandleW(dll);
+    const auto get = mod ? reinterpret_cast<Ints>(reinterpret_cast<void*>(GetProcAddress(mod, name))) : nullptr;
+    return get ? get() : nullptr;
+  };
+  static int32_t* timer = nullptr;
+  static int32_t* gpu = nullptr;
+  if (!timer) timer = find(L"rexruntime.dll", "rex_dk_timer_rest");
+  if (!gpu) gpu = find(L"rexgpu-xenos.dll", "rex_dk_gpu_idle");       // loaded later than the game itself
+  g_sdk_has_it = timer && gpu ? 1 : 0;
+  const auto at = [](int32_t* a, int i) { return std::atomic_ref<int32_t>(a[i]); };
+  if (timer) {
+    at(timer, 0).store(g_timer != 0 ? 1 : 0);
+    g_timer_looks = static_cast<uint32_t>(at(timer, 1).load());
+    g_timer_late_us = static_cast<uint32_t>(at(timer, 2).exchange(0));
+  }
+  if (gpu) {
+    at(gpu, 0).store(std::max(g_gpu_spins, 0));
+    g_gpu_idles = static_cast<uint32_t>(at(gpu, 1).load());
+    g_gpu_looks = static_cast<uint32_t>(at(gpu, 2).load());
+    g_gpu_rests = static_cast<uint32_t>(at(gpu, 3).load());
+  }
+}
+
 void RegisterVars() {
   static std::atomic<bool> done{false};
   if (done.exchange(true)) return;
@@ -170,6 +209,14 @@ void RegisterVars() {
   bridge_var("rest.queue_naps", BRIDGE_U32, &g_queue_naps, 0, "real sleeps of the game thread so far");
   bridge_var("rest.steps", BRIDGE_U32, &g_steps, 0, "steps of the wait so far");
   bridge_var("rest.rests", BRIDGE_U32, &g_rests, 0, "of those, steps that rested");
+  bridge_var("rest.timer", BRIDGE_I32, &g_timer, 1, "DRK-121, heat: 1 = the engine layer's timer thread sleeps between its ticks, 0 = it spins first (as it was, the default)");
+  bridge_var("rest.gpu_spins", BRIDGE_I32, &g_gpu_spins, 1, "DRK-122, heat: looks of the drawing thread before it rests when it has nothing to draw; 500 = as it was, the default");
+  bridge_var("rest.sdk", BRIDGE_I32, &g_sdk_has_it, 0, "1 = the engine layer has both switches (SDK patch 31)");
+  bridge_var("rest.timer_looks", BRIDGE_U32, &g_timer_looks, 0, "times the timer thread looked so far");
+  bridge_var("rest.timer_late_us", BRIDGE_U32, &g_timer_late_us, 0, "the latest a timer was called in the last second, microseconds");
+  bridge_var("rest.gpu_idles", BRIDGE_U32, &g_gpu_idles, 0, "times the drawing thread ran out of work so far");
+  bridge_var("rest.gpu_looks", BRIDGE_U32, &g_gpu_looks, 0, "looks it took while it waited");
+  bridge_var("rest.gpu_rests", BRIDGE_U32, &g_gpu_rests, 0, "rests it took while it waited");
   bridge_var("rest.can_sleep", BRIDGE_I32, &g_can_sleep_shown, 0, "1 = this processor has the light sleep of mode 2");
 }
 

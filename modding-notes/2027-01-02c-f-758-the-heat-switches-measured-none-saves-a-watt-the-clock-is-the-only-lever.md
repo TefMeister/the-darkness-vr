@@ -1,5 +1,7 @@
 # 2027-01-02c: F-758, the heat switches of b160 measured: none saves a watt; only the clock does, and a program cannot set its own
 
+> ⚠️ **Corrected the same evening (note 2027-01-02d):** the thread loads below were read from the start the add-on had halved. In normal play the game uses about 2.5 of the 4.2 busy cores: it IS the bigger part. The watts table stands.
+
 Rows DRK-099 and DRK-115 to DRK-119, fault F-758. Build PC, `/lm`, Fable, pretend headset, session alone, 2027-01-02 ~16:05 to 17:00
 (Tefa: "pc all yours to launch and test it"). Test copy b160 (`build-test-b160`, exe e5a8c4fc49cf, saved `DRK-099/v0.1.0-b101`),
 NY1_Chinatown at the foot of the station stairs, the game standing still, `DK_MONO=1`, `rtv`. Nothing else heavy on the PC.
@@ -33,9 +35,7 @@ NY1_Chinatown at the foot of the station stairs, the game standing still, `DK_MO
 - `cores.dump 1` `[measured, one look of 1 s]`: standing still the game's own threads use under two cores together: "GPU Commands" 45 %,
   "Main XThread" 25 %, the game thread 25 %, `rex::thread::TimerQueue` 14 to 22 %, five more between 5 and 12 %.
   `dk_waits.py`: 106 threads, together 168 % of a core.
-- All cores are 20 % busy = four cores' worth of work on the whole PC. So more than half of the load that heats the chip is NOT the game:
-  the pretend headset, the streamer, the helpers, Windows (in the real headset the same picture: the game about 2 of 5 to 6 busy cores,
-  note 2027-01-02).
+- ~~More than half of the load that heats the chip is NOT the game.~~ `[disproved 2027-01-02, note 2027-01-02d: the game 2.5 of 4.2 busy cores]`
 - Where a thread runs, and how it is marked, changes neither how much work there is nor the clock the fast cores run at. The watts hang
   on the clock (and the voltage that goes with it), and that is set for the whole chip by Windows' power plan. A program has no call for
   its own top clock `[reported, Microsoft's pages]`, and the one mark it has did nothing `[measured]`.
