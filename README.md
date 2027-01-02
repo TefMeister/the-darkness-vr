@@ -12,7 +12,7 @@ port: we built our own, with the open ReXGlue toolkit and files from a disc we o
 ## Where it stands
 
 <!-- where it stands: copied by Lanes from the front page's row; change the row, not this line -->
-**Newest (2027-01-02):** Runs in the headset with your own hands, guns and holsters. Every gun reloads by hand with the magazine showing in the left hand, ten holster slots take any gun you carry, holding B opens the gun wheel and the long guns aim from both hands. The build on the Desktop, b159, draws nothing on the screen while the Darkness speaks, and Tefa found the frame rate much better. The processor's heat is the last thing before a release: telling the game's threads which cores to use was built and measured and does not cool it, only a limit on the processor's top speed does, so what ships for it is still to be chosen.
+**Newest (2027-01-02):** Runs in the headset with your own hands, guns and holsters. Every gun reloads by hand with the magazine showing in the left hand, ten holster slots take any gun you carry, holding B opens the gun wheel and the long guns aim from both hands. Tefa found the newest worn build's frame rate much better. The processor's heat is the last thing before a release: a limit on its top speed brings it down, and so, in a first run on a pretend headset, does the frame-generation add-on OFXR-Bridge, which shows 72 pictures a second from 36 drawn; the next step is the game drawing less by itself.
 <!-- /where it stands -->
 
 ## What is here
