@@ -65,6 +65,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("--rounds", type=int, default=2)
     p.add_argument("--window", type=float, default=8.0)
+    p.add_argument("--settle", type=float, default=SETTLE_S, help="seconds each way gets before its window counts (the cores.* switches need 20: threads are sorted over 10 s)")
     p.add_argument("--idle", action="store_true", help="no game running")
     p.add_argument("ways", nargs="*")
     a = p.parse_args()
@@ -86,7 +87,7 @@ def main():
         for n in range(a.rounds):
             for name, sets in (ways if n % 2 == 0 else ways[::-1]):
                 use(sets)
-                time.sleep(SETTLE_S)
+                time.sleep(a.settle)
                 got[name].append(window(a.window, K))
                 show(name, got[name][-1])
     finally:

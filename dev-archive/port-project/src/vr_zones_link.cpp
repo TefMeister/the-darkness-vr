@@ -47,6 +47,7 @@ extern "C" {
 #include "vr_one_gun.h"
 #include "vr_gun_aim.h"
 #include "vr_zone_shapes_logic.h"
+#include "vr_cores.h"
 
 namespace {
 
@@ -241,6 +242,7 @@ void WriteState(const std::wstring& dir) {
 }
 
 void FileThread() {
+  dkcores::ThisThreadIsAHelper();   // 2027-01-02 (DRK-115): one of our small threads
   const std::wstring dir = DataDir(), zones = dir + L"zones.json";
   if (GetFileAttributesW(zones.c_str()) == INVALID_FILE_ATTRIBUTES) {
     std::string j = "{\"default\":{";

@@ -67,6 +67,7 @@ extern "C" {
 #include "vr_hand_poser_link.h"
 #include "vr_one_gun.h"
 #include "vr_pose_keys_logic.h"
+#include "vr_cores.h"
 
 DECLARE_REX_FUNC(sub_82420678);   // the composer: (skeleton, start bone, &parent world, skeleton instance)
 
@@ -457,6 +458,7 @@ void ReadCommand(const std::wstring& dir) {
 }
 
 void FileThread() {
+  dkcores::ThisThreadIsAHelper();   // 2027-01-02 (DRK-115): one of our small threads
   const std::wstring dir = DataDir();
   REXGPU_INFO("[POSER] link folder ready (reframework\\data\\hand_poser beside the exe)");
   auto last_state = std::chrono::steady_clock::now() - std::chrono::seconds(10);

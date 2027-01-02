@@ -50,6 +50,7 @@ extern "C" {
 #include "vr_body.h"
 #include "vr_shot_clock.h"
 #include "vr_zone_shapes_logic.h"
+#include "vr_cores.h"
 
 namespace {
 
@@ -365,6 +366,7 @@ void WriteState(const std::wstring& file) {
 }
 
 void FileThread() {
+  dkcores::ThisThreadIsAHelper();   // 2027-01-02 (DRK-115): one of our small threads
   const std::wstring dir = DataDir(), said = dir + L"evp.json", state = dir + L"evp_state.json", tracks = dir + L"tracks.json";
   REXGPU_INFO("[EVP] link folder ready (reframework\\data\\grip_zones beside the exe): evp.json in, evp_state.json out");
   std::string text;

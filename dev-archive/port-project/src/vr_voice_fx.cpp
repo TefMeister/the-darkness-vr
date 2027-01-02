@@ -49,6 +49,7 @@ extern "C" {
 
 #include "vr_veil_logic.h"
 #include "vr_voice_fx.h"
+#include "vr_cores.h"
 
 DECLARE_REX_FUNC(sub_821A65D8);
 DECLARE_REX_FUNC(sub_821570E8);
@@ -198,6 +199,7 @@ void VeilFrame(float amount) {
 // It also reads what a REAL speech does to the rate (nothing forced): screen passes a second in the 3 s before it
 // against during it. The passes per frame stay the same, so the two numbers compare as frames do.
 void Watch() {
+  dkcores::ThisThreadIsAHelper();   // 2027-01-02 (DRK-115): one of our small threads
   dkveil::MakeMaps(g_look, kSide, &g_maps);
   g_maps_ready = true;
   uint32_t ring[kRing] = {};

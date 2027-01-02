@@ -29,6 +29,7 @@ extern "C" {
 #include "vr_one_gun.h"
 #include "vr_part_move_logic.h"
 #include "vr_pose_keys_logic.h"
+#include "vr_cores.h"
 
 namespace {
 
@@ -112,6 +113,7 @@ void Pick(const std::wstring& dir, const std::vector<std::string>& names, bool l
 }
 
 void Thread() {
+  dkcores::ThisThreadIsAHelper();   // 2027-01-02 (DRK-115): one of our small threads
   const std::wstring dir = GunsDir();
   REXGPU_INFO("[POSES] the pose files' folder is ready (reframework\\data\\hand_poser\\guns beside the exe)");
   Taken taken[2];

@@ -33,7 +33,7 @@ The drawing thread now waits part of the time (75 % of a core at 90 pairs, a thi
 
 The test build kept a copy of every page and compared: pages that changed with no write caught.
 - Mansion, 12 s standing: 0. Street, standing, walking, turning, walking back: 0 each. Shooting: 11, all the same page, 256 bytes of sound waves: the sound decoder's
-  output beside something that is drawn. Not picture data `[inferred from the bytes, n=1]`.
+  output beside something that is drawn. Not picture data `[inferred-static]` (from the bytes, n=1).
 - The first two street runs named 6 and 3 pages: those builds hashed a page BEFORE marking it in step, so a write in between looked missed. Not real misses, as far as the corrected run shows.
 - **Not looked at:** films, menus, a level change with the look on, other levels, long play. A fault would look like a thing with old shape or old picture for up to a quarter of a second. Off switch: `DK_LAYER_KEEP_PAGES=0`, live `layer.keep_pages 0`.
 

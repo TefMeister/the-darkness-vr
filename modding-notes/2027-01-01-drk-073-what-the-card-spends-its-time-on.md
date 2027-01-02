@@ -85,7 +85,7 @@ The same street with the inner picture at 1x1 instead of 2x3 (one sixth of the p
 | the card waiting | 1.0 | 5.3 | |
 
 Read as a straight line, the card's work is about 0.9 ms fixed plus 0.9 ms for every "1x" of pixels
-`[inferred from two points, n=1 each]`. The drawing thread's time hardly moves (7.4 to 6.8 ms): the draws are the same.
+`[hypothesis] (a line through two points, n=1 each)`. The drawing thread's time hardly moves (7.4 to 6.8 ms): the draws are the same.
 And the ceiling is known now: **even with the card free, the street stops at about 86 pairs a second**, so a card saving of
 more than a sixth buys nothing further until the processor side gets lighter.
 
